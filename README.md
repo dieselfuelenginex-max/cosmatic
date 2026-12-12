@@ -51,5 +51,14 @@ Cosmetic ဆိုင်တွေအတွက် multi-tenant SaaS platform။
 - Slice 2 (DB-04..06): DONE, 51/51 tests — `docs/SLICE-2-REPORT.md`
 - Slice 3 (DB-07..09): DONE, 78/78 tests — `docs/SLICE-3-REPORT.md`
   (37 tables; DB-09 local verification သာ)
-- Repo မဆောက်သေး၊ Neon production မပါ၊ deploy မလုပ်သေး၊
-  frontend မပါသေး။ နောက်အဆင့်တိုင်း authorization အသစ် လိုတယ်။
+- GitHub public repo: https://github.com/dieselfuelenginex-max/cosmatic
+  (Slice 1–3 push ပြီးပြီ)
+- Slice 4 (API routes + auth): DONE locally, 96/96 tests —
+  `docs/SLICE-4-REPORT.md` (Firebase verifier fail-closed,
+  real Firebase/Neon မစစ်ရသေး၊ push မလုပ်ရသေး)
+- Slice 5 (Frontend): DONE locally — `docs/SLICE-5-REPORT.md`
+  (React + Vite + Tailwind, Burmese-first, build ✓, unit test 7/7,
+  backend 96/96 မပျက်; real Firebase login မစစ်ရသေး၊
+  backend CORS မရှိသေး၊ push/deploy မလုပ်ရသေး)
+- Neon production မပါ၊ deploy မလုပ်သေး။
+  နောက်အဆင့်တိုင်း authorization အသစ် လိုတယ်။

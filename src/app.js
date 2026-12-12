@@ -1,23 +1,42 @@
 import express from 'express';
+import { getPool } from './db/client.js';
+import { createFirebaseVerifier } from './auth/verifier.js';
+import { createContext } from './api/context.js';
+import { registerRoutes } from './api/routes.js';
+import { sendError } from './api/http.js';
 
-/** Express app factory. Slice 1: health endpoint only. */
-export function createApp() {
+/**
+ * Express app factory.
+ * Dependencies are injectable for tests: { pool, verifier }.
+ * Defaults: lazy pg pool from DATABASE_URL and the Firebase Admin
+ * verifier (fails closed when credentials are absent).
+ */
+export function createApp(deps = {}) {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json());
+  app.use(express.json({ limit: '1mb' }));
 
   app.get('/health', (req, res) => {
-    res.json({ status: 'ok', service: 'cosmatic', slice: 'DB-01..DB-03' });
+    res.json({ status: 'ok', service: 'cosmatic', slice: 'DB-01..DB-09+API' });
   });
+
+  const pool = deps.pool ?? { connect: () => getPool().connect() };
+  const verifier = deps.verifier ?? createFirebaseVerifier();
+  registerRoutes(app, createContext({ pool, verifier }));
 
   app.use((req, res) => {
-    res.status(404).json({ error: 'not_found' });
+    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'route not found' } });
   });
 
+  // JSON body parse errors and anything unhandled.
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
-    console.error(err);
-    res.status(500).json({ error: 'internal_error' });
+    if (err?.type === 'entity.parse.failed' || err instanceof SyntaxError) {
+      return res
+        .status(400)
+        .json({ error: { code: 'VALIDATION', message: 'invalid JSON body' } });
+    }
+    return sendError(res, err);
   });
 
   return app;

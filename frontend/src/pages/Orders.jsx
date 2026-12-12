@@ -1,0 +1,266 @@
+import { useState } from 'react';
+import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
+import { api, newIdempotencyKey } from '../lib/api.js';
+import { formatMinor, parseMajorToMinor } from '../lib/money.js';
+import { productName, variantName } from './Products.jsx';
+import {
+  Empty, ErrorBox, Field, Loading, SubmitFeedback,
+  btnCls, btnGhostCls, cardCls, inputCls, useLoad, useSubmit,
+} from '../components/ui.jsx';
+
+export const PAYMENT_METHODS = [
+  ['cash', 'ငွေသား'], ['kbzpay', 'KBZPay'], ['wavepay', 'WavePay'],
+  ['cb_pay', 'CB Pay'], ['bank_transfer', 'Bank transfer'], ['other', 'အခြား'],
+];
+const STATUS_MY = {
+  draft: 'မူကြမ်း', confirmed: 'အတည်ပြုပြီး', completed: 'ပြီးဆုံး', cancelled: 'ပယ်ဖျက်',
+  unpaid: 'မပေးရသေး', partial: 'တစ်စိတ်တစ်ပိုင်း ပေးပြီး', paid: 'ပေးပြီး',
+};
+
+export function Orders() {
+  const { shopId } = useParams();
+  const { shop, readOnly } = useOutletContext();
+  const navigate = useNavigate();
+  const { loading, data, error, reload } = useLoad(async () => {
+    const [products, customers] = await Promise.all([
+      api.get(`/shops/${shopId}/products?limit=100`),
+      api.get(`/shops/${shopId}/customers?limit=100`),
+    ]);
+    return { products: products.products, customers: customers.customers };
+  }, [shopId]);
+  const [customerId, setCustomerId] = useState('');
+  const [items, setItems] = useState([{ variantId: '', quantity: 1 }]);
+  const [discount, setDiscount] = useState('');
+  const [lookupId, setLookupId] = useState('');
+  const { busy, error: submitError, run } = useSubmit();
+
+  const variants = (data?.products || []).flatMap((p) =>
+    p.variants.map((v) => ({
+      ...v,
+      label: `${productName(p)} — ${variantName(v)} (${formatMinor(v.priceMinor, shop.currency_code)}, stock ${v.quantityOnHand})`,
+    })));
+
+  return (
+    <div className="space-y-4">
+      <section className={cardCls}>
+        <h2 className="mb-2 font-semibold">Order စာရင်း</h2>
+        <p className="text-sm text-slate-500">
+          Order list API route မရှိသေးပါ (Slice 4 limitation)။ Order ဆောက်ပြီးရင်
+          detail စာမျက်နှာကို တန်းသွားမယ်။ သိထားတဲ့ Order ID ရှိရင် အောက်မှာ ရှာလို့ရတယ်။
+        </p>
+        <form
+          className="mt-3 flex gap-2"
+          onSubmit={(e) => { e.preventDefault(); if (lookupId.trim()) navigate(`/shops/${shopId}/orders/${lookupId.trim()}`); }}
+        >
+          <input className={inputCls} placeholder="Order ID" value={lookupId}
+            onChange={(e) => setLookupId(e.target.value)} />
+          <button className={btnGhostCls}>ဖွင့်မယ်</button>
+        </form>
+      </section>
+
+      <section className={cardCls}>
+        <h2 className="mb-3 font-semibold">Order အသစ် (မူကြမ်း)</h2>
+        {loading && <Loading />}
+        {error && <ErrorBox error={error} onRetry={reload} />}
+        {data && variants.length === 0 && <Empty text="Variant မရှိသေးပါ — ပစ္စည်းနဲ့ ဈေးနှုန်း အရင် ထည့်ပါ" />}
+        {data && variants.length > 0 && (
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const discountMinor = discount ? parseMajorToMinor(discount, shop.currency_code) : 0;
+              if (discountMinor === null) {
+                run(async () => { throw new Error('Discount မမှန်ပါ'); });
+                return;
+              }
+              run(async () => {
+                const res = await api.post(`/shops/${shopId}/orders`, {
+                  ...(customerId ? { customerId } : {}),
+                  items: items.filter((i) => i.variantId)
+                    .map((i) => ({ variantId: i.variantId, quantity: Number(i.quantity) })),
+                  discountMinor,
+                }, { idempotencyKey: newIdempotencyKey() });
+                navigate(`/shops/${shopId}/orders/${res.order.orderId}`);
+              });
+            }}
+          >
+            <Field label="ဝယ်သူ (မရွေးလည်းရ)">
+              <select className={inputCls} value={customerId} disabled={readOnly}
+                onChange={(e) => setCustomerId(e.target.value)}>
+                <option value="">ဝယ်သူ မရွေးထား</option>
+                {data.customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </Field>
+            {items.map((item, idx) => (
+              <div key={idx} className="flex gap-2">
+                <select
+                  className={inputCls} required value={item.variantId} disabled={readOnly}
+                  onChange={(e) => setItems((arr) => arr.map((it, i) => i === idx ? { ...it, variantId: e.target.value } : it))}
+                >
+                  <option value="">ပစ္စည်း ရွေးပါ</option>
+                  {variants.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+                </select>
+                <input
+                  className={`${inputCls} max-w-24`} type="number" min="1" required
+                  value={item.quantity} disabled={readOnly}
+                  onChange={(e) => setItems((arr) => arr.map((it, i) => i === idx ? { ...it, quantity: e.target.value } : it))}
+                />
+              </div>
+            ))}
+            <button type="button" className={btnGhostCls} disabled={readOnly}
+              onClick={() => setItems((arr) => [...arr, { variantId: '', quantity: 1 }])}>
+              + ပစ္စည်း ထပ်ထည့်
+            </button>
+            <Field label={`Discount (${shop.currency_code})`}>
+              <input className={inputCls} inputMode="decimal" value={discount} disabled={readOnly}
+                onChange={(e) => setDiscount(e.target.value)} placeholder="0" />
+            </Field>
+            <button className={btnCls} disabled={busy || readOnly}>Order ဆောက်မယ်</button>
+            <SubmitFeedback error={submitError} />
+          </form>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export function OrderDetail() {
+  const { shopId, orderId } = useParams();
+  const { shop, role, readOnly } = useOutletContext();
+  const { loading, data, error, reload } = useLoad(
+    () => api.get(`/shops/${shopId}/orders/${orderId}`), [shopId, orderId]);
+  const { busy, error: submitError, done, run } = useSubmit();
+  const [payMethod, setPayMethod] = useState('cash');
+  const [payAmount, setPayAmount] = useState('');
+  const [refundMethod, setRefundMethod] = useState('cash');
+  const [refundAmount, setRefundAmount] = useState('');
+  const [refundReason, setRefundReason] = useState('');
+  const cur = shop.currency_code;
+
+  if (loading) return <Loading />;
+  if (error) return <ErrorBox error={error} onRetry={reload} />;
+  const { order, items, payment } = data;
+
+  const action = (name, body = {}) => run(async () => {
+    await api.post(`/shops/${shopId}/orders/${orderId}/${name}`, body);
+    reload();
+  }, 'ပြီးပြီ');
+
+  return (
+    <div className="space-y-4">
+      <Link to={`/shops/${shopId}/orders`} className="text-sm text-pink-700">← Order</Link>
+      <section className={cardCls}>
+        <h2 className="font-semibold">{order.order_number}</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          အခြေအနေ: {STATUS_MY[order.status] || order.status} ·{' '}
+          ငွေပေးချေမှု: {STATUS_MY[payment.status] || payment.status}
+        </p>
+        <ul className="mt-3 divide-y divide-slate-100 text-sm">
+          {items.map((it) => (
+            <li key={it.id} className="flex justify-between py-2">
+              <span>{it.product_name_snapshot} — {it.variant_name_snapshot} × {it.quantity}</span>
+              <span>{formatMinor(it.line_total_minor, cur)}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-sm">
+          စုစုပေါင်း: <b>{formatMinor(order.total_minor, cur)}</b> ·
+          ပေးပြီး: {formatMinor(payment.netPaidMinor, cur)} ·
+          ကျန်: {formatMinor(order.total_minor - payment.netPaidMinor, cur)}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {order.status === 'draft' && (
+            <button className={btnCls} disabled={busy || readOnly} onClick={() => action('confirm')}>
+              အတည်ပြု (stock နုတ်မယ်)
+            </button>
+          )}
+          {order.status === 'confirmed' && (
+            <button className={btnCls} disabled={busy || readOnly} onClick={() => action('complete')}>
+              ပြီးဆုံးအောင် လုပ်မယ်
+            </button>
+          )}
+          {(order.status === 'draft' || order.status === 'confirmed') && (
+            <button className={btnGhostCls} disabled={busy || readOnly}
+              onClick={() => {
+                const reason = window.prompt('ပယ်ဖျက်ရသည့် အကြောင်းရင်း');
+                if (reason) action('cancel', { reason });
+              }}>
+              ပယ်ဖျက်မယ်
+            </button>
+          )}
+        </div>
+        <SubmitFeedback error={submitError} done={done} />
+      </section>
+
+      <section className={cardCls}>
+        <h2 className="mb-3 font-semibold">ငွေပေးချေမှု မှတ်တမ်းတင် + ခွဲဝေ</h2>
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const amountMinor = parseMajorToMinor(payAmount, cur);
+            if (!amountMinor) { run(async () => { throw new Error('ပမာဏ မမှန်ပါ'); }); return; }
+            run(async () => {
+              const recorded = await api.post(`/shops/${shopId}/payments`,
+                { paymentMethod: payMethod, amountMinor });
+              await api.post(`/shops/${shopId}/payments/${recorded.payment.id}/allocate`,
+                { orderId, amountMinor }, { idempotencyKey: newIdempotencyKey() });
+              setPayAmount('');
+              reload();
+            }, 'ငွေပေးချေမှု မှတ်ပြီးပြီ');
+          }}
+        >
+          <Field label="နည်းလမ်း">
+            <select className={inputCls} value={payMethod} disabled={readOnly}
+              onChange={(e) => setPayMethod(e.target.value)}>
+              {PAYMENT_METHODS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+            </select>
+          </Field>
+          <Field label={`ပမာဏ (${cur})`}>
+            <input className={inputCls} inputMode="decimal" required value={payAmount} disabled={readOnly}
+              onChange={(e) => setPayAmount(e.target.value)} />
+          </Field>
+          <button className={btnCls} disabled={busy || readOnly}>မှတ်တမ်းတင်မယ်</button>
+        </form>
+      </section>
+
+      <section className={cardCls}>
+        <h2 className="mb-1 font-semibold">ငွေပြန်အမ်း (Refund)</h2>
+        {role !== 'OWNER' ? (
+          <p className="text-sm text-slate-500">Refund က ဆိုင်ပိုင်ရှင် (OWNER) ပဲ လုပ်လို့ရတယ်။</p>
+        ) : (
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const amountMinor = parseMajorToMinor(refundAmount, cur);
+              if (!amountMinor) { run(async () => { throw new Error('ပမာဏ မမှန်ပါ'); }); return; }
+              run(async () => {
+                await api.post(`/shops/${shopId}/orders/${orderId}/refunds`,
+                  { amountMinor, refundMethod, reason: refundReason });
+                setRefundAmount(''); setRefundReason('');
+                reload();
+              }, 'Refund မှတ်ပြီးပြီ');
+            }}
+          >
+            <Field label="နည်းလမ်း">
+              <select className={inputCls} value={refundMethod} disabled={readOnly}
+                onChange={(e) => setRefundMethod(e.target.value)}>
+                {PAYMENT_METHODS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+              </select>
+            </Field>
+            <Field label={`ပမာဏ (${cur})`}>
+              <input className={inputCls} inputMode="decimal" required value={refundAmount} disabled={readOnly}
+                onChange={(e) => setRefundAmount(e.target.value)} />
+            </Field>
+            <Field label="အကြောင်းရင်း">
+              <input className={inputCls} required maxLength={500} value={refundReason} disabled={readOnly}
+                onChange={(e) => setRefundReason(e.target.value)} />
+            </Field>
+            <button className={btnGhostCls} disabled={busy || readOnly}>Refund မှတ်မယ်</button>
+          </form>
+        )}
+      </section>
+    </div>
+  );
+}

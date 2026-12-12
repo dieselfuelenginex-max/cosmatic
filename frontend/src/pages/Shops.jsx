@@ -1,0 +1,82 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { api } from '../lib/api.js';
+import { useAuth } from '../lib/auth.jsx';
+import { CURRENCIES } from '../lib/money.js';
+import {
+  Empty, ErrorBox, Field, Loading, SubmitFeedback,
+  btnCls, btnGhostCls, cardCls, inputCls, useLoad, useSubmit,
+} from '../components/ui.jsx';
+
+function slugify(name) {
+  return name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+export default function Shops() {
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+  const { loading, data, error, reload } = useLoad(() => api.get('/shops'));
+  const { busy, error: submitError, run } = useSubmit();
+  const [name, setName] = useState('');
+  const [slug, setSlug] = useState('');
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [currencyCode, setCurrencyCode] = useState('MMK');
+
+  return (
+    <main className="mx-auto max-w-2xl px-4 py-6">
+      <header className="mb-6 flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-pink-700">ကျွန်တော့်ဆိုင်များ</h1>
+        <button className={btnGhostCls} onClick={async () => { await signOut(); navigate('/login'); }}>
+          ထွက်မယ်{user?.dev ? ' (dev)' : ''}
+        </button>
+      </header>
+
+      {loading && <Loading />}
+      {error && <ErrorBox error={error} onRetry={reload} />}
+      {data && data.shops.length === 0 && <Empty text="ဆိုင် မရှိသေးပါ — အောက်မှာ ဆိုင်အသစ် ဆောက်ပါ" />}
+      <div className="space-y-3">
+        {data?.shops.map((shop) => (
+          <Link key={shop.id} to={`/shops/${shop.id}`} className={`${cardCls} block hover:border-pink-300`}>
+            <p className="font-semibold">{shop.name}</p>
+            <p className="text-sm text-slate-500">
+              {shop.slug} · {shop.currency_code} · {shop.role === 'OWNER' ? 'ပိုင်ရှင်' : 'Manager'}
+            </p>
+          </Link>
+        ))}
+      </div>
+
+      <section className={`${cardCls} mt-8`}>
+        <h2 className="mb-3 font-semibold">ဆိုင်အသစ် ဆောက်မယ်</h2>
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(async () => {
+              const res = await api.post('/shops', { name, slug, currencyCode });
+              navigate(`/shops/${res.shop.id}`);
+            });
+          }}
+        >
+          <Field label="ဆိုင်နာမည်">
+            <input className={inputCls} required maxLength={200} value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (!slugTouched) setSlug(slugify(e.target.value));
+              }} />
+          </Field>
+          <Field label="Slug (အင်္ဂလိပ်စာလုံးသေး၊ ဂဏန်း၊ - သာ)">
+            <input className={inputCls} required pattern="[a-z0-9]+(-[a-z0-9]+)*" value={slug}
+              onChange={(e) => { setSlug(e.target.value); setSlugTouched(true); }} />
+          </Field>
+          <Field label="ငွေကြေး (နောက်မှ ပြောင်းလို့မရပါ)">
+            <select className={inputCls} value={currencyCode} onChange={(e) => setCurrencyCode(e.target.value)}>
+              {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </Field>
+          <button className={btnCls} disabled={busy}>ဆောက်မယ် (Trial ၁၄ ရက် အခမဲ့)</button>
+          <SubmitFeedback error={submitError} />
+        </form>
+      </section>
+    </main>
+  );
+}

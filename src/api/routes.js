@@ -1,0 +1,929 @@
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { withTenantContext } from '../db/tenant-context.js';
+import { parse, created, HttpError, handler } from './http.js';
+import { audit, beginIdempotency } from './context.js';
+import { setPrice } from '../services/pricing.js';
+import {
+  applyInventoryMovement,
+  getQuantityOnHand,
+} from '../services/inventory.js';
+import {
+  createDraftOrder,
+  confirmOrder,
+  completeOrder,
+  cancelOrder,
+} from '../services/orders.js';
+import {
+  allocatePayment,
+  recordRefund,
+  getOrderPaymentStatus,
+} from '../services/payments.js';
+import {
+  createFinancialCategory,
+  recordFinancialTransaction,
+} from '../services/finance.js';
+import {
+  startTrialSubscription,
+  getSubscriptionStatus,
+  assertWithinLimit,
+} from '../services/subscriptions.js';
+import { PAYMENT_METHODS } from '../db/schema/orders.js';
+
+/**
+ * Slice 4 core API. All shop routes run inside one tenant-context
+ * transaction (see context.js). Money is integer minor units.
+ * Non-member shop access is 404 (existence not leaked).
+ * Owner-only: refunds (money leaving the shop).
+ */
+
+const uuid = z.string().uuid();
+const pagination = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+const slug = z
+  .string()
+  .min(2)
+  .max(80)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug must be lowercase kebab-case');
+
+const createShopBody = z.object({
+  name: z.string().min(1).max(200),
+  slug,
+  currencyCode: z.string().length(3).default('MMK'),
+});
+
+const shopProductBody = z
+  .object({
+    centralProductId: uuid.optional(),
+    customName: z.string().min(1).max(200).optional(),
+    customDescription: z.string().max(2000).optional(),
+    displayNameOverride: z.string().max(200).optional(),
+    variants: z
+      .array(
+        z
+          .object({
+            centralVariantId: uuid.optional(),
+            customVariantName: z.string().min(1).max(200).optional(),
+            sku: z.string().max(100).optional(),
+          })
+          .refine((v) => Boolean(v.centralVariantId) !== Boolean(v.customVariantName), {
+            message: 'variant needs exactly one of centralVariantId / customVariantName',
+          }),
+      )
+      .min(1)
+      .max(50),
+  })
+  .refine((b) => Boolean(b.centralProductId) !== Boolean(b.customName), {
+    message: 'exactly one of centralProductId / customName is required',
+  });
+
+export function registerRoutes(app, ctx) {
+  const { requireAuth, shopRoute, userRoute, platformRoute, pool } = ctx;
+  app.use(requireAuth);
+
+  // ---------------------------------------------------------- shops
+  app.post(
+    '/shops',
+    handler(async (req) => {
+      const body = parse(createShopBody, req.body);
+      const shopId = randomUUID();
+      const result = await withTenantContext(
+        pool,
+        { shopId, userId: req.user.id },
+        async (client) => {
+          const currency = await client.query(
+            'SELECT code FROM currencies WHERE code = $1',
+            [body.currencyCode],
+          );
+          if (currency.rows.length === 0) {
+            throw new HttpError('VALIDATION', `unknown currency: ${body.currencyCode}`);
+          }
+          const shop = await client.query(
+            `INSERT INTO shops (id, name, slug, currency_code, created_by_user_id)
+             VALUES ($1, $2, $3, $4, $5)
+             RETURNING id, name, slug, currency_code, status, created_at`,
+            [shopId, body.name, body.slug, body.currencyCode, req.user.id],
+          );
+          await client.query(
+            `INSERT INTO shop_members (shop_id, user_id, role, status, joined_at)
+             VALUES ($1, $2, 'OWNER', 'active', now())`,
+            [shopId, req.user.id],
+          );
+          await client.query(
+            `INSERT INTO shop_settings (shop_id, updated_by_user_id) VALUES ($1, $2)`,
+            [shopId, req.user.id],
+          );
+          const subscription = await startTrialSubscription(client, { shopId });
+          await audit(
+            client,
+            { shopId, userId: req.user.id },
+            'shop.create',
+            'shop',
+            shopId,
+            { name: body.name, slug: body.slug },
+          );
+          return { shop: shop.rows[0], role: 'OWNER', subscriptionId: subscription.id };
+        },
+      );
+      return created(result);
+    }),
+  );
+
+  app.get(
+    '/shops',
+    handler(async (req) => {
+      // Membership list spans shops, so this trusted server query
+      // runs in platform context with the internal user id as the
+      // only filter (shop_members RLS has no self-lookup policy).
+      const shops = await withTenantContext(
+        pool,
+        { userId: req.user.id, isPlatformAdmin: true },
+        async (client) => {
+          const { rows } = await client.query(
+            `SELECT s.id, s.name, s.slug, s.currency_code, s.status, m.role
+               FROM shop_members m
+               JOIN shops s ON s.id = m.shop_id
+              WHERE m.user_id = $1 AND m.status = 'active'
+              ORDER BY s.created_at`,
+            [req.user.id],
+          );
+          return rows;
+        },
+      );
+      return { shops };
+    }),
+  );
+
+  app.get(
+    '/shops/:shopId',
+    shopRoute(async (client, { shopId, role }) => {
+      const { rows } = await client.query(
+        `SELECT id, name, slug, currency_code, status, created_at
+           FROM shops WHERE id = $1`,
+        [shopId],
+      );
+      return { shop: rows[0], role };
+    }),
+  );
+
+  // ------------------------------------------------- central catalog
+  app.get(
+    '/categories',
+    userRoute(async (client, { req }) => {
+      const { limit, offset } = parse(pagination, req.query);
+      const { rows } = await client.query(
+        `SELECT id, parent_id, name, name_my, slug, status
+           FROM categories WHERE status = 'active'
+          ORDER BY name LIMIT $1 OFFSET $2`,
+        [limit, offset],
+      );
+      return { categories: rows };
+    }),
+  );
+
+  app.get(
+    '/brands',
+    userRoute(async (client, { req }) => {
+      const { limit, offset } = parse(pagination, req.query);
+      const { rows } = await client.query(
+        `SELECT id, name, name_my, slug, status
+           FROM brands WHERE status = 'active'
+          ORDER BY name LIMIT $1 OFFSET $2`,
+        [limit, offset],
+      );
+      return { brands: rows };
+    }),
+  );
+
+  app.get(
+    '/products',
+    userRoute(async (client, { req }) => {
+      const { limit, offset } = parse(pagination, req.query);
+      const { rows } = await client.query(
+        `SELECT p.id, p.name, p.name_my, p.description, p.status,
+                p.category_id, p.brand_id,
+                COALESCE(json_agg(
+                  json_build_object('id', v.id, 'name', v.name, 'sku', v.sku)
+                  ORDER BY v.name
+                ) FILTER (WHERE v.id IS NOT NULL), '[]') AS variants
+           FROM products p
+           LEFT JOIN product_variants v
+             ON v.product_id = p.id AND v.status = 'active'
+          WHERE p.status = 'active'
+          GROUP BY p.id
+          ORDER BY p.name LIMIT $1 OFFSET $2`,
+        [limit, offset],
+      );
+      return { products: rows };
+    }),
+  );
+
+  // ---------------------------------------------------- shop catalog
+  app.post(
+    '/shops/:shopId/products',
+    shopRoute(
+      async (client, c) => {
+        const body = parse(shopProductBody, c.req.body);
+        assertWithinLimit(c.subscription, 'products');
+
+        if (body.centralProductId) {
+          const product = await client.query(
+            `SELECT id FROM products WHERE id = $1 AND status = 'active'`,
+            [body.centralProductId],
+          );
+          if (product.rows.length === 0) {
+            throw new HttpError('NOT_FOUND', 'central product not found');
+          }
+          for (const v of body.variants) {
+            if (!v.centralVariantId) {
+              throw new HttpError(
+                'VALIDATION',
+                'central product variants must use centralVariantId',
+              );
+            }
+            const variant = await client.query(
+              `SELECT id FROM product_variants
+                WHERE id = $1 AND product_id = $2 AND status = 'active'`,
+              [v.centralVariantId, body.centralProductId],
+            );
+            if (variant.rows.length === 0) {
+              throw new HttpError(
+                'VALIDATION',
+                'central variant does not belong to this product',
+              );
+            }
+          }
+        } else if (body.variants.some((v) => v.centralVariantId)) {
+          throw new HttpError(
+            'VALIDATION',
+            'custom product variants must use customVariantName',
+          );
+        }
+
+        const product = await client.query(
+          `INSERT INTO shop_products
+             (shop_id, central_product_id, display_name_override,
+              custom_name, custom_description, created_by_user_id)
+           VALUES ($1, $2, $3, $4, $5, $6)
+           RETURNING id, central_product_id, custom_name, status`,
+          [
+            c.shopId,
+            body.centralProductId ?? null,
+            body.displayNameOverride ?? null,
+            body.customName ?? null,
+            body.customDescription ?? null,
+            c.userId,
+          ],
+        );
+        const variants = [];
+        for (const v of body.variants) {
+          const inserted = await client.query(
+            `INSERT INTO shop_product_variants
+               (shop_id, shop_product_id, central_variant_id,
+                custom_variant_name, sku)
+             VALUES ($1, $2, $3, $4, $5)
+             RETURNING id, central_variant_id, custom_variant_name, sku`,
+            [
+              c.shopId,
+              product.rows[0].id,
+              v.centralVariantId ?? null,
+              v.customVariantName ?? null,
+              v.sku ?? null,
+            ],
+          );
+          variants.push(inserted.rows[0]);
+        }
+        await audit(client, c, 'shop_product.create', 'shop_product', product.rows[0].id, {
+          centralProductId: body.centralProductId ?? null,
+          customName: body.customName ?? null,
+        });
+        return created({ product: product.rows[0], variants });
+      },
+      { mutation: true, skipReadOnlyCheck: true },
+    ),
+  );
+
+  app.get(
+    '/shops/:shopId/products',
+    shopRoute(async (client, c) => {
+      const { limit, offset } = parse(pagination, c.req.query);
+      const { rows } = await client.query(
+        `SELECT sp.id, sp.central_product_id, sp.custom_name,
+                sp.display_name_override, sp.status,
+                cp.name AS central_name,
+                COALESCE(json_agg(
+                  json_build_object(
+                    'id', spv.id,
+                    'centralVariantId', spv.central_variant_id,
+                    'customVariantName', spv.custom_variant_name,
+                    'sku', spv.sku,
+                    'priceMinor', pp.amount_minor,
+                    'quantityOnHand', COALESCE(ib.quantity_on_hand, 0)
+                  ) ORDER BY spv.created_at
+                ) FILTER (WHERE spv.id IS NOT NULL), '[]') AS variants
+           FROM shop_products sp
+           LEFT JOIN products cp ON cp.id = sp.central_product_id
+           LEFT JOIN shop_product_variants spv
+             ON spv.shop_id = sp.shop_id AND spv.shop_product_id = sp.id
+            AND spv.status = 'active'
+           LEFT JOIN product_prices pp
+             ON pp.shop_id = spv.shop_id
+            AND pp.shop_product_variant_id = spv.id
+           LEFT JOIN inventory_balances ib
+             ON ib.shop_id = spv.shop_id
+            AND ib.shop_product_variant_id = spv.id
+          WHERE sp.shop_id = $1 AND sp.status = 'active'
+          GROUP BY sp.id, cp.name
+          ORDER BY sp.created_at LIMIT $2 OFFSET $3`,
+        [c.shopId, limit, offset],
+      );
+      const products = rows.map((r) => ({
+        ...r,
+        variants: r.variants.map((v) => ({
+          ...v,
+          priceMinor: v.priceMinor === null ? null : Number(v.priceMinor),
+          quantityOnHand: Number(v.quantityOnHand),
+        })),
+      }));
+      return { products };
+    }),
+  );
+
+  // --------------------------------------------------------- pricing
+  app.put(
+    '/shops/:shopId/variants/:variantId/price',
+    shopRoute(
+      async (client, c) => {
+        const variantId = parse(uuid, c.req.params.variantId);
+        const body = parse(
+          z.object({
+            amountMinor: z.number().int().min(0),
+            reason: z.string().max(500).optional(),
+          }),
+          c.req.body,
+        );
+        const result = await setPrice(client, {
+          shopId: c.shopId,
+          variantId,
+          amountMinor: body.amountMinor,
+          changedByUserId: c.userId,
+          reason: body.reason ?? null,
+        });
+        await audit(client, c, 'price.set', 'shop_product_variant', variantId, result);
+        return { variantId, ...result };
+      },
+      { mutation: true },
+    ),
+  );
+
+  // ------------------------------------------------------- inventory
+  app.post(
+    '/shops/:shopId/variants/:variantId/movements',
+    shopRoute(
+      async (client, c) => {
+        const variantId = parse(uuid, c.req.params.variantId);
+        const body = parse(
+          z.object({
+            movementType: z.enum([
+              'opening', 'purchase', 'sale', 'return', 'adjustment', 'reversal',
+            ]),
+            quantityDelta: z.number().int().refine((n) => n !== 0),
+            reason: z.string().max(500).optional(),
+          }),
+          c.req.body,
+        );
+        const variant = await client.query(
+          `SELECT id FROM shop_product_variants WHERE shop_id = $1 AND id = $2`,
+          [c.shopId, variantId],
+        );
+        if (variant.rows.length === 0) {
+          throw new HttpError('NOT_FOUND', 'variant not found in this shop');
+        }
+        const result = await applyInventoryMovement(client, {
+          shopId: c.shopId,
+          variantId,
+          movementType: body.movementType,
+          quantityDelta: body.quantityDelta,
+          reason: body.reason ?? null,
+          createdByUserId: c.userId,
+        });
+        await audit(client, c, 'inventory.movement', 'shop_product_variant', variantId, {
+          movementType: body.movementType,
+          quantityDelta: body.quantityDelta,
+          quantityOnHand: result.quantityOnHand,
+        });
+        return created({ variantId, ...result });
+      },
+      { mutation: true },
+    ),
+  );
+
+  app.get(
+    '/shops/:shopId/variants/:variantId/quantity',
+    shopRoute(async (client, c) => {
+      const variantId = parse(uuid, c.req.params.variantId);
+      const quantityOnHand = await getQuantityOnHand(client, {
+        shopId: c.shopId,
+        variantId,
+      });
+      return { variantId, quantityOnHand };
+    }),
+  );
+
+  // ------------------------------------------------------- customers
+  app.post(
+    '/shops/:shopId/customers',
+    shopRoute(
+      async (client, c) => {
+        const body = parse(
+          z.object({
+            name: z.string().min(1).max(200),
+            phone: z.string().max(50).optional(),
+            email: z.string().email().max(200).optional(),
+            notes: z.string().max(2000).optional(),
+          }),
+          c.req.body,
+        );
+        const { rows } = await client.query(
+          `INSERT INTO customers (shop_id, name, phone, email, notes)
+           VALUES ($1, $2, $3, $4, $5)
+           RETURNING id, name, phone, email, status, created_at`,
+          [c.shopId, body.name, body.phone ?? null, body.email ?? null, body.notes ?? null],
+        );
+        await audit(client, c, 'customer.create', 'customer', rows[0].id, {
+          name: body.name,
+        });
+        return created({ customer: rows[0] });
+      },
+      { mutation: true },
+    ),
+  );
+
+  app.get(
+    '/shops/:shopId/customers',
+    shopRoute(async (client, c) => {
+      const { limit, offset } = parse(pagination, c.req.query);
+      const { rows } = await client.query(
+        `SELECT id, name, phone, email, status, created_at
+           FROM customers
+          WHERE shop_id = $1 AND status = 'active'
+          ORDER BY created_at LIMIT $2 OFFSET $3`,
+        [c.shopId, limit, offset],
+      );
+      return { customers: rows };
+    }),
+  );
+
+  // ---------------------------------------------------------- orders
+  app.post(
+    '/shops/:shopId/orders',
+    shopRoute(
+      async (client, c) => {
+        const body = parse(
+          z.object({
+            customerId: uuid.optional(),
+            items: z
+              .array(
+                z.object({
+                  variantId: uuid,
+                  quantity: z.number().int().positive(),
+                  discountMinor: z.number().int().min(0).optional(),
+                }),
+              )
+              .min(1)
+              .max(100),
+            discountMinor: z.number().int().min(0).default(0),
+            notes: z.string().max(2000).optional(),
+          }),
+          c.req.body,
+        );
+        const idem = await beginIdempotency(client, {
+          req: c.req,
+          shopId: c.shopId,
+          userId: c.userId,
+          operation: 'order.create',
+        });
+        if (idem.replay) return { __status: idem.replay.status, body: idem.replay.body };
+
+        assertWithinLimit(c.subscription, 'orders_per_month');
+        const order = await createDraftOrder(client, {
+          shopId: c.shopId,
+          customerId: body.customerId ?? null,
+          items: body.items,
+          discountMinor: body.discountMinor,
+          notes: body.notes ?? null,
+          createdByUserId: c.userId,
+        });
+        const responseBody = { order: { ...order, status: 'draft' } };
+        await audit(client, c, 'order.create', 'order', order.orderId, {
+          orderNumber: order.orderNumber,
+          totalMinor: order.totalMinor,
+        });
+        await idem.complete(201, responseBody);
+        return created(responseBody);
+      },
+      { mutation: true, skipReadOnlyCheck: true },
+    ),
+  );
+
+  for (const [action, fn] of [
+    ['confirm', confirmOrder],
+    ['complete', completeOrder],
+    ['cancel', cancelOrder],
+  ]) {
+    app.post(
+      `/shops/:shopId/orders/:orderId/${action}`,
+      shopRoute(
+        async (client, c) => {
+          const orderId = parse(uuid, c.req.params.orderId);
+          const body = parse(
+            z.object({ reason: z.string().max(500).optional() }).default({}),
+            c.req.body ?? {},
+          );
+          const result = await fn(client, {
+            shopId: c.shopId,
+            orderId,
+            userId: c.userId,
+            reason: body.reason ?? null,
+          });
+          await audit(client, c, `order.${action}`, 'order', orderId, {
+            status: result.status ?? action,
+          });
+          return { orderId, ...result };
+        },
+        { mutation: true },
+      ),
+    );
+  }
+
+  app.get(
+    '/shops/:shopId/orders/:orderId',
+    shopRoute(async (client, c) => {
+      const orderId = parse(uuid, c.req.params.orderId);
+      const { rows } = await client.query(
+        `SELECT id, order_number, customer_id, status, currency_code,
+                subtotal_minor::bigint AS subtotal_minor,
+                discount_minor::bigint AS discount_minor,
+                total_minor::bigint AS total_minor,
+                notes, created_at
+           FROM orders WHERE shop_id = $1 AND id = $2`,
+        [c.shopId, orderId],
+      );
+      if (rows.length === 0) throw new HttpError('NOT_FOUND', 'order not found');
+      const items = await client.query(
+        `SELECT id, shop_product_variant_id, product_name_snapshot,
+                variant_name_snapshot, sku_snapshot, quantity,
+                unit_price_minor::bigint AS unit_price_minor,
+                discount_minor::bigint AS discount_minor,
+                line_total_minor::bigint AS line_total_minor
+           FROM order_items WHERE shop_id = $1 AND order_id = $2
+          ORDER BY created_at`,
+        [c.shopId, orderId],
+      );
+      const payment = await getOrderPaymentStatus(client, {
+        shopId: c.shopId,
+        orderId,
+      });
+      const num = (row) =>
+        Object.fromEntries(
+          Object.entries(row).map(([k, v]) => [
+            k,
+            k.endsWith('_minor') ? Number(v) : v,
+          ]),
+        );
+      return { order: num(rows[0]), items: items.rows.map(num), payment };
+    }),
+  );
+
+  // -------------------------------------------------------- payments
+  app.post(
+    '/shops/:shopId/payments',
+    shopRoute(
+      async (client, c) => {
+        const body = parse(
+          z.object({
+            paymentMethod: z.enum(PAYMENT_METHODS),
+            amountMinor: z.number().int().positive(),
+            externalReference: z.string().max(200).optional(),
+            notes: z.string().max(2000).optional(),
+          }),
+          c.req.body,
+        );
+        const shop = await client.query(
+          'SELECT currency_code FROM shops WHERE id = $1',
+          [c.shopId],
+        );
+        const { rows } = await client.query(
+          `INSERT INTO payments
+             (shop_id, payment_method, amount_minor, currency_code,
+              external_reference, notes, recorded_by_user_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           RETURNING id, payment_method, amount_minor::bigint AS amount_minor,
+                     currency_code, status, recorded_at`,
+          [
+            c.shopId,
+            body.paymentMethod,
+            body.amountMinor,
+            shop.rows[0].currency_code,
+            body.externalReference ?? null,
+            body.notes ?? null,
+            c.userId,
+          ],
+        );
+        const payment = { ...rows[0], amount_minor: Number(rows[0].amount_minor) };
+        await audit(client, c, 'payment.record', 'payment', payment.id, {
+          paymentMethod: body.paymentMethod,
+          amountMinor: body.amountMinor,
+        });
+        return created({ payment });
+      },
+      { mutation: true },
+    ),
+  );
+
+  app.post(
+    '/shops/:shopId/payments/:paymentId/allocate',
+    shopRoute(
+      async (client, c) => {
+        const paymentId = parse(uuid, c.req.params.paymentId);
+        const body = parse(
+          z.object({
+            orderId: uuid,
+            amountMinor: z.number().int().positive(),
+          }),
+          c.req.body,
+        );
+        const idem = await beginIdempotency(client, {
+          req: c.req,
+          shopId: c.shopId,
+          userId: c.userId,
+          operation: 'payment.allocate',
+        });
+        if (idem.replay) return { __status: idem.replay.status, body: idem.replay.body };
+
+        const { allocationId } = await allocatePayment(client, {
+          shopId: c.shopId,
+          paymentId,
+          orderId: body.orderId,
+          amountMinor: body.amountMinor,
+        });
+        const payment = await getOrderPaymentStatus(client, {
+          shopId: c.shopId,
+          orderId: body.orderId,
+        });
+        const responseBody = { allocationId, orderId: body.orderId, payment };
+        await audit(client, c, 'payment.allocate', 'payment', paymentId, {
+          orderId: body.orderId,
+          amountMinor: body.amountMinor,
+        });
+        await idem.complete(201, responseBody);
+        return created(responseBody);
+      },
+      { mutation: true },
+    ),
+  );
+
+  app.post(
+    '/shops/:shopId/orders/:orderId/refunds',
+    shopRoute(
+      async (client, c) => {
+        const orderId = parse(uuid, c.req.params.orderId);
+        const body = parse(
+          z.object({
+            paymentId: uuid.optional(),
+            amountMinor: z.number().int().positive(),
+            refundMethod: z.enum(PAYMENT_METHODS),
+            reason: z.string().min(1).max(500),
+          }),
+          c.req.body,
+        );
+        const { refundId } = await recordRefund(client, {
+          shopId: c.shopId,
+          orderId,
+          paymentId: body.paymentId ?? null,
+          amountMinor: body.amountMinor,
+          refundMethod: body.refundMethod,
+          reason: body.reason,
+          recordedByUserId: c.userId,
+        });
+        const payment = await getOrderPaymentStatus(client, {
+          shopId: c.shopId,
+          orderId,
+        });
+        await audit(client, c, 'payment.refund', 'order', orderId, {
+          refundId,
+          amountMinor: body.amountMinor,
+          reason: body.reason,
+        });
+        return created({ refundId, orderId, payment });
+      },
+      { mutation: true, ownerOnly: true },
+    ),
+  );
+
+  // --------------------------------------------------------- finance
+  app.post(
+    '/shops/:shopId/finance/categories',
+    shopRoute(
+      async (client, c) => {
+        const body = parse(
+          z.object({
+            name: z.string().min(1).max(200),
+            direction: z.enum(['income', 'expense']),
+          }),
+          c.req.body,
+        );
+        const category = await createFinancialCategory(client, {
+          shopId: c.shopId,
+          name: body.name,
+          direction: body.direction,
+        });
+        await audit(client, c, 'finance.category.create', 'financial_category', category.id, body);
+        return created({ category });
+      },
+      { mutation: true },
+    ),
+  );
+
+  app.get(
+    '/shops/:shopId/finance/categories',
+    shopRoute(async (client, c) => {
+      const { rows } = await client.query(
+        `SELECT id, name, direction, status FROM financial_categories
+          WHERE shop_id = $1 AND status = 'active' ORDER BY name`,
+        [c.shopId],
+      );
+      return { categories: rows };
+    }),
+  );
+
+  app.post(
+    '/shops/:shopId/finance/transactions',
+    shopRoute(
+      async (client, c) => {
+        const body = parse(
+          z.object({
+            categoryId: uuid.optional(),
+            direction: z.enum(['income', 'expense']),
+            amountMinor: z.number().int().positive(),
+            description: z.string().max(2000).optional(),
+            occurredAt: z.string().datetime().optional(),
+          }),
+          c.req.body,
+        );
+        const shop = await client.query(
+          'SELECT currency_code FROM shops WHERE id = $1',
+          [c.shopId],
+        );
+        const transaction = await recordFinancialTransaction(client, {
+          shopId: c.shopId,
+          categoryId: body.categoryId ?? null,
+          direction: body.direction,
+          amountMinor: body.amountMinor,
+          currencyCode: shop.rows[0].currency_code,
+          description: body.description ?? null,
+          occurredAt: body.occurredAt ?? null,
+          createdByUserId: c.userId,
+        });
+        await audit(client, c, 'finance.transaction.create', 'financial_transaction', transaction.id, {
+          direction: body.direction,
+          amountMinor: body.amountMinor,
+        });
+        return created({ transaction });
+      },
+      { mutation: true },
+    ),
+  );
+
+  app.get(
+    '/shops/:shopId/finance/transactions',
+    shopRoute(async (client, c) => {
+      const { limit, offset } = parse(pagination, c.req.query);
+      const { rows } = await client.query(
+        `SELECT id, category_id, direction,
+                amount_minor::bigint AS amount_minor, currency_code,
+                description, occurred_at, created_at
+           FROM financial_transactions
+          WHERE shop_id = $1
+          ORDER BY occurred_at DESC LIMIT $2 OFFSET $3`,
+        [c.shopId, limit, offset],
+      );
+      return {
+        transactions: rows.map((r) => ({ ...r, amount_minor: Number(r.amount_minor) })),
+      };
+    }),
+  );
+
+  // ---------------------------------------------------- subscription
+  app.get(
+    '/shops/:shopId/subscription',
+    shopRoute(async (client, c) => {
+      const status = await getSubscriptionStatus(client, { shopId: c.shopId });
+      return { subscription: status };
+    }),
+  );
+
+  // -------------------------------------------------------- platform
+  app.post(
+    '/platform/categories',
+    platformRoute(async (client, c) => {
+      const body = parse(
+        z.object({
+          name: z.string().min(1).max(200),
+          nameMy: z.string().max(200).optional(),
+          slug,
+          parentId: uuid.optional(),
+          description: z.string().max(2000).optional(),
+        }),
+        c.req.body,
+      );
+      const { rows } = await client.query(
+        `INSERT INTO categories (parent_id, name, name_my, slug, description)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, parent_id, name, name_my, slug, status`,
+        [body.parentId ?? null, body.name, body.nameMy ?? null, body.slug, body.description ?? null],
+      );
+      await audit(client, c, 'platform.category.create', 'category', rows[0].id, {
+        slug: body.slug,
+      });
+      return created({ category: rows[0] });
+    }),
+  );
+
+  app.post(
+    '/platform/brands',
+    platformRoute(async (client, c) => {
+      const body = parse(
+        z.object({
+          name: z.string().min(1).max(200),
+          nameMy: z.string().max(200).optional(),
+          slug,
+          description: z.string().max(2000).optional(),
+        }),
+        c.req.body,
+      );
+      const { rows } = await client.query(
+        `INSERT INTO brands (name, name_my, slug, description)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, name, name_my, slug, status`,
+        [body.name, body.nameMy ?? null, body.slug, body.description ?? null],
+      );
+      await audit(client, c, 'platform.brand.create', 'brand', rows[0].id, { slug: body.slug });
+      return created({ brand: rows[0] });
+    }),
+  );
+
+  app.post(
+    '/platform/products',
+    platformRoute(async (client, c) => {
+      const body = parse(
+        z.object({
+          name: z.string().min(1).max(200),
+          nameMy: z.string().max(200).optional(),
+          description: z.string().max(5000).optional(),
+          categoryId: uuid.optional(),
+          brandId: uuid.optional(),
+          variants: z
+            .array(
+              z.object({
+                name: z.string().min(1).max(200),
+                sku: z.string().max(100).optional(),
+                barcode: z.string().max(100).optional(),
+              }),
+            )
+            .min(1)
+            .max(50),
+        }),
+        c.req.body,
+      );
+      const product = await client.query(
+        `INSERT INTO products (category_id, brand_id, name, name_my, description)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, name, name_my, status, category_id, brand_id`,
+        [
+          body.categoryId ?? null,
+          body.brandId ?? null,
+          body.name,
+          body.nameMy ?? null,
+          body.description ?? null,
+        ],
+      );
+      const variants = [];
+      for (const v of body.variants) {
+        const inserted = await client.query(
+          `INSERT INTO product_variants (product_id, name, sku, barcode)
+           VALUES ($1, $2, $3, $4)
+           RETURNING id, name, sku, barcode`,
+          [product.rows[0].id, v.name, v.sku ?? null, v.barcode ?? null],
+        );
+        variants.push(inserted.rows[0]);
+      }
+      await audit(client, c, 'platform.product.create', 'product', product.rows[0].id, {
+        name: body.name,
+      });
+      return created({ product: product.rows[0], variants });
+    }),
+  );
+}

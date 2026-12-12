@@ -1,0 +1,37 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { useAuth } from './lib/auth.jsx';
+import { Loading } from './components/ui.jsx';
+import Login from './pages/Login.jsx';
+import Shops from './pages/Shops.jsx';
+import ShopLayout, { Dashboard, SubscriptionPage } from './pages/ShopLayout.jsx';
+import Products, { Inventory } from './pages/Products.jsx';
+import Customers from './pages/Customers.jsx';
+import { Orders, OrderDetail } from './pages/Orders.jsx';
+import Finance from './pages/Finance.jsx';
+
+function RequireAuth({ children }) {
+  const { user, ready } = useAuth();
+  if (!ready) return <Loading />;
+  if (!user) return <Navigate to="/login" replace />;
+  return children;
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/shops" element={<RequireAuth><Shops /></RequireAuth>} />
+      <Route path="/shops/:shopId" element={<RequireAuth><ShopLayout /></RequireAuth>}>
+        <Route index element={<Dashboard />} />
+        <Route path="products" element={<Products />} />
+        <Route path="inventory" element={<Inventory />} />
+        <Route path="customers" element={<Customers />} />
+        <Route path="orders" element={<Orders />} />
+        <Route path="orders/:orderId" element={<OrderDetail />} />
+        <Route path="finance" element={<Finance />} />
+        <Route path="subscription" element={<SubscriptionPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/shops" replace />} />
+    </Routes>
+  );
+}
