@@ -1,0 +1,28 @@
+{
+  "dependencies": {
+    "drizzle-orm": "^0.44.0",
+    "express": "^4.21.0",
+    "pg": "^8.13.0",
+    "zod": "^3.24.0"
+  },
+  "description": "COSMATIC \u2014 cosmetic-shop SaaS platform (DB-01..DB-09 local)",
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.0",
+    "drizzle-kit": "^0.31.0",
+    "vitest": "^3.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "name": "cosmatic",
+  "private": true,
+  "scripts": {
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "start": "node src/index.js",
+    "test": "vitest run",
+    "db:manifest": "node scripts/migration-manifest.mjs"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}
