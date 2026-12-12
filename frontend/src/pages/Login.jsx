@@ -4,11 +4,12 @@ import { useAuth } from '../lib/auth.jsx';
 import { Field, SubmitFeedback, btnCls, cardCls, inputCls, useSubmit } from '../components/ui.jsx';
 
 export default function Login() {
-  const { user, mode, signIn } = useAuth();
+  const { user, mode, signIn, register } = useAuth();
   const navigate = useNavigate();
   const { busy, error, run } = useSubmit();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [isRegister, setIsRegister] = useState(false);
 
   if (user) return <Navigate to="/shops" replace />;
 
@@ -47,7 +48,11 @@ export default function Login() {
             className="space-y-3"
             onSubmit={(e) => {
               e.preventDefault();
-              run(async () => { await signIn(email, password); navigate('/shops'); });
+              run(async () => {
+                if (isRegister) await register(email, password);
+                else await signIn(email, password);
+                navigate('/shops');
+              });
             }}
           >
             <Field label="Email">
@@ -58,8 +63,17 @@ export default function Login() {
               <input className={inputCls} type="password" required value={password}
                 onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
             </Field>
-            <button className={`${btnCls} w-full`} disabled={busy}>ဝင်မယ်</button>
+            <button className={`${btnCls} w-full`} disabled={busy}>
+              {isRegister ? 'အကောင့်ဖွင့်မယ်' : 'ဝင်မယ်'}
+            </button>
             <SubmitFeedback error={error} />
+            <p className="text-center text-sm text-slate-600">
+              {isRegister ? 'အကောင့် ရှိပြီးသားလား? ' : 'အကောင့် မရှိသေးဘူးလား? '}
+              <button type="button" className="font-medium text-pink-700 underline"
+                onClick={() => setIsRegister(!isRegister)}>
+                {isRegister ? 'ဝင်မယ်' : 'အကောင့်ဖွင့်မယ်'}
+              </button>
+            </p>
           </form>
         )}
       </div>

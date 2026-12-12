@@ -66,6 +66,13 @@ export function AuthProvider({ children }) {
     await signInWithEmailAndPassword(auth, email, password);
   }
 
+  async function register(email, password) {
+    if (AUTH_MODE !== 'firebase') throw new Error('Auth မသတ်မှတ်ရသေးပါ');
+    const auth = await getFirebaseAuth();
+    const { createUserWithEmailAndPassword } = await import('firebase/auth');
+    await createUserWithEmailAndPassword(auth, email, password);
+  }
+
   async function signOut() {
     if (AUTH_MODE === 'firebase') {
       const auth = await getFirebaseAuth();
@@ -76,7 +83,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, ready, mode: AUTH_MODE, signIn, signOut }}>
+    <AuthContext.Provider value={{ user, ready, mode: AUTH_MODE, signIn, register, signOut }}>
       {children}
     </AuthContext.Provider>
   );
