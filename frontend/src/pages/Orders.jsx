@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { api, newIdempotencyKey } from '../lib/api.js';
 import { formatMinor, parseMajorToMinor } from '../lib/money.js';
@@ -16,6 +16,131 @@ const STATUS_MY = {
   draft: 'မူကြမ်း', confirmed: 'အတည်ပြုပြီး', completed: 'ပြီးဆုံး', cancelled: 'ပယ်ဖျက်',
   unpaid: 'မပေးရသေး', partial: 'တစ်စိတ်တစ်ပိုင်း ပေးပြီး', paid: 'ပေးပြီး',
 };
+
+const STATUS_TABS = [
+  ['', 'အားလုံး'],
+  ['draft', STATUS_MY.draft],
+  ['confirmed', STATUS_MY.confirmed],
+  ['completed', STATUS_MY.completed],
+  ['cancelled', STATUS_MY.cancelled],
+];
+const PAGE_SIZE = 20;
+
+function OrderList({ shopId, shop }) {
+  const [status, setStatus] = useState('');
+  const [orders, setOrders] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState(null);
+
+  const fetchPage = useCallback(
+    async (offset) => {
+      const qs = new URLSearchParams({ limit: PAGE_SIZE, offset });
+      if (status) qs.set('status', status);
+      return api.get(`/shops/${shopId}/orders?${qs}`);
+    },
+    [shopId, status],
+  );
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetchPage(0);
+      setOrders(res.orders);
+      setTotal(res.total);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchPage]);
+
+  useEffect(() => { reload(); }, [reload]);
+
+  const loadMore = async () => {
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const res = await fetchPage(orders.length);
+      setOrders((prev) => [...prev, ...res.orders]);
+      setTotal(res.total);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  return (
+    <section className={cardCls}>
+      <h2 className="mb-3 font-semibold">Order စာရင်း</h2>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {STATUS_TABS.map(([value, label]) => (
+          <button
+            key={value || 'all'}
+            type="button"
+            onClick={() => setStatus(value)}
+            className={
+              status === value
+                ? 'rounded-full bg-pink-600 px-3 py-1 text-sm text-white'
+                : 'rounded-full border border-slate-300 px-3 py-1 text-sm text-slate-700'
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {loading && <Loading />}
+      {error && <ErrorBox error={error} onRetry={reload} />}
+      {!loading && !error && orders.length === 0 && (
+        <Empty text="Order မရှိသေးပါ" />
+      )}
+      {!loading && orders.length > 0 && (
+        <>
+          <ul className="divide-y divide-slate-100">
+            {orders.map((o) => (
+              <li key={o.id}>
+                <Link
+                  to={`/shops/${shopId}/orders/${o.id}`}
+                  className="flex items-center justify-between gap-3 py-3"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">
+                      {o.order_number}
+                    </span>
+                    <span className="block text-sm text-slate-500">
+                      {o.customer_name || 'ဝယ်သူ မရွေးထား'} ·{' '}
+                      {new Date(o.created_at).toLocaleDateString()}
+                    </span>
+                    <span className="block text-sm text-slate-500">
+                      {STATUS_MY[o.status] || o.status} ·{' '}
+                      {STATUS_MY[o.payment_status] || o.payment_status}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-medium">
+                    {formatMinor(o.total_minor, o.currency_code || shop.currency_code)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {orders.length < total && (
+            <button
+              type="button"
+              className={`${btnGhostCls} mt-3 w-full`}
+              disabled={loadingMore}
+              onClick={loadMore}
+            >
+              {loadingMore ? 'ခဏစောင့်ပါ…' : `ထပ်ကြည့်မယ် (${orders.length}/${total})`}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
 
 export function Orders() {
   const { shopId } = useParams();
@@ -42,14 +167,12 @@ export function Orders() {
 
   return (
     <div className="space-y-4">
+      <OrderList shopId={shopId} shop={shop} />
+
       <section className={cardCls}>
-        <h2 className="mb-2 font-semibold">Order စာရင်း</h2>
-        <p className="text-sm text-slate-500">
-          Order list API route မရှိသေးပါ (Slice 4 limitation)။ Order ဆောက်ပြီးရင်
-          detail စာမျက်နှာကို တန်းသွားမယ်။ သိထားတဲ့ Order ID ရှိရင် အောက်မှာ ရှာလို့ရတယ်။
-        </p>
+        <h2 className="mb-2 font-semibold">Order ID နဲ့ ရှာမယ်</h2>
         <form
-          className="mt-3 flex gap-2"
+          className="flex gap-2"
           onSubmit={(e) => { e.preventDefault(); if (lookupId.trim()) navigate(`/shops/${shopId}/orders/${lookupId.trim()}`); }}
         >
           <input className={inputCls} placeholder="Order ID" value={lookupId}

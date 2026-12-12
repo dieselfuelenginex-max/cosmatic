@@ -4,16 +4,28 @@ import { createFirebaseVerifier } from './auth/verifier.js';
 import { createContext } from './api/context.js';
 import { registerRoutes } from './api/routes.js';
 import { sendError } from './api/http.js';
+import { createCorsMiddleware, parseCorsOrigins } from './api/cors.js';
 
 /**
  * Express app factory.
- * Dependencies are injectable for tests: { pool, verifier }.
- * Defaults: lazy pg pool from DATABASE_URL and the Firebase Admin
- * verifier (fails closed when credentials are absent).
+ * Dependencies are injectable for tests:
+ * { pool, verifier, corsAllowedOrigins }.
+ * Defaults: lazy pg pool from DATABASE_URL, the Firebase Admin
+ * verifier (fails closed when credentials are absent), and CORS
+ * origins from CORS_ALLOWED_ORIGINS (dev default localhost:5173).
  */
 export function createApp(deps = {}) {
   const app = express();
   app.disable('x-powered-by');
+  // CORS first: preflight carries no Authorization header and must
+  // be answered before auth.
+  app.use(
+    createCorsMiddleware(
+      parseCorsOrigins(
+        deps.corsAllowedOrigins ?? process.env.CORS_ALLOWED_ORIGINS,
+      ),
+    ),
+  );
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/health', (req, res) => {

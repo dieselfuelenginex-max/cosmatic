@@ -477,6 +477,78 @@ export function registerRoutes(app, ctx) {
   );
 
   // ---------------------------------------------------------- orders
+  const ORDER_STATUSES = ['draft', 'confirmed', 'completed', 'cancelled'];
+  app.get(
+    '/shops/:shopId/orders',
+    shopRoute(async (client, c) => {
+      const { limit, offset, status } = parse(
+        pagination.extend({ status: z.enum(ORDER_STATUSES).optional() }),
+        c.req.query,
+      );
+      // Payment status derived the same way as
+      // services/payments.js getOrderPaymentStatus:
+      // net = allocated - refunded(recorded); <=0 unpaid,
+      // >= total paid, else partial.
+      const { rows } = await client.query(
+        `SELECT o.id, o.order_number, o.customer_id,
+                cu.name AS customer_name,
+                o.status, o.currency_code,
+                o.total_minor::bigint AS total_minor,
+                COALESCE(pa.allocated_minor, 0)::bigint AS allocated_minor,
+                COALESCE(rf.refunded_minor, 0)::bigint AS refunded_minor,
+                o.created_at
+           FROM orders o
+           LEFT JOIN customers cu
+             ON cu.shop_id = o.shop_id AND cu.id = o.customer_id
+           LEFT JOIN (
+             SELECT order_id, SUM(amount_minor) AS allocated_minor
+               FROM payment_allocations
+              WHERE shop_id = $1
+              GROUP BY order_id
+           ) pa ON pa.order_id = o.id
+           LEFT JOIN (
+             SELECT order_id, SUM(amount_minor) AS refunded_minor
+               FROM refunds
+              WHERE shop_id = $1 AND status = 'recorded'
+              GROUP BY order_id
+           ) rf ON rf.order_id = o.id
+          WHERE o.shop_id = $1
+            AND ($2::text IS NULL OR o.status = $2)
+          ORDER BY o.created_at DESC, o.id DESC
+          LIMIT $3 OFFSET $4`,
+        [c.shopId, status ?? null, limit, offset],
+      );
+      const orders = rows.map((row) => {
+        const totalMinor = Number(row.total_minor);
+        const netPaidMinor =
+          Number(row.allocated_minor) - Number(row.refunded_minor);
+        return {
+          id: row.id,
+          order_number: row.order_number,
+          customer_id: row.customer_id,
+          customer_name: row.customer_name,
+          status: row.status,
+          currency_code: row.currency_code,
+          total_minor: totalMinor,
+          net_paid_minor: netPaidMinor,
+          payment_status:
+            netPaidMinor <= 0
+              ? 'unpaid'
+              : netPaidMinor >= totalMinor
+                ? 'paid'
+                : 'partial',
+          created_at: row.created_at,
+        };
+      });
+      const count = await client.query(
+        `SELECT count(*)::int AS total FROM orders
+          WHERE shop_id = $1 AND ($2::text IS NULL OR status = $2)`,
+        [c.shopId, status ?? null],
+      );
+      return { orders, limit, offset, total: count.rows[0].total };
+    }),
+  );
+
   app.post(
     '/shops/:shopId/orders',
     shopRoute(

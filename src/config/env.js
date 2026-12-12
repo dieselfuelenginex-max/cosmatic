@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseCorsOrigins } from '../api/cors.js';
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -10,6 +11,18 @@ const envSchema = z.object({
   FIREBASE_PROJECT_ID: z.string().min(1).optional(),
   FIREBASE_CLIENT_EMAIL: z.string().email().optional(),
   FIREBASE_PRIVATE_KEY: z.string().min(1).optional(),
+  // CORS allowlist (Slice 6): comma-separated exact origins.
+  // Unset -> dev default http://localhost:5173. '*' is rejected.
+  CORS_ALLOWED_ORIGINS: z
+    .string()
+    .optional()
+    .superRefine((value, ctx) => {
+      try {
+        parseCorsOrigins(value);
+      } catch (err) {
+        ctx.addIssue({ code: 'custom', message: err.message });
+      }
+    }),
 });
 
 /**

@@ -60,5 +60,11 @@ Cosmetic ဆိုင်တွေအတွက် multi-tenant SaaS platform။
   (React + Vite + Tailwind, Burmese-first, build ✓, unit test 7/7,
   backend 96/96 မပျက်; real Firebase login မစစ်ရသေး၊
   backend CORS မရှိသေး၊ push/deploy မလုပ်ရသေး)
+- Slice 4–5: GitHub main ကို push ပြီးပြီ (commit `08e7de01`)
+- Slice 6 (CORS + order list): DONE locally —
+  `docs/SLICE-6-REPORT.md` (CORS allowlist env
+  `CORS_ALLOWED_ORIGINS`, default localhost:5173; order list API +
+  frontend tabs/pagination; backend 106/106, frontend 7/7 + build ✓;
+  rate limiting/Firebase အစစ်/Neon RLS မစစ်ရသေး၊ push မလုပ်ရသေး)
 - Neon production မပါ၊ deploy မလုပ်သေး။
   နောက်အဆင့်တိုင်း authorization အသစ် လိုတယ်။
