@@ -14,6 +14,10 @@ export async function withTenantContext(pool, context, fn) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    // Drop to the NOBYPASSRLS app role for this transaction only, so RLS
+    // applies even when the pool connects as the database owner
+    // (e.g. Neon neondb_owner). SET LOCAL reverts at COMMIT/ROLLBACK.
+    await client.query('SET LOCAL ROLE cosmatic_app');
     await client.query(
       `SELECT set_config('app.shop_id', $1, true),
               set_config('app.user_id', $2, true),

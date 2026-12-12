@@ -34,7 +34,7 @@ export function createFirebaseVerifier(env = process.env) {
     const projectId = env.FIREBASE_PROJECT_ID;
     const clientEmail = env.FIREBASE_CLIENT_EMAIL;
     const privateKey = env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n');
-    if (!projectId || !clientEmail || !privateKey) {
+    if (!projectId) {
       throw new AuthError(
         'AUTH_NOT_CONFIGURED',
         'Firebase credentials are not configured on the server',
@@ -44,11 +44,17 @@ export function createFirebaseVerifier(env = process.env) {
       import('firebase-admin/app'),
       import('firebase-admin/auth'),
     ]);
+    // verifyIdToken only needs the project id: signatures are checked
+    // against Google's public certs and aud/iss against the project.
+    // A service-account cert is used when provided (needed for other
+    // Admin operations, which this app does not perform).
     const app =
       getApps()[0] ??
-      initializeApp({
-        credential: cert({ projectId, clientEmail, privateKey }),
-      });
+      initializeApp(
+        clientEmail && privateKey
+          ? { credential: cert({ projectId, clientEmail, privateKey }) }
+          : { projectId },
+      );
     return getAuth(app);
   }
 
