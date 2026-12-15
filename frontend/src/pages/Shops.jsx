@@ -3,14 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { CURRENCIES } from '../lib/money.js';
+import { isValidSlug, slugForName, slugify } from '../lib/slug.js';
 import {
   Empty, ErrorBox, Field, Loading, SubmitFeedback,
   btnCls, btnGhostCls, cardCls, inputCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
-
-function slugify(name) {
-  return name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-}
 
 export default function Shops() {
   const { user, signOut } = useAuth();
@@ -52,7 +49,12 @@ export default function Shops() {
           onSubmit={(e) => {
             e.preventDefault();
             run(async () => {
-              const res = await api.post('/shops', { name, slug, currencyCode });
+              // Never submit an empty/invalid slug (e.g. owner cleared
+              // the field): generate one so creation cannot silently
+              // do nothing.
+              const finalSlug = isValidSlug(slug) ? slug : (slugify(slug) || slugForName(name));
+              if (finalSlug !== slug) setSlug(finalSlug);
+              const res = await api.post('/shops', { name, slug: finalSlug, currencyCode });
               navigate(`/shops/${res.shop.id}`);
             });
           }}
@@ -61,12 +63,15 @@ export default function Shops() {
             <input className={inputCls} required maxLength={200} value={name}
               onChange={(e) => {
                 setName(e.target.value);
-                if (!slugTouched) setSlug(slugify(e.target.value));
+                if (!slugTouched) setSlug((prev) => slugForName(e.target.value, prev));
               }} />
           </Field>
           <Field label="Slug (အင်္ဂလိပ်စာလုံးသေး၊ ဂဏန်း၊ - သာ)">
-            <input className={inputCls} required pattern="[a-z0-9]+(-[a-z0-9]+)*" value={slug}
+            <input className={inputCls} value={slug}
               onChange={(e) => { setSlug(e.target.value); setSlugTouched(true); }} />
+            <span className="mt-1 block text-xs text-slate-500">
+              ဆိုင်နာမည် မြန်မာလိုဆိုရင် အလိုအလျောက် ဖြည့်ပေးမယ် — ကိုယ်ကြိုက်သလို ပြင်လို့ရတယ်
+            </span>
           </Field>
           <Field label="ငွေကြေး (နောက်မှ ပြောင်းလို့မရပါ)">
             <select className={inputCls} value={currencyCode} onChange={(e) => setCurrencyCode(e.target.value)}>

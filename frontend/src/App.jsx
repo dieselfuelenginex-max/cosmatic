@@ -3,7 +3,8 @@ import { useAuth } from './lib/auth.jsx';
 import { Loading } from './components/ui.jsx';
 import Login from './pages/Login.jsx';
 import Shops from './pages/Shops.jsx';
-import ShopLayout, { Dashboard, SubscriptionPage } from './pages/ShopLayout.jsx';
+import ShopLayout, { Dashboard, MorePage, SubscriptionPage } from './pages/ShopLayout.jsx';
+import Assistant from './pages/Assistant.jsx';
 import Products, { Inventory } from './pages/Products.jsx';
 import Customers from './pages/Customers.jsx';
 import { Orders, OrderDetail } from './pages/Orders.jsx';
@@ -30,6 +31,8 @@ export default function App() {
         <Route path="orders/:orderId" element={<OrderDetail />} />
         <Route path="finance" element={<Finance />} />
         <Route path="subscription" element={<SubscriptionPage />} />
+        <Route path="assistant" element={<Assistant />} />
+        <Route path="more" element={<MorePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/shops" replace />} />
     </Routes>

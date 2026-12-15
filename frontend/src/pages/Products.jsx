@@ -6,6 +6,46 @@ import {
   Empty, ErrorBox, Field, Loading, SubmitFeedback,
   btnCls, btnGhostCls, cardCls, inputCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
+import { DemoSeedButton } from './ShopLayout.jsx';
+
+export const CATEGORIES = [
+  ['cleanser', 'မျက်နှာသစ် (Cleanser)'],
+  ['serum', 'စီရမ် (Serum)'],
+  ['moisturizer', 'အစိုဓာတ်ခရင်မ် (Moisturizer)'],
+  ['sunscreen', 'နေကာခရင်မ် (Sunscreen)'],
+  ['makeup', 'မိတ်ကပ် (Makeup)'],
+  ['other', 'အခြား'],
+];
+const SKIN_TYPES = [
+  ['oily', 'အဆီပြန်'], ['dry', 'ခြောက်'], ['sensitive', 'ထိခိုက်လွယ်'],
+  ['combination', 'ပေါင်းစပ်'], ['normal', 'ပုံမှန်'],
+];
+const CONCERNS = [
+  ['acne', 'ဝက်ခြံ'], ['dark spots', 'အမဲစက်'], ['wrinkles', 'အရေးအကြောင်း'],
+  ['pores', 'ချွေးပေါက်'], ['sun protection', 'နေကာ'],
+  ['brightening', 'ကြည်လင်'], ['dryness', 'အစိုဓာတ်'],
+];
+const categoryLabel = (value) =>
+  CATEGORIES.find(([v]) => v === value)?.[1] || value;
+
+function CheckGroup({ label, options, value, onChange, disabled }) {
+  return (
+    <fieldset>
+      <legend className="mb-1 text-sm font-medium text-slate-700">{label}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map(([v, text]) => (
+          <label key={v}
+            className="flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-300 px-3 py-2 text-sm">
+            <input type="checkbox" disabled={disabled} checked={value.includes(v)}
+              onChange={(e) => onChange(e.target.checked
+                ? [...value, v] : value.filter((x) => x !== v))} />
+            {text}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 export function productName(p) {
   return p.display_name_override || p.custom_name || p.central_name || '(အမည်မရှိ)';
@@ -19,7 +59,7 @@ function PriceEditor({ shopId, variant, currency, readOnly, onSaved }) {
   const { busy, error, done, run } = useSubmit();
   return (
     <form
-      className="mt-1 flex items-center gap-2"
+      className="mt-1 flex flex-wrap items-center gap-2"
       onSubmit={(e) => {
         e.preventDefault();
         const amountMinor = parseMajorToMinor(value, currency);
@@ -52,9 +92,9 @@ function AddCentral({ shopId, readOnly, onAdded }) {
 
   return (
     <div className="space-y-3">
-      <input className={inputCls} placeholder="Central catalog မှာ ရှာမယ်…" value={search}
+      <input className={inputCls} placeholder="ပစ္စည်း ရှာမယ်…" value={search}
         onChange={(e) => setSearch(e.target.value)} />
-      {products.length === 0 && <Empty text="Central catalog မှာ ပစ္စည်း မရှိသေးပါ (platform admin က ထည့်ရမယ်)" />}
+      {products.length === 0 && <Empty text="ရှာတွေ့တဲ့ ပစ္စည်း မရှိသေးပါ — အောက်က ကိုယ်ပိုင်ပစ္စည်း ထည့်နိုင်ပါတယ်" />}
       {products.map((p) => (
         <div key={p.id} className="rounded-lg border border-slate-200 p-3">
           <p className="font-medium">{p.name_my || p.name}</p>
@@ -92,39 +132,110 @@ function AddCentral({ shopId, readOnly, onAdded }) {
   );
 }
 
-function AddCustom({ shopId, readOnly, onAdded }) {
-  const [customName, setCustomName] = useState('');
-  const [variant, setVariant] = useState('');
-  const [sku, setSku] = useState('');
+function AddCustom({ shopId, currency, readOnly, onAdded }) {
+  const [form, setForm] = useState({
+    customName: '', variant: '', sku: '', price: '', stock: '',
+    category: 'other', imageUrl: '', keyIngredients: '',
+    howToUse: '', avoidWarnings: '',
+  });
+  const [skinTypes, setSkinTypes] = useState([]);
+  const [targetConcerns, setTargetConcerns] = useState([]);
   const { busy, error, done, run } = useSubmit();
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
   return (
     <form
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
+        const priceMinor = form.price ? parseMajorToMinor(form.price, currency) : null;
+        if (form.price && priceMinor === null) {
+          run(async () => { throw new Error('ဈေးနှုန်း မမှန်ပါ'); });
+          return;
+        }
+        const stockQuantity = form.stock === '' ? 0 : Number(form.stock);
+        if (!Number.isInteger(stockQuantity) || stockQuantity < 0) {
+          run(async () => { throw new Error('Stock အရေအတွက် မမှန်ပါ'); });
+          return;
+        }
         run(async () => {
           await api.post(`/shops/${shopId}/products`, {
-            customName,
-            variants: [{ customVariantName: variant, ...(sku ? { sku } : {}) }],
+            customName: form.customName,
+            category: form.category,
+            ...(form.imageUrl ? { imageUrl: form.imageUrl } : {}),
+            ...(skinTypes.length ? { skinTypes } : {}),
+            ...(targetConcerns.length ? { targetConcerns } : {}),
+            ...(form.keyIngredients
+              ? { keyIngredients: form.keyIngredients.split(',').map((s) => s.trim()).filter(Boolean) }
+              : {}),
+            ...(form.howToUse ? { howToUse: form.howToUse } : {}),
+            ...(form.avoidWarnings ? { avoidWarnings: form.avoidWarnings } : {}),
+            variants: [{
+              customVariantName: form.variant,
+              ...(form.sku ? { sku: form.sku } : {}),
+              ...(priceMinor !== null ? { priceMinor } : {}),
+              stockQuantity,
+            }],
           });
-          setCustomName(''); setVariant(''); setSku('');
+          setForm({
+            customName: '', variant: '', sku: '', price: '', stock: '',
+            category: 'other', imageUrl: '', keyIngredients: '',
+            howToUse: '', avoidWarnings: '',
+          });
+          setSkinTypes([]); setTargetConcerns([]);
           onAdded();
         }, 'ထည့်ပြီးပြီ');
       }}
     >
       <Field label="ပစ္စည်းနာမည်">
-        <input className={inputCls} required maxLength={200} value={customName} disabled={readOnly}
-          onChange={(e) => setCustomName(e.target.value)} />
+        <input className={inputCls} required maxLength={200} value={form.customName}
+          disabled={readOnly} onChange={set('customName')} />
       </Field>
-      <Field label="Variant နာမည် (ဥပမာ 50ml)">
-        <input className={inputCls} required maxLength={200} value={variant} disabled={readOnly}
-          onChange={(e) => setVariant(e.target.value)} />
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="အရွယ်အစား / Variant (ဥပမာ 50ml)">
+          <input className={inputCls} required maxLength={200} value={form.variant}
+            disabled={readOnly} onChange={set('variant')} />
+        </Field>
+        <Field label="အမျိုးအစား">
+          <select className={inputCls} value={form.category} disabled={readOnly}
+            onChange={set('category')}>
+            {CATEGORIES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          </select>
+        </Field>
+        <Field label={`ဈေးနှုန်း (${currency})`}>
+          <input className={inputCls} inputMode="decimal" value={form.price}
+            disabled={readOnly} onChange={set('price')} placeholder="ဥပမာ 18500" />
+        </Field>
+        <Field label="Stock အရေအတွက်">
+          <input className={inputCls} type="number" min="0" value={form.stock}
+            disabled={readOnly} onChange={set('stock')} placeholder="0" />
+        </Field>
+      </div>
+      <Field label="ပုံ URL (မထည့်လည်းရ)">
+        <input className={inputCls} type="url" value={form.imageUrl}
+          disabled={readOnly} onChange={set('imageUrl')} placeholder="https://…" />
+      </Field>
+      <CheckGroup label="သင့်တော်တဲ့ အသားအရေ" options={SKIN_TYPES}
+        value={skinTypes} onChange={setSkinTypes} disabled={readOnly} />
+      <CheckGroup label="ရည်ရွယ်ချက်" options={CONCERNS}
+        value={targetConcerns} onChange={setTargetConcerns} disabled={readOnly} />
+      <Field label="အဓိကပါဝင်ပစ္စည်း (ကော်မာခွဲ၍ ရေးပါ)">
+        <input className={inputCls} value={form.keyIngredients} disabled={readOnly}
+          onChange={set('keyIngredients')} placeholder="niacinamide, zinc" />
+      </Field>
+      <Field label="အသုံးပြုနည်း (မထည့်လည်းရ)">
+        <textarea className={inputCls} rows={2} maxLength={2000} value={form.howToUse}
+          disabled={readOnly} onChange={set('howToUse')} />
+      </Field>
+      <Field label="သတိပြုရန် (မထည့်လည်းရ)">
+        <textarea className={inputCls} rows={2} maxLength={2000} value={form.avoidWarnings}
+          disabled={readOnly} onChange={set('avoidWarnings')} />
       </Field>
       <Field label="SKU (မထည့်လည်းရ)">
-        <input className={inputCls} maxLength={100} value={sku} disabled={readOnly}
-          onChange={(e) => setSku(e.target.value)} />
+        <input className={inputCls} maxLength={100} value={form.sku} disabled={readOnly}
+          onChange={set('sku')} />
       </Field>
-      <button className={btnCls} disabled={busy || readOnly}>Custom ပစ္စည်း ထည့်မယ်</button>
+      <button className={btnCls} disabled={busy || readOnly}>ပစ္စည်း ထည့်မယ်</button>
       <SubmitFeedback error={error} done={done} />
     </form>
   );
@@ -142,11 +253,34 @@ export default function Products() {
         <h2 className="mb-3 font-semibold">ဆိုင်ပစ္စည်းများ</h2>
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
-        {data?.products.length === 0 && <Empty text="ပစ္စည်း မရှိသေးပါ — အောက်မှာ ထည့်ပါ" />}
+        {data?.products.length === 0 && (
+          <div className="py-6 text-center">
+            <p className="mb-3 text-slate-500">ပစ္စည်း မရှိသေးပါ — နမူနာပစ္စည်းများဖြင့် စမ်းကြည့်ပါ</p>
+            <DemoSeedButton shopId={shopId} readOnly={readOnly} onSeeded={reload} />
+          </div>
+        )}
         <div className="space-y-3">
           {data?.products.map((p) => (
             <div key={p.id} className="rounded-lg border border-slate-200 p-3">
-              <p className="font-medium">{productName(p)}</p>
+              <div className="flex items-start gap-3">
+                {p.image_url && (
+                  <img src={p.image_url} alt="" loading="lazy"
+                    className="h-16 w-16 shrink-0 rounded-lg object-cover" />
+                )}
+                <div className="min-w-0">
+                  <p className="font-medium">{productName(p)}</p>
+                  <p className="text-sm text-slate-500">
+                    {p.category ? `${categoryLabel(p.category)} · ` : ''}
+                    {formatMinor(p.priceMinor, shop.currency_code)}
+                    {' · '}Stock: {p.stockQuantity ?? 0}
+                    {(p.stockQuantity ?? 0) <= 0 && (
+                      <span className="ml-2 whitespace-nowrap rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">
+                        Stock ကုန်
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </div>
               {p.variants.map((v) => (
                 <div key={v.id} className="mt-2 border-t border-slate-100 pt-2 text-sm">
                   <p>
@@ -162,12 +296,12 @@ export default function Products() {
         </div>
       </section>
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold">Central catalog က ထည့်မယ်</h2>
+        <h2 className="mb-3 font-semibold">ပစ္စည်းစာရင်းမှ ထည့်မယ်</h2>
         <AddCentral shopId={shopId} readOnly={readOnly} onAdded={reload} />
       </section>
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold">Custom ပစ္စည်း ထည့်မယ်</h2>
-        <AddCustom shopId={shopId} readOnly={readOnly} onAdded={reload} />
+        <h2 className="mb-3 font-semibold">ကိုယ်ပိုင်ပစ္စည်း ထည့်မယ်</h2>
+        <AddCustom shopId={shopId} currency={shop.currency_code} readOnly={readOnly} onAdded={reload} />
       </section>
     </div>
   );

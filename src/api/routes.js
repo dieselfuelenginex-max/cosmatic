@@ -29,6 +29,9 @@ import {
   assertWithinLimit,
 } from '../services/subscriptions.js';
 import { PAYMENT_METHODS } from '../db/schema/orders.js';
+import { createShopProduct } from '../services/shop-products.js';
+import { seedDemoProducts, DEMO_PRODUCTS } from '../services/demo-seed.js';
+import { buildAssistantReply } from '../services/assistant.js';
 
 /**
  * Slice 4 core API. All shop routes run inside one tenant-context
@@ -54,12 +57,23 @@ const createShopBody = z.object({
   currencyCode: z.string().length(3).default('MMK'),
 });
 
+const stringList = z.array(z.string().min(1).max(100)).max(20).optional();
 const shopProductBody = z
   .object({
     centralProductId: uuid.optional(),
     customName: z.string().min(1).max(200).optional(),
     customDescription: z.string().max(2000).optional(),
     displayNameOverride: z.string().max(200).optional(),
+    // Product metadata (migration 0012), all optional.
+    category: z
+      .enum(['cleanser', 'serum', 'moisturizer', 'sunscreen', 'makeup', 'other'])
+      .optional(),
+    imageUrl: z.string().url().max(2000).optional(),
+    skinTypes: stringList,
+    targetConcerns: stringList,
+    keyIngredients: stringList,
+    howToUse: z.string().max(2000).optional(),
+    avoidWarnings: z.string().max(2000).optional(),
     variants: z
       .array(
         z
@@ -67,6 +81,8 @@ const shopProductBody = z
             centralVariantId: uuid.optional(),
             customVariantName: z.string().min(1).max(200).optional(),
             sku: z.string().max(100).optional(),
+            priceMinor: z.number().int().min(0).optional(),
+            stockQuantity: z.number().int().min(0).max(1000000).optional(),
           })
           .refine((v) => Boolean(v.centralVariantId) !== Boolean(v.customVariantName), {
             message: 'variant needs exactly one of centralVariantId / customVariantName',
@@ -262,44 +278,27 @@ export function registerRoutes(app, ctx) {
           );
         }
 
-        const product = await client.query(
-          `INSERT INTO shop_products
-             (shop_id, central_product_id, display_name_override,
-              custom_name, custom_description, created_by_user_id)
-           VALUES ($1, $2, $3, $4, $5, $6)
-           RETURNING id, central_product_id, custom_name, status`,
-          [
-            c.shopId,
-            body.centralProductId ?? null,
-            body.displayNameOverride ?? null,
-            body.customName ?? null,
-            body.customDescription ?? null,
-            c.userId,
-          ],
-        );
-        const variants = [];
-        for (const v of body.variants) {
-          const inserted = await client.query(
-            `INSERT INTO shop_product_variants
-               (shop_id, shop_product_id, central_variant_id,
-                custom_variant_name, sku)
-             VALUES ($1, $2, $3, $4, $5)
-             RETURNING id, central_variant_id, custom_variant_name, sku`,
-            [
-              c.shopId,
-              product.rows[0].id,
-              v.centralVariantId ?? null,
-              v.customVariantName ?? null,
-              v.sku ?? null,
-            ],
-          );
-          variants.push(inserted.rows[0]);
-        }
-        await audit(client, c, 'shop_product.create', 'shop_product', product.rows[0].id, {
+        const { product, variants } = await createShopProduct(client, {
+          shopId: c.shopId,
+          userId: c.userId,
+          centralProductId: body.centralProductId ?? null,
+          customName: body.customName ?? null,
+          customDescription: body.customDescription ?? null,
+          displayNameOverride: body.displayNameOverride ?? null,
+          category: body.category ?? null,
+          imageUrl: body.imageUrl ?? null,
+          skinTypes: body.skinTypes ?? null,
+          targetConcerns: body.targetConcerns ?? null,
+          keyIngredients: body.keyIngredients ?? null,
+          howToUse: body.howToUse ?? null,
+          avoidWarnings: body.avoidWarnings ?? null,
+          variants: body.variants,
+        });
+        await audit(client, c, 'shop_product.create', 'shop_product', product.id, {
           centralProductId: body.centralProductId ?? null,
           customName: body.customName ?? null,
         });
-        return created({ product: product.rows[0], variants });
+        return created({ product, variants });
       },
       { mutation: true, skipReadOnlyCheck: true },
     ),
@@ -311,7 +310,10 @@ export function registerRoutes(app, ctx) {
       const { limit, offset } = parse(pagination, c.req.query);
       const { rows } = await client.query(
         `SELECT sp.id, sp.central_product_id, sp.custom_name,
-                sp.display_name_override, sp.status,
+                sp.custom_description, sp.display_name_override, sp.status,
+                sp.category, sp.image_url, sp.skin_types,
+                sp.target_concerns, sp.key_ingredients,
+                sp.how_to_use, sp.avoid_warnings,
                 cp.name AS central_name,
                 COALESCE(json_agg(
                   json_build_object(
@@ -339,15 +341,121 @@ export function registerRoutes(app, ctx) {
           ORDER BY sp.created_at LIMIT $2 OFFSET $3`,
         [c.shopId, limit, offset],
       );
-      const products = rows.map((r) => ({
-        ...r,
-        variants: r.variants.map((v) => ({
+      const products = rows.map((r) => {
+        const variants = r.variants.map((v) => ({
           ...v,
           priceMinor: v.priceMinor === null ? null : Number(v.priceMinor),
           quantityOnHand: Number(v.quantityOnHand),
-        })),
-      }));
+        }));
+        return {
+          ...r,
+          variants,
+          // Convenience for list/assistant UIs: first variant price,
+          // total stock across variants.
+          priceMinor: variants[0]?.priceMinor ?? null,
+          stockQuantity: variants.reduce((n, v) => n + v.quantityOnHand, 0),
+        };
+      });
       return { products };
+    }),
+  );
+
+  // ------------------------------------------- demo seed + assistant
+  app.post(
+    '/shops/:shopId/demo-seed',
+    shopRoute(
+      async (client, c) => {
+        const check = c.subscription.checks?.products;
+        if (check?.limit != null && check.used + DEMO_PRODUCTS.length > check.limit) {
+          // Only block when it would actually exceed: already-seeded
+          // shops insert 0, so re-running stays idempotent.
+          const { rows } = await client.query(
+            `SELECT count(*)::int AS n FROM shop_products
+              WHERE shop_id = $1 AND custom_name = ANY($2::text[])`,
+            [c.shopId, DEMO_PRODUCTS.map((p) => p.customName)],
+          );
+          const toInsert = DEMO_PRODUCTS.length - rows[0].n;
+          if (check.used + toInsert > check.limit) {
+            throw new HttpError(
+              'LIMIT_EXCEEDED',
+              `demo seed needs ${toInsert} product slots, limit is ${check.limit}`,
+            );
+          }
+        }
+        const result = await seedDemoProducts(client, {
+          shopId: c.shopId, userId: c.userId,
+        });
+        await audit(client, c, 'shop.demo_seed', 'shop', c.shopId, result);
+        return created(result);
+      },
+      { mutation: true },
+    ),
+  );
+
+  app.post(
+    '/shops/:shopId/assistant',
+    shopRoute(async (client, c) => {
+      const body = parse(
+        z.object({
+          message: z.string().min(1).max(1000),
+          history: z
+            .array(z.object({
+              role: z.enum(['user', 'assistant']),
+              content: z.string().max(2000),
+            }))
+            .max(20)
+            .optional(),
+        }),
+        c.req.body,
+      );
+      const shop = await client.query(
+        'SELECT currency_code FROM shops WHERE id = $1', [c.shopId]);
+      const { rows } = await client.query(
+        `SELECT sp.id,
+                COALESCE(sp.display_name_override, sp.custom_name, cp.name) AS name,
+                sp.category, sp.image_url, sp.skin_types,
+                sp.target_concerns, sp.key_ingredients,
+                pp.amount_minor::bigint AS price_minor,
+                COALESCE(ib.quantity_on_hand, 0)::bigint AS stock
+           FROM shop_products sp
+           LEFT JOIN products cp ON cp.id = sp.central_product_id
+           LEFT JOIN shop_product_variants spv
+             ON spv.shop_id = sp.shop_id AND spv.shop_product_id = sp.id
+            AND spv.status = 'active'
+           LEFT JOIN product_prices pp
+             ON pp.shop_id = spv.shop_id
+            AND pp.shop_product_variant_id = spv.id
+           LEFT JOIN inventory_balances ib
+             ON ib.shop_id = spv.shop_id
+            AND ib.shop_product_variant_id = spv.id
+          WHERE sp.shop_id = $1 AND sp.status = 'active'
+          ORDER BY sp.created_at, spv.created_at
+          LIMIT 200`,
+        [c.shopId],
+      );
+      // One row per product: cheapest priced variant wins, stock summed.
+      const byId = new Map();
+      for (const r of rows) {
+        const priceMinor = r.price_minor === null ? null : Number(r.price_minor);
+        const existing = byId.get(r.id);
+        if (!existing) {
+          byId.set(r.id, {
+            id: r.id, name: r.name, category: r.category,
+            imageUrl: r.image_url, skinTypes: r.skin_types ?? [],
+            targetConcerns: r.target_concerns ?? [],
+            keyIngredients: r.key_ingredients ?? [],
+            priceMinor, stock: Number(r.stock),
+          });
+        } else {
+          existing.stock += Number(r.stock);
+          if (priceMinor !== null &&
+              (existing.priceMinor === null || priceMinor < existing.priceMinor)) {
+            existing.priceMinor = priceMinor;
+          }
+        }
+      }
+      return buildAssistantReply(
+        body.message, [...byId.values()], shop.rows[0].currency_code);
     }),
   );
 

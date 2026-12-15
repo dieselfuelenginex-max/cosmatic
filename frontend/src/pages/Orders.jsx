@@ -175,9 +175,9 @@ export function Orders() {
           className="flex gap-2"
           onSubmit={(e) => { e.preventDefault(); if (lookupId.trim()) navigate(`/shops/${shopId}/orders/${lookupId.trim()}`); }}
         >
-          <input className={inputCls} placeholder="Order ID" value={lookupId}
+          <input className={`${inputCls} min-w-0 flex-1`} placeholder="Order ID" value={lookupId}
             onChange={(e) => setLookupId(e.target.value)} />
-          <button className={btnGhostCls}>ဖွင့်မယ်</button>
+          <button className={`${btnGhostCls} shrink-0 whitespace-nowrap px-5`}>ဖွင့်မယ်</button>
         </form>
       </section>
 

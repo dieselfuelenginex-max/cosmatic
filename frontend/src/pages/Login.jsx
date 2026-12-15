@@ -20,25 +20,24 @@ export default function Login() {
       <div className={cardCls}>
         {mode === 'none' && (
           <div className="text-sm text-slate-700">
-            <p className="font-medium text-amber-700">Auth မသတ်မှတ်ရသေးပါ</p>
+            <p className="font-medium text-amber-700">ဝင်ရောက်မှု မရသေးပါ</p>
             <p className="mt-2">
-              Firebase config (<code>VITE_FIREBASE_*</code>) သို့မဟုတ် dev အတွက်
-              <code> VITE_DEV_AUTH_TOKEN</code> ကို <code>frontend/.env</code> မှာ
-              ထည့်ပြီးမှ ဝင်လို့ရမယ်။ အသေးစိတ်ကို Slice 5 report မှာ ကြည့်ပါ။
+              စနစ် ပြင်ဆင်နေဆဲ ဖြစ်ပါတယ်။ ခဏနေ ပြန်ကြိုးစားပါ၊
+              မရသေးရင် ဆိုင်ပိုင်ရှင်ကို ဆက်သွယ်ပါ။
             </p>
           </div>
         )}
         {mode === 'dev' && (
           <div className="space-y-3">
             <p className="rounded bg-amber-50 p-2 text-sm text-amber-800">
-              Dev mode — fake token နဲ့ ဝင်မယ် (local development အတွက်သာ)
+              စမ်းသပ်ဝင်ရောက်မှု
             </p>
             <button
               className={`${btnCls} w-full`}
               disabled={busy}
               onClick={() => run(async () => { await signIn(); navigate('/shops'); })}
             >
-              Dev mode နဲ့ ဝင်မယ်
+              စမ်းသပ်အကောင့်ဖြင့် ဝင်မယ်
             </button>
             <SubmitFeedback error={error} />
           </div>

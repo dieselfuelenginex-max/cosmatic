@@ -23,6 +23,7 @@ const ALL_MIGRATIONS = [
   '0009_db07_finance_subscription.sql',
   '0010_db08_audit_ops.sql',
   '0011_rls_grants_slice3.sql',
+  '0012_product_metadata.sql',
 ];
 const SLICE12 = ALL_MIGRATIONS.slice(0, 8);
 const SLICE3 = ALL_MIGRATIONS.slice(8);

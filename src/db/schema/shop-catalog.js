@@ -38,6 +38,14 @@ export const shopProducts = pgTable(
     descriptionOverride: text('description_override'),
     customName: text('custom_name'),
     customDescription: text('custom_description'),
+    // Product metadata (migration 0012) — demo catalog + assistant.
+    category: text('category'),
+    imageUrl: text('image_url'),
+    skinTypes: text('skin_types').array(),
+    targetConcerns: text('target_concerns').array(),
+    keyIngredients: text('key_ingredients').array(),
+    howToUse: text('how_to_use'),
+    avoidWarnings: text('avoid_warnings'),
     status: text('status').notNull().default('active'),
     createdByUserId: uuid('created_by_user_id')
       .notNull()

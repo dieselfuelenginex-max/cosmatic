@@ -1,20 +1,24 @@
-import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { formatMinor } from '../lib/money.js';
-import { ErrorBox, Loading, cardCls, useLoad } from '../components/ui.jsx';
+import {
+  ErrorBox, Loading, SubmitFeedback, btnCls, cardCls, useLoad, useSubmit,
+} from '../components/ui.jsx';
 
+// 5 clean bottom tabs; the rest live under နောက်ထပ် (More).
 const NAV = [
-  ['', 'Dashboard'],
-  ['products', 'ပစ္စည်းများ'],
-  ['inventory', 'Stock'],
-  ['customers', 'ဝယ်သူ'],
-  ['orders', 'Order'],
-  ['finance', 'ငွေစာရင်း'],
-  ['subscription', 'Subscription'],
+  ['', 'ပင်မ'],
+  ['products', 'ပစ္စည်း'],
+  ['orders', 'အော်ဒါ'],
+  ['assistant', 'AI အကူ'],
+  ['more', 'နောက်ထပ်'],
 ];
+const MORE_PATHS = ['more', 'inventory', 'customers', 'finance', 'subscription'];
 
 export default function ShopLayout() {
   const { shopId } = useParams();
+  const { pathname } = useLocation();
+  const inMore = MORE_PATHS.some((p) => pathname.endsWith(`/${p}`));
   const { loading, data, error, reload } = useLoad(async () => {
     const [shopRes, subRes] = await Promise.all([
       api.get(`/shops/${shopId}`),
@@ -48,14 +52,16 @@ export default function ShopLayout() {
         </p>
       )}
 
-      <nav className="fixed inset-x-0 bottom-0 z-10 flex overflow-x-auto border-t border-slate-200 bg-white md:static md:mb-4 md:rounded-xl md:border">
+      <nav className="fixed inset-x-0 bottom-0 z-10 flex border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:static md:mb-4 md:rounded-xl md:border md:pb-0">
         {NAV.map(([path, label]) => (
           <NavLink
             key={path}
             to={path ? `/shops/${shopId}/${path}` : `/shops/${shopId}`}
             end={path === ''}
-            className={({ isActive }) =>
-              `flex-1 whitespace-nowrap px-3 py-3 text-center text-sm ${isActive ? 'font-bold text-pink-700' : 'text-slate-600'}`}
+            className={({ isActive }) => {
+              const active = isActive || (path === 'more' && inMore);
+              return `flex min-h-12 min-w-0 flex-1 items-center justify-center whitespace-nowrap px-1 py-3 text-center text-xs sm:text-sm ${active ? 'font-bold text-pink-700' : 'text-slate-600'}`;
+            }}
           >
             {label}
           </NavLink>
@@ -67,8 +73,52 @@ export default function ShopLayout() {
   );
 }
 
+export function DemoSeedButton({ shopId, readOnly, onSeeded }) {
+  const { busy, error, done, run } = useSubmit();
+  return (
+    <span className="inline-block">
+      <button
+        className={btnCls}
+        disabled={busy || readOnly}
+        onClick={() => run(async () => {
+          const res = await api.post(`/shops/${shopId}/demo-seed`, {});
+          onSeeded?.(res);
+        }, 'နမူနာပစ္စည်းများ ထည့်ပြီးပြီ')}
+      >
+        နမူနာပစ္စည်းများ ထည့်မယ်
+      </button>
+      <SubmitFeedback error={error} done={done} />
+    </span>
+  );
+}
+
+export function MorePage() {
+  const { shopId } = useParams();
+  const links = [
+    ['customers', 'ဝယ်သူများ', 'ဝယ်သူ စာရင်း ကြည့်ရန် / ထည့်ရန်'],
+    ['inventory', 'Stock', 'ပစ္စည်း လက်ကျန် နဲ့ အဝင်/အထွက်'],
+    ['finance', 'ငွေစာရင်း', 'ဝင်ငွေ / ထွက်ငွေ မှတ်တမ်း'],
+    ['subscription', 'Subscription', 'Plan နဲ့ limit အသုံးပြုမှု'],
+  ];
+  return (
+    <div className="space-y-3">
+      {links.map(([path, label, desc]) => (
+        <Link key={path} to={`/shops/${shopId}/${path}`}
+          className={`${cardCls} flex min-h-12 items-center justify-between gap-3`}>
+          <span>
+            <span className="block font-semibold">{label}</span>
+            <span className="block text-sm text-slate-500">{desc}</span>
+          </span>
+          <span className="shrink-0 text-pink-700">→</span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 export function Dashboard() {
   const { shopId } = useParams();
+  const { readOnly } = useOutletContext();
   const { loading, data, error, reload } = useLoad(async () => {
     const [shopRes, subRes, productsRes] = await Promise.all([
       api.get(`/shops/${shopId}`),
@@ -110,6 +160,11 @@ export function Dashboard() {
           {lowStock > 0 && <span className="text-red-700"> · stock ကုန် {lowStock} ခု</span>}
         </p>
         <Link className="text-sm text-pink-700" to={`/shops/${shopId}/products`}>ပစ္စည်းများ →</Link>
+        {products.length === 0 && (
+          <p className="mt-3">
+            <DemoSeedButton shopId={shopId} readOnly={readOnly} onSeeded={reload} />
+          </p>
+        )}
       </section>
       <section className={cardCls}>
         <h2 className="font-semibold">အမြန်လမ်းကြောင်း</h2>
@@ -178,8 +233,8 @@ export function SubscriptionPage() {
           </div>
         ))}
         <p className="mt-3 text-sm text-slate-500">
-          Plan ပြောင်းရန် / ငွေပေးချေရန် API route မရှိသေးပါ (manual KBZPay/WavePay
-          verification — နောက် slice)။ Trial ၁၄ ရက် အခမဲ့ · Basic 15,000 MMK/လ ·
+          Plan ပြောင်းရန် ဆိုင်ပိုင်ရှင်က KBZPay/WavePay ဖြင့် ပေးချေပြီး
+          အတည်ပြုပေးပါမည်။ Trial ၁၄ ရက် အခမဲ့ · Basic 15,000 MMK/လ ·
           Pro 30,000 MMK/လ။
         </p>
       </section>
