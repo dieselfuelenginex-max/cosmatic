@@ -6,7 +6,8 @@ import { CURRENCIES } from '../lib/money.js';
 import { isValidSlug, slugForName, slugify } from '../lib/slug.js';
 import {
   Empty, ErrorBox, Field, Loading, SubmitFeedback,
-  btnCls, btnGhostCls, cardCls, inputCls, useLoad, useSubmit,
+  btnCls, btnGhostCls, cardCls, inputCls, pageTitleCls, sectionTitleCls,
+  useLoad, useSubmit,
 } from '../components/ui.jsx';
 
 export default function Shops() {
@@ -22,7 +23,8 @@ export default function Shops() {
   return (
     <main className="mx-auto max-w-2xl px-4 py-6">
       <header className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-primary-dark">ကျွန်တော့်ဆိုင်များ</h1>
+        <div><p className="text-lg font-bold tracking-wide text-primary">COSMATIC</p>
+        <h1 className={pageTitleCls}>ကျွန်တော့်ဆိုင်များ</h1></div>
         <button className={btnGhostCls} onClick={async () => { await signOut(); navigate('/login'); }}>
           ထွက်မယ်{user?.dev ? ' (dev)' : ''}
         </button>
@@ -33,17 +35,22 @@ export default function Shops() {
       {data && data.shops.length === 0 && <Empty text="ဆိုင် မရှိသေးပါ — အောက်မှာ ဆိုင်အသစ် ဆောက်ပါ" />}
       <div className="space-y-3">
         {data?.shops.map((shop) => (
-          <Link key={shop.id} to={`/shops/${shop.id}`} className={`${cardCls} block hover:border-primary/40`}>
-            <p className="font-semibold text-ink">{shop.name}</p>
-            <p className="text-sm text-muted">
-              {shop.slug} · {shop.currency_code} · {shop.role === 'OWNER' ? 'ပိုင်ရှင်' : 'Manager'}
-            </p>
+          <Link key={shop.id} to={`/shops/${shop.id}`} className={`${cardCls} flex items-center gap-3 hover:border-brand/40`}>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime text-sm font-bold text-primary">
+              {(shop.name || 'C').trim().charAt(0).toUpperCase()}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate font-semibold text-ink">{shop.name}</span>
+              <span className="block text-sm text-muted">
+                {shop.slug} · {shop.currency_code} · {shop.role === 'OWNER' ? 'ပိုင်ရှင်' : 'Manager'}
+              </span>
+            </span>
           </Link>
         ))}
       </div>
 
       <section className={`${cardCls} mt-8`}>
-        <h2 className="mb-3 font-semibold text-ink">ဆိုင်အသစ် ဆောက်မယ်</h2>
+        <h2 className={`mb-3 ${sectionTitleCls}`}>ဆိုင်အသစ် ဆောက်မယ်</h2>
         <form
           className="space-y-3"
           onSubmit={(e) => {

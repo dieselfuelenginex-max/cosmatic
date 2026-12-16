@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useOutletContext, useParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import {
-  Empty, ErrorBox, Field, Loading, SubmitFeedback,
-  btnCls, cardCls, inputCls, useLoad, useSubmit,
+  Empty, ErrorBox, Field, KpiCard, Loading, PageHeader, SubmitFeedback,
+  btnCls, cardCls, inputCls, sectionTitleCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
 
 export default function Customers() {
@@ -17,22 +17,34 @@ export default function Customers() {
 
   return (
     <div className="space-y-4">
+      <PageHeader title="ဝယ်သူများ" subtitle="ဆိုင်ဝယ်သူ စာရင်း" />
+      <div className="grid grid-cols-2 gap-3">
+        <KpiCard label="Customers" value={data?.customers.length ?? '—'} sub="ဝယ်သူ စုစုပေါင်း" />
+        <KpiCard label="With phone"
+          value={data ? data.customers.filter((c) => c.phone).length : '—'}
+          sub="ဖုန်းနံပါတ် ရှိသူ" />
+      </div>
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold text-ink">ဝယ်သူများ</h2>
+        <h2 className={`mb-3 ${sectionTitleCls}`}>ဝယ်သူစာရင်း</h2>
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
         {data?.customers.length === 0 && <Empty text="ဝယ်သူ မရှိသေးပါ" />}
-        <ul className="divide-y divide-background text-sm">
+        <ul className="divide-y divide-line text-sm">
           {data?.customers.map((c) => (
-            <li key={c.id} className="py-2">
-              <p className="font-medium">{c.name}</p>
-              <p className="text-muted">{[c.phone, c.email].filter(Boolean).join(' · ') || '—'}</p>
+            <li key={c.id} className="flex items-center gap-3 py-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lime text-[13px] font-bold text-primary">
+                {(c.name || '?').trim().charAt(0).toUpperCase()}
+              </span>
+              <span className="min-w-0">
+              <p className="font-medium text-ink">{c.name}</p>
+              <p className="truncate text-muted">{[c.phone, c.email].filter(Boolean).join(' · ') || '—'}</p>
+              </span>
             </li>
           ))}
         </ul>
       </section>
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold text-ink">ဝယ်သူ အသစ်</h2>
+        <h2 className={`mb-3 ${sectionTitleCls}`}>ဝယ်သူ အသစ်</h2>
         <form
           className="space-y-3"
           onSubmit={(e) => {

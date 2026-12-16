@@ -22,10 +22,10 @@ export function Loading() {
 
 export function ErrorBox({ error, onRetry }) {
   return (
-    <div className="rounded-card border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+    <div className="rounded-card border border-danger-soft bg-danger-soft/50 p-4 text-sm text-danger">
       <p>{error?.message || 'အမှားဖြစ်သွားတယ်'}</p>
       {onRetry && (
-        <button onClick={onRetry} className="mt-2 rounded-control bg-red-600 px-3 py-1 text-white">
+        <button onClick={onRetry} className="mt-2 rounded-control bg-primary px-3 py-1 text-white">
           ပြန်ကြိုးစားမယ်
         </button>
       )}
@@ -38,13 +38,13 @@ export function Empty({ text }) {
 }
 
 export const inputCls =
-  'w-full rounded-control border border-line bg-surface px-3 py-2.5 text-base focus:border-primary focus:outline-none disabled:bg-background';
-export const labelCls = 'mb-1 block text-sm font-medium text-ink';
+  'h-11 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none disabled:bg-background';
+export const labelCls = 'mb-1 block text-[13px] font-medium text-ink';
 export const btnCls =
-  'min-h-11 shrink-0 whitespace-nowrap rounded-control bg-primary px-4 py-2.5 font-medium text-white shadow-sm shadow-primary/20 active:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-10 min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-control bg-primary px-4 text-sm font-medium text-white active:bg-brand disabled:cursor-not-allowed disabled:opacity-40';
 export const btnGhostCls =
-  'min-h-11 shrink-0 whitespace-nowrap rounded-control border border-line bg-surface px-4 py-2.5 font-medium text-ink disabled:cursor-not-allowed disabled:opacity-40';
-export const cardCls = 'rounded-card border border-line bg-surface p-4 shadow-sm shadow-primary/10';
+  'inline-flex h-10 min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink disabled:cursor-not-allowed disabled:opacity-40';
+export const cardCls = 'rounded-card border border-line bg-surface p-4';
 
 export function Field({ label, children }) {
   return (
@@ -79,8 +79,37 @@ export function useSubmit() {
 export function SubmitFeedback({ error, done }) {
   return (
     <>
-      {error && <p className="text-sm text-red-700">{error.message}</p>}
+      {error && <p className="text-sm text-danger">{error.message}</p>}
       {done && <p className="text-sm text-success">{done}</p>}
     </>
+  );
+}
+
+/** Design-system helpers (Figma: COSMATIC — Shop Management Dashboard). */
+export const eyebrowCls = 'text-[11px] font-medium uppercase tracking-wide text-muted';
+export const pageTitleCls = 'text-[28px] font-semibold leading-tight text-ink';
+export const sectionTitleCls = 'text-[17px] font-semibold text-ink';
+export const chipCls =
+  'inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium';
+
+export function PageHeader({ title, subtitle, action }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 className={pageTitleCls}>{title}</h2>
+        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+export function KpiCard({ label, value, sub }) {
+  return (
+    <div className={cardCls}>
+      <p className={eyebrowCls}>{label}</p>
+      <p className="mt-1.5 truncate text-2xl font-semibold text-ink">{value}</p>
+      {sub && <p className="mt-1 text-[13px] text-muted">{sub}</p>}
+    </div>
   );
 }

@@ -1,21 +1,32 @@
 @import "tailwindcss";
 
-/* COSMATIC design tokens — mirror of Figma file "COSMATIC UI"
-   (https://www.figma.com/design/ZyMMpXhPIARMBEAcTX29Av).
-   Soft rose cosmetic palette; keep Figma variables and these in sync. */
+/* COSMATIC design tokens — Bernard's Figma design
+   "COSMATIC — Shop Management Dashboard"
+   (https://www.figma.com/design/QoPKZRD6tu9VcWdcVuLoDu).
+   Deep-green botanical system on warm off-white; flat cards,
+   hairline borders, no shadows. */
 @theme {
-  --color-primary: #db2777;        /* pink-600 */
-  --color-primary-dark: #9d174d;   /* pink-800 */
-  --color-primary-soft: #fce7f1;   /* chip / active-tab background */
-  --color-background: #fff7f9;     /* warm rose-tinted app background */
-  --color-surface: #ffffff;
-  --color-ink: #1f2430;            /* primary text */
-  --color-muted: #6b7280;          /* secondary text */
-  --color-line: #f3d9e2;           /* card / nav border */
-  --color-success: #059669;
-  --color-warning: #d97706;
+  --color-primary: #1f382e;        /* primary dark green: buttons, headings */
+  --color-primary-dark: #1f382e;   /* pressed / active text */
+  --color-brand: #2e5a44;          /* brand green accents */
+  --color-primary-soft: #e8f0e0;   /* active tint / assistant bubble */
+  --color-tint: #e8f0e0;
+  --color-lime: #c7e08c;           /* avatar + plan card accents */
+  --color-chart: #e0ebe1;          /* chart area fill */
+  --color-background: #f6f5f2;     /* warm off-white app background */
+  --color-surface: #fffffb;        /* cards, nav, inputs */
+  --color-ink: #1c2b23;            /* primary text */
+  --color-muted: #7a857c;          /* secondary text */
+  --color-line: #e7e5dc;           /* hairline borders */
+  --color-success: #2e5a44;
+  --color-success-soft: #e1e8dc;
+  --color-warning: #9a6a2f;
+  --color-warning-soft: #f5e3ce;
+  --color-danger: #a44a3f;
+  --color-danger-soft: #f3ddd8;
+  --color-pending-soft: #e3eaf2;
   --radius-card: 1rem;             /* 16px */
-  --radius-control: 0.75rem;       /* 12px buttons + inputs */
+  --radius-control: 0.625rem;      /* 10px buttons + inputs */
 }
 
 body {

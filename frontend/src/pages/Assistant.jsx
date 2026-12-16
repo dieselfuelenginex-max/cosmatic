@@ -3,7 +3,8 @@ import { useOutletContext, useParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { formatMinor } from '../lib/money.js';
 import {
-  SubmitFeedback, btnCls, cardCls, inputCls, useSubmit,
+  PageHeader, SubmitFeedback, btnCls, cardCls, eyebrowCls, inputCls,
+  sectionTitleCls, useSubmit,
 } from '../components/ui.jsx';
 
 const QUICK_PROMPTS = [
@@ -48,43 +49,45 @@ export default function Assistant() {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
+      <PageHeader title="AI အကူ"
+        subtitle="ဆိုင်မှာရှိတဲ့ ပစ္စည်းနဲ့ ဈေးနှုန်းအတိုင်း အကြံပေးပါတယ်" />
+
       <section className={cardCls}>
-        <h2 className="font-semibold text-ink">AI အရောင်းအကူ</h2>
-        <p className="mt-1 text-sm text-muted">
-          ဆိုင်မှာရှိတဲ့ ပစ္စည်းနဲ့ ဈေးနှုန်းအတိုင်း အကြံပေးပါတယ်။
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <p className={eyebrowCls}>Suggested prompts</p>
+        <div className="mt-2.5 space-y-2">
           {QUICK_PROMPTS.map((q) => (
             <button key={q} type="button" disabled={busy}
-              className="min-h-11 whitespace-nowrap rounded-full bg-primary-soft px-3 py-2 text-sm font-medium text-primary-dark disabled:opacity-40"
+              className="flex min-h-11 w-full items-center justify-between rounded-control bg-tint px-3.5 py-2.5 text-left text-sm font-medium text-primary disabled:opacity-40"
               onClick={() => send(q)}>
               {q}
+              <span aria-hidden="true">→</span>
             </button>
           ))}
         </div>
       </section>
 
-      <div className="space-y-3">
+      <section className={`${cardCls} space-y-3 bg-tint/40`}>
+        <h3 className={sectionTitleCls}>စကားပြောခန်း</h3>
         {messages.map((m, i) => (
           <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
-            <div className={`max-w-[92%] rounded-2xl p-3 text-sm sm:max-w-[80%] ${
+            <div className={`max-w-[92%] rounded-2xl p-3.5 text-sm sm:max-w-[80%] ${
               m.role === 'user'
-                ? 'bg-primary text-white'
-                : 'border border-line bg-surface text-ink'}`}>
+                ? 'border border-line bg-surface text-ink'
+                : 'bg-tint text-ink'}`}>
               <p className="whitespace-pre-line">{m.content}</p>
               {m.products?.length > 0 && (
                 <div className="mt-3 space-y-2">
                   {m.products.map((p) => (
                     <div key={p.id}
-                      className="flex items-center gap-3 rounded-xl border border-line bg-background p-2">
+                      className="flex items-center gap-3 rounded-card border border-line bg-surface p-2.5">
                       {p.imageUrl && (
                         <img src={p.imageUrl} alt="" loading="lazy"
-                          className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+                          className="h-14 w-14 shrink-0 rounded-control object-cover" />
                       )}
                       <div className="min-w-0">
                         <p className="font-medium text-ink">{p.name}</p>
-                        <p className="text-primary-dark">
+                        <p className="font-semibold text-ink">
                           {formatMinor(p.priceMinor, shop.currency_code)}
                           <span className="text-muted"> · stock {p.stock} ခု</span>
                         </p>
@@ -99,7 +102,7 @@ export default function Assistant() {
         {busy && <p className="text-sm text-muted">ရှာနေပါတယ်…</p>}
         <SubmitFeedback error={error} />
         <div ref={bottomRef} />
-      </div>
+      </section>
 
       <form
         className="flex gap-2"
@@ -111,7 +114,7 @@ export default function Assistant() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
         />
-        <button className={btnCls} disabled={busy || !input.trim()}>ပို့မယ်</button>
+        <button className={btnCls} disabled={busy || !input.trim()}>မေးမယ်</button>
       </form>
       <p className="text-xs text-muted">
         အကြံပေးချက်များသည် ဆိုင်ပစ္စည်းအချက်အလက်အပေါ် အခြေခံပြီး

@@ -1,76 +1,106 @@
 # COSMATIC UI Design
 
-Figma file: **COSMATIC UI** — https://www.figma.com/design/ZyMMpXhPIARMBEAcTX29Av
-(fileKey `ZyMMpXhPIARMBEAcTX29Av`, team LiquidHeart, created 2026-12-16)
+Figma file: **COSMATIC — Shop Management Dashboard** —
+https://www.figma.com/design/QoPKZRD6tu9VcWdcVuLoDu
+(fileKey `QoPKZRD6tu9VcWdcVuLoDu`, Bernard's design, inspected 2026-12-16)
 
-> Status: file created, but screen frames could NOT be built on 2026-12-16 —
-> the Figma MCP Starter-plan tool-call limit was reached right after file
-> creation. Build the frames below in Figma (manually or via MCP after the
-> limit resets / plan upgrade) using these tokens; the web app already uses
-> the same tokens via `frontend/src/index.css` `@theme`.
+> Status: the web app was re-skinned to this design on 2026-12-16
+> (tokens in `frontend/src/index.css` `@theme`). App copy stays
+> Burmese-first; the design's English copy is layout reference only.
+> An earlier soft-rose spec/file ("COSMATIC UI",
+> `ZyMMpXhPIARMBEAcTX29Av`) is superseded by this design.
+
+## Frames in the Figma file
+
+1. `01 · COSMATIC … Dashboard - Desktop`
+2. `02 · COSMATIC … Dashboard - Mobile` (narrow frame)
+3. Screen Products
+4. Screen Inventory
+5. Screen Orders
+6. Screen Customers
+7. `07 · AI Assistant`
+8. `08 · Shop Settings`
+9. `09 · Subscription`
 
 ## Design tokens
 
 | Token | Value | Use |
 |---|---|---|
-| primary | `#DB2777` | primary buttons, active accents |
-| primary-dark | `#9D174D` | active nav text, pressed state |
-| primary-soft | `#FCE7F1` | chips, active-tab background |
-| background | `#FFF7F9` | app background (warm rose tint) |
-| surface | `#FFFFFF` | cards, nav, inputs |
-| ink | `#1F2430` | primary text |
-| muted | `#6B7280` | secondary text |
-| line | `#F3D9E2` | card/nav/input borders |
-| success | `#059669` | in-stock, paid, completed |
-| warning | `#D97706` | low stock, pending |
-| radius-card | 16px | cards |
-| radius-control | 12px | buttons, inputs |
-| spacing | 4 / 8 / 12 / 16 / 24 | layout rhythm, 16px screen padding |
-| nav height | 56px + safe-area | 5 tabs, min 48px touch target |
+| background | `#F6F5F2` | warm off-white app background |
+| surface | `#FFFFFB` | cards, sidebar, nav, inputs |
+| primary | `#1F382E` | primary buttons, headings, active nav text |
+| brand | `#2E5A44` | brand-green accents, progress bars |
+| tint / primary-soft | `#E8F0E0` | active nav pill, assistant bubble, prompt rows |
+| lime | `#C7E08C` | avatar circle, plan-card accents |
+| chart | `#E0EBE1` | sales chart area fill |
+| ink | `#1C2B23` | primary text |
+| muted | `#7A857C` | secondary text, eyebrow labels |
+| line | `#E7E5DC` | hairline borders |
+| warning-soft | `#F5E3CE` | low-stock / draft chips |
+| danger-soft | `#F3DDD8` | out-of-stock / cancelled chips |
+| pending-soft | `#E3EAF2` | confirmed / partial-payment chips |
+| success-soft | `#E1E8DC` | active / paid / completed chips |
+| radius-card | 16px | cards (flat, hairline border, NO shadow) |
+| radius-control | 10px | buttons (h-40), inputs (h-44) |
 
-Feel: soft rose cosmetic, clean white cards, gentle shadows
-(`shadow-rose-100`), Burmese-first labels, mobile-first 390×844.
+Type: page title 28 semibold, section 17–18 semibold, KPI value
+24–26 semibold, body 13–14, eyebrow labels 10–11 uppercase
+tracking-wide muted, chips pill 11px medium.
 
-## Screens to build in Figma (390×844, auto layout, 5-tab bottom nav)
+## Layout
 
-Bottom nav on every app screen: ပင်မ · ပစ္စည်း · အော်ဒါ · AI အကူ · နောက်ထပ်
-(active tab: primary-soft background + primary-dark bold label).
+- **Desktop (lg+)**: left sidebar 240px white — COSMATIC bold green
+  20 + `SHOP MANAGEMENT` 9px uppercase; WORKSPACE section
+  (ပင်မ / ပစ္စည်း / Stock / အော်ဒါ / ဝယ်သူ / AI အကူ), MANAGE
+  (ဆိုင် setting / Subscription); text-only nav rows 44px, active =
+  `#E8F0E0` rounded pill, dark-green semibold. Bottom dark-green
+  plan card: plan name lime uppercase, "သင့်ဆိုင် တိုးတက်လာနေပါတယ်။",
+  manage link lime. Header: title/subtitle left (per page), lime
+  avatar circle with shop initial + shop name/role right.
+- **Mobile**: top bar COSMATIC green bold left + lime avatar right;
+  bottom nav white 56px, hairline top, text-only 5 tabs
+  (ပင်မ / ပစ္စည်း / အော်ဒါ / AI အကူ / နောက်ထပ် — design shows 4,
+  app keeps the AI tab), active dark-green semibold, inactive
+  muted, no pill background.
 
-1. **Login / Register** — COSMATIC wordmark (primary), ဆိုင်စီမံခန့်ခွဲမှု စနစ်,
-   white card: Email, Password, primary button ဝင်မယ်,
-   toggle link "အကောင့် မရှိသေးဘူးလား? အကောင့်ဖွင့်မယ်".
-2. **Dashboard (ပင်မ)** — shop name header, stat cards (ပစ္စည်း / အော်ဒါ /
-   ယနေ့ ဝင်ငွေ), "နမူနာပစ္စည်းများ ထည့်မယ်" button when empty,
-   quick links. Active tab: ပင်မ.
-3. **Products (ပစ္စည်း)** — search + add button, product cards: image,
-   name, category chip, price (MMK), stock, "Stock ကုန်" badge (warning)
-   on out-of-stock item. Active tab: ပစ္စည်း.
-4. **AI Assistant (AI အကူ)** — quick chips (အဆီပြန်အသားအရေအတွက် /
-   ဝက်ခြံအတွက် ၃ သောင်းအောက် / နေကာခရင်မ်), user bubble (primary),
-   assistant bubble (surface), recommended product card, input row + send.
-   Active tab: AI အကူ.
-5. **Orders (အော်ဒါ)** — status filter chips (အားလုံး / မူကြမ်း /
-   အတည်ပြုပြီး / ပြီးဆုံး), order cards: order number, customer, total,
-   payment status chip. Active tab: အော်ဒါ.
+## Screens (as implemented)
 
-## Code alignment (done 2026-12-16, completed same day)
+- **Dashboard**: greeting + shop name; KPI 2×2 mobile / 4-col
+  desktop (Total sales compact e.g. 4.85M, Orders, Avg order,
+  Low stock — all computed from real API data, no fake numbers);
+  sales overview SVG area chart (dark-green line, `#E0EBE1` fill)
+  with 7D/30D/90D/12M range tabs aggregating real order totals;
+  order-status card with real-count progress bars; recent orders;
+  inventory alerts when low-stock items exist; demo-seed button
+  when the shop has no products.
+- **Products**: title/subtitle, KPI row (total/active/low/custom,
+  real counts), search + category filter, + Add primary button,
+  rows with image, category chip, price, stock, status chip
+  (Active / Low stock / Stock ကုန် with text). Create form and
+  demo-seed button kept.
+- **Orders**: KPI 3 (new/processing/completed, real), status pill
+  tabs, search, rows with order number/customer/date/amount and
+  status + payment chips in design colors.
+- **AI Assistant**: suggested prompts as stacked pale-tint rows;
+  chat panel on pale tint, customer bubble white right, assistant
+  bubble `#E8F0E0` left, product cards inside; input + မေးမယ်
+  dark-green button. No fake usage stats.
+- **Customers / Finance / Inventory / Subscription / More /
+  Shops / Login**: same palette/components; KPI cards from real
+  data where available; subscription plan card + usage progress
+  bars from real API limits; settings-style forms.
 
-- All screens audited: hardcoded pink/slate/amber/green palette classes
-  replaced with tokens (primary/primary-dark/primary-soft/background/
-  surface/ink/muted/line/success/warning); red kept for errors/cancel.
-- Dashboard: stat cards ပစ္စည်း / အော်ဒါ / ယနေ့ ဝင်ငွေ (real API data).
-- Products: client search, + ထည့်မယ် anchor, category chip, price
-  primary-dark, Stock ကုန် warning badge.
-- Orders: status chips (primary / primary-soft), order cards with
-  status + payment chips (paid = success, unpaid/partial = warning).
-- Assistant: primary-soft quick chips, primary user bubble, surface
-  assistant bubble, product cards.
-- Login wordmark primary; headings ink, secondary text muted.
+## Code alignment (done 2026-12-16)
 
-- `frontend/src/index.css` — tokens as Tailwind v4 `@theme` colors/radii,
-  body uses background/ink.
-- `frontend/src/components/ui.jsx` — buttons/inputs `rounded-control`,
-  primary button `bg-primary` + soft shadow + `active:bg-primary-dark`,
-  cards `rounded-card border-line bg-surface` + rose shadow.
-- `frontend/src/pages/ShopLayout.jsx` — nav `border-line bg-surface/95
-  backdrop-blur`, active tab `bg-primary-soft text-primary-dark`.
+- `frontend/src/index.css` — tokens above as Tailwind v4 `@theme`
+  (token names kept, values changed; tint/lime/chart/chip colors
+  added); rose shadows and pink removed everywhere.
+- `frontend/src/components/ui.jsx` — flat cards, h-40 primary
+  buttons, h-44 inputs, plus `PageHeader`, `KpiCard`, eyebrow /
+  chip / title class helpers.
+- `frontend/src/pages/ShopLayout.jsx` — desktop sidebar + mobile
+  top/bottom nav, dashboard KPIs/chart/status/recent/alerts,
+  subscription usage bars.
+- `Products.jsx`, `Orders.jsx`, `Assistant.jsx`, `Customers.jsx`,
+  `Finance.jsx`, `Login.jsx`, `Shops.jsx` — re-skinned per above;
+  all routes, API calls and Burmese labels unchanged.

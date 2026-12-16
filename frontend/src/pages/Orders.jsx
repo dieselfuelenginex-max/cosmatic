@@ -4,8 +4,9 @@ import { api, newIdempotencyKey } from '../lib/api.js';
 import { formatMinor, parseMajorToMinor } from '../lib/money.js';
 import { productName, variantName } from './Products.jsx';
 import {
-  Empty, ErrorBox, Field, Loading, SubmitFeedback,
-  btnCls, btnGhostCls, cardCls, inputCls, useLoad, useSubmit,
+  Empty, ErrorBox, Field, KpiCard, Loading, PageHeader, SubmitFeedback,
+  btnCls, btnGhostCls, cardCls, chipCls, inputCls, sectionTitleCls,
+  useLoad, useSubmit,
 } from '../components/ui.jsx';
 
 export const PAYMENT_METHODS = [
@@ -25,6 +26,12 @@ const STATUS_TABS = [
   ['cancelled', STATUS_MY.cancelled],
 ];
 const PAGE_SIZE = 20;
+const statusChip = (st) => (st === 'completed' ? 'bg-success-soft text-success'
+  : st === 'cancelled' ? 'bg-danger-soft text-danger'
+    : st === 'confirmed' ? 'bg-pending-soft text-ink'
+      : 'bg-warning-soft text-warning');
+const paymentChip = (st) => (st === 'paid' ? 'bg-success-soft text-success'
+  : st === 'partial' ? 'bg-pending-soft text-ink' : 'bg-warning-soft text-warning');
 
 function OrderList({ shopId, shop }) {
   const [status, setStatus] = useState('');
@@ -32,6 +39,7 @@ function OrderList({ shopId, shop }) {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [search, setSearch] = useState('');
   const [error, setError] = useState(null);
 
   const fetchPage = useCallback(
@@ -73,9 +81,15 @@ function OrderList({ shopId, shop }) {
     }
   };
 
+  const visible = orders.filter((o) =>
+    `${o.order_number} ${o.customer_name || ''}`.toLowerCase()
+      .includes(search.trim().toLowerCase()));
+
   return (
     <section className={cardCls}>
-      <h2 className="mb-3 font-semibold text-ink">Order စာရင်း</h2>
+      <h2 className={`mb-3 ${sectionTitleCls}`}>Order စာရင်း</h2>
+      <input className={`${inputCls} mb-3`} placeholder="Order နံပါတ် / ဝယ်သူ ရှာမယ်…"
+        value={search} onChange={(e) => setSearch(e.target.value)} />
       <div className="mb-3 flex flex-wrap gap-2">
         {STATUS_TABS.map(([value, label]) => (
           <button
@@ -84,8 +98,8 @@ function OrderList({ shopId, shop }) {
             onClick={() => setStatus(value)}
             className={
               status === value
-                ? 'min-h-11 whitespace-nowrap rounded-full bg-primary px-3 py-2 text-sm font-medium text-white'
-                : 'min-h-11 whitespace-nowrap rounded-full bg-primary-soft px-3 py-2 text-sm text-primary-dark'
+                ? 'min-h-10 whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-sm font-medium text-white'
+                : 'min-h-10 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-2 text-sm text-muted'
             }
           >
             {label}
@@ -97,10 +111,10 @@ function OrderList({ shopId, shop }) {
       {!loading && !error && orders.length === 0 && (
         <Empty text="Order မရှိသေးပါ" />
       )}
-      {!loading && orders.length > 0 && (
+      {!loading && visible.length > 0 && (
         <>
           <ul className="space-y-3">
-            {orders.map((o) => (
+            {visible.map((o) => (
               <li key={o.id}>
                 <Link
                   to={`/shops/${shopId}/orders/${o.id}`}
@@ -115,18 +129,15 @@ function OrderList({ shopId, shop }) {
                       {new Date(o.created_at).toLocaleDateString()}
                     </span>
                     <span className="mt-1 flex flex-wrap gap-1.5">
-                      <span className="whitespace-nowrap rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary-dark">
+                      <span className={`${chipCls} ${statusChip(o.status)}`}>
                         {STATUS_MY[o.status] || o.status}
                       </span>
-                      <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${
-                        o.payment_status === 'paid'
-                          ? 'bg-success/10 text-success'
-                          : 'bg-warning/10 text-warning'}`}>
+                      <span className={`${chipCls} ${paymentChip(o.payment_status)}`}>
                         {STATUS_MY[o.payment_status] || o.payment_status}
                       </span>
                     </span>
                   </span>
-                  <span className="shrink-0 font-bold text-primary-dark">
+                  <span className="shrink-0 font-semibold text-ink">
                     {formatMinor(o.total_minor, o.currency_code || shop.currency_code)}
                   </span>
                 </Link>
@@ -154,11 +165,15 @@ export function Orders() {
   const { shop, readOnly } = useOutletContext();
   const navigate = useNavigate();
   const { loading, data, error, reload } = useLoad(async () => {
-    const [products, customers] = await Promise.all([
+    const [products, customers, orders] = await Promise.all([
       api.get(`/shops/${shopId}/products?limit=100`),
       api.get(`/shops/${shopId}/customers?limit=100`),
+      api.get(`/shops/${shopId}/orders?limit=100`),
     ]);
-    return { products: products.products, customers: customers.customers };
+    return {
+      products: products.products, customers: customers.customers,
+      orders: orders.orders,
+    };
   }, [shopId]);
   const [customerId, setCustomerId] = useState('');
   const [items, setItems] = useState([{ variantId: '', quantity: 1 }]);
@@ -172,12 +187,21 @@ export function Orders() {
       label: `${productName(p)} — ${variantName(v)} (${formatMinor(v.priceMinor, shop.currency_code)}, stock ${v.quantityOnHand})`,
     })));
 
+  const allOrders = data?.orders || [];
+  const countBy = (st) => allOrders.filter((o) => o.status === st).length;
+
   return (
     <div className="space-y-4">
+      <PageHeader title="အော်ဒါများ" subtitle="အော်ဒါ စာရင်းနဲ့ ငွေပေးချေမှု" />
+      <div className="grid grid-cols-3 gap-3">
+        <KpiCard label="New" value={countBy('draft')} sub="မူကြမ်း" />
+        <KpiCard label="Processing" value={countBy('confirmed')} sub="အတည်ပြုပြီး" />
+        <KpiCard label="Completed" value={countBy('completed')} sub="ပြီးဆုံး" />
+      </div>
       <OrderList shopId={shopId} shop={shop} />
 
       <section className={cardCls}>
-        <h2 className="mb-2 font-semibold text-ink">Order ID နဲ့ ရှာမယ်</h2>
+        <h2 className={`mb-3 ${sectionTitleCls}`}>Order ID နဲ့ ရှာမယ်</h2>
         <form
           className="flex gap-2"
           onSubmit={(e) => { e.preventDefault(); if (lookupId.trim()) navigate(`/shops/${shopId}/orders/${lookupId.trim()}`); }}
@@ -189,7 +213,7 @@ export function Orders() {
       </section>
 
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold text-ink">Order အသစ် (မူကြမ်း)</h2>
+        <h2 className={`mb-3 ${sectionTitleCls}`}>Order အသစ် (မူကြမ်း)</h2>
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
         {data && variants.length === 0 && <Empty text="Variant မရှိသေးပါ — ပစ္စည်းနဲ့ ဈေးနှုန်း အရင် ထည့်ပါ" />}
@@ -231,7 +255,7 @@ export function Orders() {
                   {variants.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
                 </select>
                 <input
-                  className={`${inputCls} max-w-24`} type="number" min="1" required
+                  className={`${inputCls} w-24 shrink-0`} type="number" min="1" required
                   value={item.quantity} disabled={readOnly}
                   onChange={(e) => setItems((arr) => arr.map((it, i) => i === idx ? { ...it, quantity: e.target.value } : it))}
                 />
@@ -278,14 +302,14 @@ export function OrderDetail() {
 
   return (
     <div className="space-y-4">
-      <Link to={`/shops/${shopId}/orders`} className="text-sm text-primary-dark">← Order</Link>
+      <Link to={`/shops/${shopId}/orders`} className="text-sm font-medium text-brand">← Order</Link>
       <section className={cardCls}>
-        <h2 className="font-semibold text-ink">{order.order_number}</h2>
+        <h2 className={sectionTitleCls}>{order.order_number}</h2>
         <p className="mt-1 text-sm text-muted">
           အခြေအနေ: {STATUS_MY[order.status] || order.status} ·{' '}
           ငွေပေးချေမှု: {STATUS_MY[payment.status] || payment.status}
         </p>
-        <ul className="mt-3 divide-y divide-background text-sm">
+        <ul className="mt-3 divide-y divide-line text-sm">
           {items.map((it) => (
             <li key={it.id} className="flex justify-between py-2">
               <span>{it.product_name_snapshot} — {it.variant_name_snapshot} × {it.quantity}</span>
@@ -323,7 +347,7 @@ export function OrderDetail() {
       </section>
 
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold text-ink">ငွေပေးချေမှု မှတ်တမ်းတင် + ခွဲဝေ</h2>
+        <h2 className={`mb-3 ${sectionTitleCls}`}>ငွေပေးချေမှု မှတ်တမ်းတင် + ခွဲဝေ</h2>
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -355,7 +379,7 @@ export function OrderDetail() {
       </section>
 
       <section className={cardCls}>
-        <h2 className="mb-1 font-semibold text-ink">ငွေပြန်အမ်း (Refund)</h2>
+        <h2 className={`mb-1 ${sectionTitleCls}`}>ငွေပြန်အမ်း (Refund)</h2>
         {role !== 'OWNER' ? (
           <p className="text-sm text-muted">Refund က ဆိုင်ပိုင်ရှင် (OWNER) ပဲ လုပ်လို့ရတယ်။</p>
         ) : (

@@ -15,7 +15,8 @@ export default function Login() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4">
-      <h1 className="mb-1 text-center text-3xl font-bold text-primary">COSMATIC</h1>
+      <h1 className="mb-1 text-center text-3xl font-bold tracking-wide text-primary">COSMATIC</h1>
+      <p className="mb-1 text-center text-[9px] font-medium uppercase tracking-[0.25em] text-muted">Shop Management</p>
       <p className="mb-6 text-center text-muted">ဆိုင်စီမံခန့်ခွဲမှု စနစ်</p>
       <div className={cardCls}>
         {mode === 'none' && (
@@ -29,7 +30,7 @@ export default function Login() {
         )}
         {mode === 'dev' && (
           <div className="space-y-3">
-            <p className="rounded bg-warning/10 p-2 text-sm text-warning">
+            <p className="rounded-control bg-warning-soft px-3 py-2 text-sm text-warning">
               စမ်းသပ်ဝင်ရောက်မှု
             </p>
             <button
@@ -68,7 +69,7 @@ export default function Login() {
             <SubmitFeedback error={error} />
             <p className="text-center text-sm text-muted">
               {isRegister ? 'အကောင့် ရှိပြီးသားလား? ' : 'အကောင့် မရှိသေးဘူးလား? '}
-              <button type="button" className="font-medium text-primary-dark underline"
+              <button type="button" className="font-semibold text-brand underline"
                 onClick={() => setIsRegister(!isRegister)}>
                 {isRegister ? 'ဝင်မယ်' : 'အကောင့်ဖွင့်မယ်'}
               </button>

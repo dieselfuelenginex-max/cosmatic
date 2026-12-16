@@ -3,8 +3,9 @@ import { useOutletContext, useParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { formatMinor, parseMajorToMinor } from '../lib/money.js';
 import {
-  Empty, ErrorBox, Field, Loading, SubmitFeedback,
-  btnCls, btnGhostCls, cardCls, inputCls, useLoad, useSubmit,
+  Empty, ErrorBox, Field, KpiCard, Loading, PageHeader, SubmitFeedback,
+  btnCls, btnGhostCls, cardCls, chipCls, inputCls, sectionTitleCls,
+  useLoad, useSubmit,
 } from '../components/ui.jsx';
 
 export default function Finance() {
@@ -30,19 +31,23 @@ export default function Finance() {
 
   return (
     <div className="space-y-4">
+      <PageHeader title="ငွေစာရင်း" subtitle="ဝင်ငွေ / ထွက်ငွေ မှတ်တမ်း" />
+      {data && (
+        <div className="grid grid-cols-3 gap-3">
+          <KpiCard label="Income" value={formatMinor(totals.income, cur)} sub="ဝင်ငွေ" />
+          <KpiCard label="Expense" value={formatMinor(totals.expense, cur)} sub="ထွက်ငွေ" />
+          <KpiCard label="Balance"
+            value={formatMinor(totals.income - totals.expense, cur)} sub="လက်ကျန်" />
+        </div>
+      )}
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold text-ink">ငွေစာရင်း အကျဉ်း</h2>
+        <h2 className={`mb-3 ${sectionTitleCls}`}>မှတ်တမ်းများ</h2>
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
         {data && (
           <>
-            <p className="text-sm">
-              ဝင်ငွေ: <b className="text-success">{formatMinor(totals.income, cur)}</b> ·
-              ထွက်ငွေ: <b className="text-red-700">{formatMinor(totals.expense, cur)}</b> ·
-              လက်ကျန်: <b>{formatMinor(totals.income - totals.expense, cur)}</b>
-            </p>
             {data.transactions.length === 0 && <Empty text="မှတ်တမ်း မရှိသေးပါ" />}
-            <ul className="mt-2 divide-y divide-background text-sm">
+            <ul className="divide-y divide-line text-sm">
               {data.transactions.map((t) => (
                 <li key={t.id} className="flex justify-between py-2">
                   <span>
@@ -50,7 +55,7 @@ export default function Finance() {
                     {t.description ? ` — ${t.description}` : ''}<br />
                     <span className="text-muted">{new Date(t.occurred_at).toLocaleDateString()}</span>
                   </span>
-                  <span className={t.direction === 'income' ? 'text-success' : 'text-red-700'}>
+                  <span className={`font-medium ${t.direction === 'income' ? 'text-success' : 'text-danger'}`}>
                     {t.direction === 'income' ? '+' : '−'}{formatMinor(t.amount_minor, cur)}
                   </span>
                 </li>
@@ -61,7 +66,7 @@ export default function Finance() {
       </section>
 
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold text-ink">မှတ်တမ်း အသစ်</h2>
+        <h2 className={`mb-3 ${sectionTitleCls}`}>မှတ်တမ်း အသစ်</h2>
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -109,7 +114,7 @@ export default function Finance() {
       </section>
 
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold text-ink">Category အသစ်</h2>
+        <h2 className={`mb-3 ${sectionTitleCls}`}>Category အသစ်</h2>
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -137,7 +142,7 @@ export default function Finance() {
         </form>
         <ul className="mt-3 flex flex-wrap gap-2 text-sm">
           {(data?.categories || []).map((c) => (
-            <li key={c.id} className="rounded-full bg-background px-3 py-1">
+            <li key={c.id} className={`${chipCls} bg-tint text-primary`}>
               {c.name} ({c.direction === 'income' ? 'ဝင်' : 'ထွက်'})
             </li>
           ))}
