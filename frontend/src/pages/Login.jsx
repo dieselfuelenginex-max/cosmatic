@@ -15,12 +15,12 @@ export default function Login() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4">
-      <h1 className="mb-1 text-center text-3xl font-bold text-pink-700">COSMATIC</h1>
-      <p className="mb-6 text-center text-slate-500">ဆိုင်စီမံခန့်ခွဲမှု စနစ်</p>
+      <h1 className="mb-1 text-center text-3xl font-bold text-primary">COSMATIC</h1>
+      <p className="mb-6 text-center text-muted">ဆိုင်စီမံခန့်ခွဲမှု စနစ်</p>
       <div className={cardCls}>
         {mode === 'none' && (
-          <div className="text-sm text-slate-700">
-            <p className="font-medium text-amber-700">ဝင်ရောက်မှု မရသေးပါ</p>
+          <div className="text-sm text-ink">
+            <p className="font-medium text-warning">ဝင်ရောက်မှု မရသေးပါ</p>
             <p className="mt-2">
               စနစ် ပြင်ဆင်နေဆဲ ဖြစ်ပါတယ်။ ခဏနေ ပြန်ကြိုးစားပါ၊
               မရသေးရင် ဆိုင်ပိုင်ရှင်ကို ဆက်သွယ်ပါ။
@@ -29,7 +29,7 @@ export default function Login() {
         )}
         {mode === 'dev' && (
           <div className="space-y-3">
-            <p className="rounded bg-amber-50 p-2 text-sm text-amber-800">
+            <p className="rounded bg-warning/10 p-2 text-sm text-warning">
               စမ်းသပ်ဝင်ရောက်မှု
             </p>
             <button
@@ -66,9 +66,9 @@ export default function Login() {
               {isRegister ? 'အကောင့်ဖွင့်မယ်' : 'ဝင်မယ်'}
             </button>
             <SubmitFeedback error={error} />
-            <p className="text-center text-sm text-slate-600">
+            <p className="text-center text-sm text-muted">
               {isRegister ? 'အကောင့် ရှိပြီးသားလား? ' : 'အကောင့် မရှိသေးဘူးလား? '}
-              <button type="button" className="font-medium text-pink-700 underline"
+              <button type="button" className="font-medium text-primary-dark underline"
                 onClick={() => setIsRegister(!isRegister)}>
                 {isRegister ? 'ဝင်မယ်' : 'အကောင့်ဖွင့်မယ်'}
               </button>

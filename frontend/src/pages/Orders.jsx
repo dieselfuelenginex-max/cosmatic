@@ -75,7 +75,7 @@ function OrderList({ shopId, shop }) {
 
   return (
     <section className={cardCls}>
-      <h2 className="mb-3 font-semibold">Order စာရင်း</h2>
+      <h2 className="mb-3 font-semibold text-ink">Order စာရင်း</h2>
       <div className="mb-3 flex flex-wrap gap-2">
         {STATUS_TABS.map(([value, label]) => (
           <button
@@ -84,8 +84,8 @@ function OrderList({ shopId, shop }) {
             onClick={() => setStatus(value)}
             className={
               status === value
-                ? 'rounded-full bg-pink-600 px-3 py-1 text-sm text-white'
-                : 'rounded-full border border-slate-300 px-3 py-1 text-sm text-slate-700'
+                ? 'min-h-11 whitespace-nowrap rounded-full bg-primary px-3 py-2 text-sm font-medium text-white'
+                : 'min-h-11 whitespace-nowrap rounded-full bg-primary-soft px-3 py-2 text-sm text-primary-dark'
             }
           >
             {label}
@@ -99,27 +99,34 @@ function OrderList({ shopId, shop }) {
       )}
       {!loading && orders.length > 0 && (
         <>
-          <ul className="divide-y divide-slate-100">
+          <ul className="space-y-3">
             {orders.map((o) => (
               <li key={o.id}>
                 <Link
                   to={`/shops/${shopId}/orders/${o.id}`}
-                  className="flex items-center justify-between gap-3 py-3"
+                  className="flex items-center justify-between gap-3 rounded-card border border-line bg-surface p-3"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate font-medium">
+                    <span className="block truncate font-medium text-ink">
                       {o.order_number}
                     </span>
-                    <span className="block text-sm text-slate-500">
+                    <span className="block text-sm text-muted">
                       {o.customer_name || 'ဝယ်သူ မရွေးထား'} ·{' '}
                       {new Date(o.created_at).toLocaleDateString()}
                     </span>
-                    <span className="block text-sm text-slate-500">
-                      {STATUS_MY[o.status] || o.status} ·{' '}
-                      {STATUS_MY[o.payment_status] || o.payment_status}
+                    <span className="mt-1 flex flex-wrap gap-1.5">
+                      <span className="whitespace-nowrap rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary-dark">
+                        {STATUS_MY[o.status] || o.status}
+                      </span>
+                      <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${
+                        o.payment_status === 'paid'
+                          ? 'bg-success/10 text-success'
+                          : 'bg-warning/10 text-warning'}`}>
+                        {STATUS_MY[o.payment_status] || o.payment_status}
+                      </span>
                     </span>
                   </span>
-                  <span className="shrink-0 font-medium">
+                  <span className="shrink-0 font-bold text-primary-dark">
                     {formatMinor(o.total_minor, o.currency_code || shop.currency_code)}
                   </span>
                 </Link>
@@ -170,7 +177,7 @@ export function Orders() {
       <OrderList shopId={shopId} shop={shop} />
 
       <section className={cardCls}>
-        <h2 className="mb-2 font-semibold">Order ID နဲ့ ရှာမယ်</h2>
+        <h2 className="mb-2 font-semibold text-ink">Order ID နဲ့ ရှာမယ်</h2>
         <form
           className="flex gap-2"
           onSubmit={(e) => { e.preventDefault(); if (lookupId.trim()) navigate(`/shops/${shopId}/orders/${lookupId.trim()}`); }}
@@ -182,7 +189,7 @@ export function Orders() {
       </section>
 
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold">Order အသစ် (မူကြမ်း)</h2>
+        <h2 className="mb-3 font-semibold text-ink">Order အသစ် (မူကြမ်း)</h2>
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
         {data && variants.length === 0 && <Empty text="Variant မရှိသေးပါ — ပစ္စည်းနဲ့ ဈေးနှုန်း အရင် ထည့်ပါ" />}
@@ -271,14 +278,14 @@ export function OrderDetail() {
 
   return (
     <div className="space-y-4">
-      <Link to={`/shops/${shopId}/orders`} className="text-sm text-pink-700">← Order</Link>
+      <Link to={`/shops/${shopId}/orders`} className="text-sm text-primary-dark">← Order</Link>
       <section className={cardCls}>
-        <h2 className="font-semibold">{order.order_number}</h2>
-        <p className="mt-1 text-sm text-slate-600">
+        <h2 className="font-semibold text-ink">{order.order_number}</h2>
+        <p className="mt-1 text-sm text-muted">
           အခြေအနေ: {STATUS_MY[order.status] || order.status} ·{' '}
           ငွေပေးချေမှု: {STATUS_MY[payment.status] || payment.status}
         </p>
-        <ul className="mt-3 divide-y divide-slate-100 text-sm">
+        <ul className="mt-3 divide-y divide-background text-sm">
           {items.map((it) => (
             <li key={it.id} className="flex justify-between py-2">
               <span>{it.product_name_snapshot} — {it.variant_name_snapshot} × {it.quantity}</span>
@@ -316,7 +323,7 @@ export function OrderDetail() {
       </section>
 
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold">ငွေပေးချေမှု မှတ်တမ်းတင် + ခွဲဝေ</h2>
+        <h2 className="mb-3 font-semibold text-ink">ငွေပေးချေမှု မှတ်တမ်းတင် + ခွဲဝေ</h2>
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -348,9 +355,9 @@ export function OrderDetail() {
       </section>
 
       <section className={cardCls}>
-        <h2 className="mb-1 font-semibold">ငွေပြန်အမ်း (Refund)</h2>
+        <h2 className="mb-1 font-semibold text-ink">ငွေပြန်အမ်း (Refund)</h2>
         {role !== 'OWNER' ? (
-          <p className="text-sm text-slate-500">Refund က ဆိုင်ပိုင်ရှင် (OWNER) ပဲ လုပ်လို့ရတယ်။</p>
+          <p className="text-sm text-muted">Refund က ဆိုင်ပိုင်ရှင် (OWNER) ပဲ လုပ်လို့ရတယ်။</p>
         ) : (
           <form
             className="space-y-3"

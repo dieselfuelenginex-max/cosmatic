@@ -50,14 +50,14 @@ export default function Assistant() {
   return (
     <div className="space-y-3">
       <section className={cardCls}>
-        <h2 className="font-semibold">AI အရောင်းအကူ</h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <h2 className="font-semibold text-ink">AI အရောင်းအကူ</h2>
+        <p className="mt-1 text-sm text-muted">
           ဆိုင်မှာရှိတဲ့ ပစ္စည်းနဲ့ ဈေးနှုန်းအတိုင်း အကြံပေးပါတယ်။
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {QUICK_PROMPTS.map((q) => (
             <button key={q} type="button" disabled={busy}
-              className="min-h-11 whitespace-nowrap rounded-full border border-pink-300 px-3 py-2 text-sm text-pink-700 disabled:opacity-40"
+              className="min-h-11 whitespace-nowrap rounded-full bg-primary-soft px-3 py-2 text-sm font-medium text-primary-dark disabled:opacity-40"
               onClick={() => send(q)}>
               {q}
             </button>
@@ -70,23 +70,23 @@ export default function Assistant() {
           <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
             <div className={`max-w-[92%] rounded-2xl p-3 text-sm sm:max-w-[80%] ${
               m.role === 'user'
-                ? 'bg-pink-600 text-white'
-                : 'border border-slate-200 bg-white text-slate-800'}`}>
+                ? 'bg-primary text-white'
+                : 'border border-line bg-surface text-ink'}`}>
               <p className="whitespace-pre-line">{m.content}</p>
               {m.products?.length > 0 && (
                 <div className="mt-3 space-y-2">
                   {m.products.map((p) => (
                     <div key={p.id}
-                      className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2">
+                      className="flex items-center gap-3 rounded-xl border border-line bg-background p-2">
                       {p.imageUrl && (
                         <img src={p.imageUrl} alt="" loading="lazy"
                           className="h-14 w-14 shrink-0 rounded-lg object-cover" />
                       )}
                       <div className="min-w-0">
-                        <p className="font-medium text-slate-800">{p.name}</p>
-                        <p className="text-pink-700">
+                        <p className="font-medium text-ink">{p.name}</p>
+                        <p className="text-primary-dark">
                           {formatMinor(p.priceMinor, shop.currency_code)}
-                          <span className="text-slate-500"> · stock {p.stock} ခု</span>
+                          <span className="text-muted"> · stock {p.stock} ခု</span>
                         </p>
                       </div>
                     </div>
@@ -96,7 +96,7 @@ export default function Assistant() {
             </div>
           </div>
         ))}
-        {busy && <p className="text-sm text-slate-500">ရှာနေပါတယ်…</p>}
+        {busy && <p className="text-sm text-muted">ရှာနေပါတယ်…</p>}
         <SubmitFeedback error={error} />
         <div ref={bottomRef} />
       </div>
@@ -113,7 +113,7 @@ export default function Assistant() {
         />
         <button className={btnCls} disabled={busy || !input.trim()}>ပို့မယ်</button>
       </form>
-      <p className="text-xs text-slate-400">
+      <p className="text-xs text-muted">
         အကြံပေးချက်များသည် ဆိုင်ပစ္စည်းအချက်အလက်အပေါ် အခြေခံပြီး
         ဆေးကုသမှု အစားထိုး မဟုတ်ပါ။
       </p>

@@ -31,26 +31,26 @@ export default function Finance() {
   return (
     <div className="space-y-4">
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold">ငွေစာရင်း အကျဉ်း</h2>
+        <h2 className="mb-3 font-semibold text-ink">ငွေစာရင်း အကျဉ်း</h2>
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
         {data && (
           <>
             <p className="text-sm">
-              ဝင်ငွေ: <b className="text-green-700">{formatMinor(totals.income, cur)}</b> ·
+              ဝင်ငွေ: <b className="text-success">{formatMinor(totals.income, cur)}</b> ·
               ထွက်ငွေ: <b className="text-red-700">{formatMinor(totals.expense, cur)}</b> ·
               လက်ကျန်: <b>{formatMinor(totals.income - totals.expense, cur)}</b>
             </p>
             {data.transactions.length === 0 && <Empty text="မှတ်တမ်း မရှိသေးပါ" />}
-            <ul className="mt-2 divide-y divide-slate-100 text-sm">
+            <ul className="mt-2 divide-y divide-background text-sm">
               {data.transactions.map((t) => (
                 <li key={t.id} className="flex justify-between py-2">
                   <span>
                     {t.direction === 'income' ? 'ဝင်ငွေ' : 'ထွက်ငွေ'}
                     {t.description ? ` — ${t.description}` : ''}<br />
-                    <span className="text-slate-500">{new Date(t.occurred_at).toLocaleDateString()}</span>
+                    <span className="text-muted">{new Date(t.occurred_at).toLocaleDateString()}</span>
                   </span>
-                  <span className={t.direction === 'income' ? 'text-green-700' : 'text-red-700'}>
+                  <span className={t.direction === 'income' ? 'text-success' : 'text-red-700'}>
                     {t.direction === 'income' ? '+' : '−'}{formatMinor(t.amount_minor, cur)}
                   </span>
                 </li>
@@ -61,7 +61,7 @@ export default function Finance() {
       </section>
 
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold">မှတ်တမ်း အသစ်</h2>
+        <h2 className="mb-3 font-semibold text-ink">မှတ်တမ်း အသစ်</h2>
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -109,7 +109,7 @@ export default function Finance() {
       </section>
 
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold">Category အသစ်</h2>
+        <h2 className="mb-3 font-semibold text-ink">Category အသစ်</h2>
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -137,7 +137,7 @@ export default function Finance() {
         </form>
         <ul className="mt-3 flex flex-wrap gap-2 text-sm">
           {(data?.categories || []).map((c) => (
-            <li key={c.id} className="rounded-full bg-slate-100 px-3 py-1">
+            <li key={c.id} className="rounded-full bg-background px-3 py-1">
               {c.name} ({c.direction === 'income' ? 'ဝင်' : 'ထွက်'})
             </li>
           ))}

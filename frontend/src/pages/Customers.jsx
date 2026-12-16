@@ -18,21 +18,21 @@ export default function Customers() {
   return (
     <div className="space-y-4">
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold">ဝယ်သူများ</h2>
+        <h2 className="mb-3 font-semibold text-ink">ဝယ်သူများ</h2>
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
         {data?.customers.length === 0 && <Empty text="ဝယ်သူ မရှိသေးပါ" />}
-        <ul className="divide-y divide-slate-100 text-sm">
+        <ul className="divide-y divide-background text-sm">
           {data?.customers.map((c) => (
             <li key={c.id} className="py-2">
               <p className="font-medium">{c.name}</p>
-              <p className="text-slate-500">{[c.phone, c.email].filter(Boolean).join(' · ') || '—'}</p>
+              <p className="text-muted">{[c.phone, c.email].filter(Boolean).join(' · ') || '—'}</p>
             </li>
           ))}
         </ul>
       </section>
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold">ဝယ်သူ အသစ်</h2>
+        <h2 className="mb-3 font-semibold text-ink">ဝယ်သူ အသစ်</h2>
         <form
           className="space-y-3"
           onSubmit={(e) => {

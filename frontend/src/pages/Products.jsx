@@ -31,11 +31,11 @@ const categoryLabel = (value) =>
 function CheckGroup({ label, options, value, onChange, disabled }) {
   return (
     <fieldset>
-      <legend className="mb-1 text-sm font-medium text-slate-700">{label}</legend>
+      <legend className="mb-1 text-sm font-medium text-ink">{label}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map(([v, text]) => (
           <label key={v}
-            className="flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-300 px-3 py-2 text-sm">
+            className="flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-3 py-2 text-sm">
             <input type="checkbox" disabled={disabled} checked={value.includes(v)}
               onChange={(e) => onChange(e.target.checked
                 ? [...value, v] : value.filter((x) => x !== v))} />
@@ -72,7 +72,7 @@ function PriceEditor({ shopId, variant, currency, readOnly, onSaved }) {
     >
       <input className={`${inputCls} max-w-32`} inputMode="decimal" value={value}
         disabled={readOnly} onChange={(e) => setValue(e.target.value)} placeholder="ဈေးနှုန်း" />
-      <span className="text-sm text-slate-500">{currency}</span>
+      <span className="text-sm text-muted">{currency}</span>
       <button className={btnGhostCls} disabled={busy || readOnly}>ဈေးသတ်မှတ်</button>
       <SubmitFeedback error={error} done={done} />
     </form>
@@ -96,7 +96,7 @@ function AddCentral({ shopId, readOnly, onAdded }) {
         onChange={(e) => setSearch(e.target.value)} />
       {products.length === 0 && <Empty text="ရှာတွေ့တဲ့ ပစ္စည်း မရှိသေးပါ — အောက်က ကိုယ်ပိုင်ပစ္စည်း ထည့်နိုင်ပါတယ်" />}
       {products.map((p) => (
-        <div key={p.id} className="rounded-lg border border-slate-200 p-3">
+        <div key={p.id} className="rounded-lg border border-line p-3">
           <p className="font-medium">{p.name_my || p.name}</p>
           {p.variants.map((v) => (
             <label key={v.id} className="mt-1 flex items-center gap-2 text-sm">
@@ -246,35 +246,52 @@ export default function Products() {
   const { shop, readOnly } = useOutletContext();
   const { loading, data, error, reload } = useLoad(
     () => api.get(`/shops/${shopId}/products?limit=100`), [shopId]);
+  const [search, setSearch] = useState('');
+  const visible = (data?.products || []).filter((p) =>
+    productName(p).toLowerCase().includes(search.trim().toLowerCase()));
 
   return (
     <div className="space-y-4">
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold">ဆိုင်ပစ္စည်းများ</h2>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="font-semibold text-ink">ဆိုင်ပစ္စည်းများ</h2>
+          <a href="#add-custom" className={`${btnCls} inline-flex items-center`}>+ ထည့်မယ်</a>
+        </div>
+        <input className={`${inputCls} mb-3`} placeholder="ပစ္စည်း ရှာမယ်…"
+          value={search} onChange={(e) => setSearch(e.target.value)} />
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
         {data?.products.length === 0 && (
           <div className="py-6 text-center">
-            <p className="mb-3 text-slate-500">ပစ္စည်း မရှိသေးပါ — နမူနာပစ္စည်းများဖြင့် စမ်းကြည့်ပါ</p>
+            <p className="mb-3 text-muted">ပစ္စည်း မရှိသေးပါ — နမူနာပစ္စည်းများဖြင့် စမ်းကြည့်ပါ</p>
             <DemoSeedButton shopId={shopId} readOnly={readOnly} onSeeded={reload} />
           </div>
         )}
+        {data && data.products.length > 0 && visible.length === 0 && (
+          <Empty text="ရှာတွေ့တဲ့ ပစ္စည်း မရှိပါ" />
+        )}
         <div className="space-y-3">
-          {data?.products.map((p) => (
-            <div key={p.id} className="rounded-lg border border-slate-200 p-3">
+          {visible.map((p) => (
+            <div key={p.id} className="rounded-card border border-line bg-surface p-3">
               <div className="flex items-start gap-3">
                 {p.image_url && (
                   <img src={p.image_url} alt="" loading="lazy"
                     className="h-16 w-16 shrink-0 rounded-lg object-cover" />
                 )}
                 <div className="min-w-0">
-                  <p className="font-medium">{productName(p)}</p>
-                  <p className="text-sm text-slate-500">
-                    {p.category ? `${categoryLabel(p.category)} · ` : ''}
-                    {formatMinor(p.priceMinor, shop.currency_code)}
-                    {' · '}Stock: {p.stockQuantity ?? 0}
+                  <p className="font-medium text-ink">{productName(p)}</p>
+                  {p.category && (
+                    <span className="mt-1 inline-block whitespace-nowrap rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary-dark">
+                      {categoryLabel(p.category)}
+                    </span>
+                  )}
+                  <p className="mt-1 text-sm">
+                    <span className="font-bold text-primary-dark">
+                      {formatMinor(p.priceMinor, shop.currency_code)}
+                    </span>
+                    <span className="text-muted">{' · '}Stock: {p.stockQuantity ?? 0}</span>
                     {(p.stockQuantity ?? 0) <= 0 && (
-                      <span className="ml-2 whitespace-nowrap rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">
+                      <span className="ml-2 whitespace-nowrap rounded-full bg-warning/10 px-2 py-0.5 text-xs font-bold text-warning">
                         Stock ကုန်
                       </span>
                     )}
@@ -282,7 +299,7 @@ export default function Products() {
                 </div>
               </div>
               {p.variants.map((v) => (
-                <div key={v.id} className="mt-2 border-t border-slate-100 pt-2 text-sm">
+                <div key={v.id} className="mt-2 border-t border-background pt-2 text-sm">
                   <p>
                     {variantName(v)} · ဈေး: {formatMinor(v.priceMinor, shop.currency_code)} ·
                     Stock: {v.quantityOnHand}
@@ -296,11 +313,11 @@ export default function Products() {
         </div>
       </section>
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold">ပစ္စည်းစာရင်းမှ ထည့်မယ်</h2>
+        <h2 className="mb-3 font-semibold text-ink">ပစ္စည်းစာရင်းမှ ထည့်မယ်</h2>
         <AddCentral shopId={shopId} readOnly={readOnly} onAdded={reload} />
       </section>
-      <section className={cardCls}>
-        <h2 className="mb-3 font-semibold">ကိုယ်ပိုင်ပစ္စည်း ထည့်မယ်</h2>
+      <section className={cardCls} id="add-custom">
+        <h2 className="mb-3 font-semibold text-ink">ကိုယ်ပိုင်ပစ္စည်း ထည့်မယ်</h2>
         <AddCustom shopId={shopId} currency={shop.currency_code} readOnly={readOnly} onAdded={reload} />
       </section>
     </div>
@@ -331,11 +348,11 @@ export function Inventory() {
   return (
     <div className="space-y-4">
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold">Stock အခြေအနေ</h2>
+        <h2 className="mb-3 font-semibold text-ink">Stock အခြေအနေ</h2>
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
         {data && variants.length === 0 && <Empty text="Variant မရှိသေးပါ — ပစ္စည်းအရင် ထည့်ပါ" />}
-        <ul className="divide-y divide-slate-100 text-sm">
+        <ul className="divide-y divide-background text-sm">
           {variants.map((v) => (
             <li key={v.id} className="flex justify-between py-2">
               <span>{v.label}</span>
@@ -345,7 +362,7 @@ export function Inventory() {
         </ul>
       </section>
       <section className={cardCls}>
-        <h2 className="mb-3 font-semibold">Stock အဝင်/အထွက်</h2>
+        <h2 className="mb-3 font-semibold text-ink">Stock အဝင်/အထွက်</h2>
         <form
           className="space-y-3"
           onSubmit={(e) => {

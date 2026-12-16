@@ -22,7 +22,7 @@ export default function Shops() {
   return (
     <main className="mx-auto max-w-2xl px-4 py-6">
       <header className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-pink-700">ကျွန်တော့်ဆိုင်များ</h1>
+        <h1 className="text-2xl font-bold text-primary-dark">ကျွန်တော့်ဆိုင်များ</h1>
         <button className={btnGhostCls} onClick={async () => { await signOut(); navigate('/login'); }}>
           ထွက်မယ်{user?.dev ? ' (dev)' : ''}
         </button>
@@ -33,9 +33,9 @@ export default function Shops() {
       {data && data.shops.length === 0 && <Empty text="ဆိုင် မရှိသေးပါ — အောက်မှာ ဆိုင်အသစ် ဆောက်ပါ" />}
       <div className="space-y-3">
         {data?.shops.map((shop) => (
-          <Link key={shop.id} to={`/shops/${shop.id}`} className={`${cardCls} block hover:border-pink-300`}>
-            <p className="font-semibold">{shop.name}</p>
-            <p className="text-sm text-slate-500">
+          <Link key={shop.id} to={`/shops/${shop.id}`} className={`${cardCls} block hover:border-primary/40`}>
+            <p className="font-semibold text-ink">{shop.name}</p>
+            <p className="text-sm text-muted">
               {shop.slug} · {shop.currency_code} · {shop.role === 'OWNER' ? 'ပိုင်ရှင်' : 'Manager'}
             </p>
           </Link>
@@ -43,7 +43,7 @@ export default function Shops() {
       </div>
 
       <section className={`${cardCls} mt-8`}>
-        <h2 className="mb-3 font-semibold">ဆိုင်အသစ် ဆောက်မယ်</h2>
+        <h2 className="mb-3 font-semibold text-ink">ဆိုင်အသစ် ဆောက်မယ်</h2>
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -69,7 +69,7 @@ export default function Shops() {
           <Field label="Slug (အင်္ဂလိပ်စာလုံးသေး၊ ဂဏန်း၊ - သာ)">
             <input className={inputCls} value={slug}
               onChange={(e) => { setSlug(e.target.value); setSlugTouched(true); }} />
-            <span className="mt-1 block text-xs text-slate-500">
+            <span className="mt-1 block text-xs text-muted">
               ဆိုင်နာမည် မြန်မာလိုဆိုရင် အလိုအလျောက် ဖြည့်ပေးမယ် — ကိုယ်ကြိုက်သလို ပြင်လို့ရတယ်
             </span>
           </Field>

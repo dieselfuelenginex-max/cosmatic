@@ -17,15 +17,15 @@ export function useLoad(loader, deps = []) {
 }
 
 export function Loading() {
-  return <p className="py-8 text-center text-slate-500">ခဏစောင့်ပါ…</p>;
+  return <p className="py-8 text-center text-muted">ခဏစောင့်ပါ…</p>;
 }
 
 export function ErrorBox({ error, onRetry }) {
   return (
-    <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+    <div className="rounded-card border border-red-200 bg-red-50 p-4 text-sm text-red-800">
       <p>{error?.message || 'အမှားဖြစ်သွားတယ်'}</p>
       {onRetry && (
-        <button onClick={onRetry} className="mt-2 rounded bg-red-600 px-3 py-1 text-white">
+        <button onClick={onRetry} className="mt-2 rounded-control bg-red-600 px-3 py-1 text-white">
           ပြန်ကြိုးစားမယ်
         </button>
       )}
@@ -34,17 +34,17 @@ export function ErrorBox({ error, onRetry }) {
 }
 
 export function Empty({ text }) {
-  return <p className="py-8 text-center text-slate-500">{text}</p>;
+  return <p className="py-8 text-center text-muted">{text}</p>;
 }
 
 export const inputCls =
-  'w-full rounded-control border border-line bg-surface px-3 py-2.5 text-base focus:border-primary focus:outline-none disabled:bg-slate-100';
-export const labelCls = 'mb-1 block text-sm font-medium text-slate-700';
+  'w-full rounded-control border border-line bg-surface px-3 py-2.5 text-base focus:border-primary focus:outline-none disabled:bg-background';
+export const labelCls = 'mb-1 block text-sm font-medium text-ink';
 export const btnCls =
-  'min-h-11 shrink-0 whitespace-nowrap rounded-control bg-primary px-4 py-2.5 font-medium text-white shadow-sm shadow-pink-200 active:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40';
+  'min-h-11 shrink-0 whitespace-nowrap rounded-control bg-primary px-4 py-2.5 font-medium text-white shadow-sm shadow-primary/20 active:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40';
 export const btnGhostCls =
   'min-h-11 shrink-0 whitespace-nowrap rounded-control border border-line bg-surface px-4 py-2.5 font-medium text-ink disabled:cursor-not-allowed disabled:opacity-40';
-export const cardCls = 'rounded-card border border-line bg-surface p-4 shadow-sm shadow-rose-100/60';
+export const cardCls = 'rounded-card border border-line bg-surface p-4 shadow-sm shadow-primary/10';
 
 export function Field({ label, children }) {
   return (
@@ -80,7 +80,7 @@ export function SubmitFeedback({ error, done }) {
   return (
     <>
       {error && <p className="text-sm text-red-700">{error.message}</p>}
-      {done && <p className="text-sm text-green-700">{done}</p>}
+      {done && <p className="text-sm text-success">{done}</p>}
     </>
   );
 }

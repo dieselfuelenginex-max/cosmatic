@@ -53,7 +53,19 @@ Bottom nav on every app screen: ပင်မ · ပစ္စည်း · အေ�
    အတည်ပြုပြီး / ပြီးဆုံး), order cards: order number, customer, total,
    payment status chip. Active tab: အော်ဒါ.
 
-## Code alignment (done 2026-12-16)
+## Code alignment (done 2026-12-16, completed same day)
+
+- All screens audited: hardcoded pink/slate/amber/green palette classes
+  replaced with tokens (primary/primary-dark/primary-soft/background/
+  surface/ink/muted/line/success/warning); red kept for errors/cancel.
+- Dashboard: stat cards ပစ္စည်း / အော်ဒါ / ယနေ့ ဝင်ငွေ (real API data).
+- Products: client search, + ထည့်မယ် anchor, category chip, price
+  primary-dark, Stock ကုန် warning badge.
+- Orders: status chips (primary / primary-soft), order cards with
+  status + payment chips (paid = success, unpaid/partial = warning).
+- Assistant: primary-soft quick chips, primary user bubble, surface
+  assistant bubble, product cards.
+- Login wordmark primary; headings ink, secondary text muted.
 
 - `frontend/src/index.css` — tokens as Tailwind v4 `@theme` colors/radii,
   body uses background/ink.
