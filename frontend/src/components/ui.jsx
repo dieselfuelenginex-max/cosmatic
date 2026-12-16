@@ -38,13 +38,13 @@ export function Empty({ text }) {
 }
 
 export const inputCls =
-  'w-full rounded-lg border border-slate-300 px-3 py-2 text-base focus:border-pink-500 focus:outline-none disabled:bg-slate-100';
+  'w-full rounded-control border border-line bg-surface px-3 py-2.5 text-base focus:border-primary focus:outline-none disabled:bg-slate-100';
 export const labelCls = 'mb-1 block text-sm font-medium text-slate-700';
 export const btnCls =
-  'min-h-11 shrink-0 whitespace-nowrap rounded-lg bg-pink-600 px-4 py-2.5 font-medium text-white disabled:cursor-not-allowed disabled:opacity-40';
+  'min-h-11 shrink-0 whitespace-nowrap rounded-control bg-primary px-4 py-2.5 font-medium text-white shadow-sm shadow-pink-200 active:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40';
 export const btnGhostCls =
-  'min-h-11 shrink-0 whitespace-nowrap rounded-lg border border-slate-300 px-4 py-2.5 font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-40';
-export const cardCls = 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm';
+  'min-h-11 shrink-0 whitespace-nowrap rounded-control border border-line bg-surface px-4 py-2.5 font-medium text-ink disabled:cursor-not-allowed disabled:opacity-40';
+export const cardCls = 'rounded-card border border-line bg-surface p-4 shadow-sm shadow-rose-100/60';
 
 export function Field({ label, children }) {
   return (

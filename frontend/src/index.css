@@ -1,5 +1,23 @@
 @import "tailwindcss";
 
+/* COSMATIC design tokens — mirror of Figma file "COSMATIC UI"
+   (https://www.figma.com/design/ZyMMpXhPIARMBEAcTX29Av).
+   Soft rose cosmetic palette; keep Figma variables and these in sync. */
+@theme {
+  --color-primary: #db2777;        /* pink-600 */
+  --color-primary-dark: #9d174d;   /* pink-800 */
+  --color-primary-soft: #fce7f1;   /* chip / active-tab background */
+  --color-background: #fff7f9;     /* warm rose-tinted app background */
+  --color-surface: #ffffff;
+  --color-ink: #1f2430;            /* primary text */
+  --color-muted: #6b7280;          /* secondary text */
+  --color-line: #f3d9e2;           /* card / nav border */
+  --color-success: #059669;
+  --color-warning: #d97706;
+  --radius-card: 1rem;             /* 16px */
+  --radius-control: 0.75rem;       /* 12px buttons + inputs */
+}
+
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply bg-background text-ink antialiased;
 }

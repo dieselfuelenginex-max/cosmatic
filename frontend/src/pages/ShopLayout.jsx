@@ -52,7 +52,7 @@ export default function ShopLayout() {
         </p>
       )}
 
-      <nav className="fixed inset-x-0 bottom-0 z-10 flex border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:static md:mb-4 md:rounded-xl md:border md:pb-0">
+      <nav className="fixed inset-x-0 bottom-0 z-10 flex border-t border-line bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)] md:static md:mb-4 md:rounded-xl md:border md:pb-0">
         {NAV.map(([path, label]) => (
           <NavLink
             key={path}
@@ -60,7 +60,7 @@ export default function ShopLayout() {
             end={path === ''}
             className={({ isActive }) => {
               const active = isActive || (path === 'more' && inMore);
-              return `flex min-h-12 min-w-0 flex-1 items-center justify-center whitespace-nowrap px-1 py-3 text-center text-xs sm:text-sm ${active ? 'font-bold text-pink-700' : 'text-slate-600'}`;
+              return `flex min-h-12 min-w-0 flex-1 items-center justify-center whitespace-nowrap px-1 py-3 text-center text-xs sm:text-sm ${active ? 'bg-primary-soft font-bold text-primary-dark' : 'text-muted'}`;
             }}
           >
             {label}
