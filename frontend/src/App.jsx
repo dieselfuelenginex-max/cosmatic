@@ -1,6 +1,6 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './lib/auth.jsx';
-import { Loading } from './components/ui.jsx';
+import { ErrorBoundary, Loading } from './components/ui.jsx';
 import Login from './pages/Login.jsx';
 import Shops from './pages/Shops.jsx';
 import ShopLayout, { Dashboard, MorePage, SubscriptionPage } from './pages/ShopLayout.jsx';
@@ -18,7 +18,9 @@ function RequireAuth({ children }) {
 }
 
 export default function App() {
+  const { pathname } = useLocation();
   return (
+    <ErrorBoundary key={pathname}>
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/shops" element={<RequireAuth><Shops /></RequireAuth>} />
@@ -36,5 +38,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/shops" replace />} />
     </Routes>
+    </ErrorBoundary>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Component, isValidElement, useCallback, useEffect, useState } from 'react';
 import { useI18n } from '../lib/i18n.jsx';
 
 export function useLoad(loader, deps = []) {
@@ -108,14 +108,18 @@ export function PageHeader({ title, subtitle, action }) {
   );
 }
 
-export function KpiCard({ label, value, sub, icon: Icon }) {
+export function KpiCard({ label, value, sub, icon }) {
+  // Callers pass either an icon component (icon={IconBox}) or an
+  // element (icon={<IconBox />}); support both — rendering an element
+  // as a component type crashes the whole page (blank screen).
+  const Icon = typeof icon === 'function' ? icon : null;
   return (
     <div className="rounded-card border border-line bg-surface p-5">
       <div className="flex items-center justify-between gap-2">
         <p className={eyebrowCls}>{label}</p>
-        {Icon && (
+        {icon && (
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint text-primary">
-            <Icon className="h-4 w-4" />
+            {Icon ? <Icon className="h-4 w-4" /> : isValidElement(icon) ? icon : null}
           </span>
         )}
       </div>
@@ -123,4 +127,32 @@ export function KpiCard({ label, value, sub, icon: Icon }) {
       {sub && <p className="mt-1 truncate text-[13px] text-muted">{sub}</p>}
     </div>
   );
+}
+
+/** Last-resort boundary: a page crash shows a message, never a blank app. */
+export class ErrorBoundary extends Component {
+  constructor(props) { super(props); this.state = { failed: false }; }
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(err) { console.error('Page crash:', err); }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    let en = false;
+    try { en = localStorage.getItem('cosmatic-lang') === 'en'; } catch { /* ignore */ }
+    return (
+      <div className="mx-auto max-w-sm px-4 py-16 text-center">
+        <p className="text-lg font-semibold text-ink">
+          {en ? 'Something went wrong' : 'အမှားတစ်ခု ဖြစ်သွားတယ်'}
+        </p>
+        <p className="mt-2 text-sm text-muted">
+          {en ? 'Please reload the page.' : 'Page ကို ပြန် load လုပ်ပေးပါ။'}
+        </p>
+        <button
+          className="mt-4 inline-flex h-10 items-center rounded-control bg-primary px-4 text-sm font-medium text-white"
+          onClick={() => window.location.reload()}
+        >
+          {en ? 'Reload' : 'ပြန် load မယ်'}
+        </button>
+      </div>
+    );
+  }
 }

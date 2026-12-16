@@ -229,7 +229,7 @@ export function Orders() {
   const { busy, error: submitError, run } = useSubmit();
 
   const variants = (data?.products || []).flatMap((p) =>
-    p.variants.map((v) => ({
+    (p.variants || []).map((v) => ({
       ...v,
       label: `${productName(p)} — ${variantName(v)} (${formatMinor(v.priceMinor, shop.currency_code)}, ${t('လက်ကျန်')} ${v.quantityOnHand})`,
     })));
@@ -302,7 +302,7 @@ export function Orders() {
               <select className={inputCls} value={customerId} disabled={readOnly}
                 onChange={(e) => setCustomerId(e.target.value)}>
                 <option value="">{t('ဝယ်သူ မရွေးထား')}</option>
-                {data.customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                {(data.customers || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </Field>
             {items.map((item, idx) => (
@@ -359,7 +359,7 @@ export function OrderDetail() {
 
   if (loading) return <Loading />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
-  const { order, items, payment } = data;
+  const { order, payment } = data; const items = data.items || [];
 
   const action = (name, body = {}) => run(async () => {
     await api.post(`/shops/${shopId}/orders/${orderId}/${name}`, body);

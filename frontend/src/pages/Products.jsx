@@ -116,7 +116,7 @@ function AddCentral({ shopId, readOnly, onAdded }) {
 
   if (loading) return <Loading />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
-  const products = data.products.filter((p) =>
+  const products = (data.products || []).filter((p) =>
     `${p.name} ${p.name_my || ''}`.toLowerCase().includes(search.toLowerCase()));
 
   return (
@@ -128,7 +128,7 @@ function AddCentral({ shopId, readOnly, onAdded }) {
         {products.map((p) => (
           <div key={p.id} className="py-3 first:pt-1 last:pb-1">
             <p className="font-medium text-ink">{p.name_my || p.name}</p>
-            {p.variants.map((v) => (
+            {(p.variants || []).map((v) => (
               <label key={v.id} className="mt-1 flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -372,7 +372,7 @@ export default function Products() {
                   </p>
                 </div>
               </div>
-              {p.variants.map((v) => (
+              {(p.variants || []).map((v) => (
                 <div key={v.id} className="mt-2 border-t border-line pt-2 text-sm">
                   <p>
                     {variantName(v)} · {t('ဈေးနှုန်း')}: {formatMinor(v.priceMinor, shop.currency_code)} ·
@@ -422,7 +422,7 @@ export function Inventory() {
   const { busy, error: submitError, done, run } = useSubmit();
 
   const variants = (data?.products || []).flatMap((p) =>
-    p.variants.map((v) => ({ ...v, label: `${productName(p, t)} — ${variantName(v)} (stock ${v.quantityOnHand})` })));
+    (p.variants || []).map((v) => ({ ...v, label: `${productName(p, t)} — ${variantName(v)} (stock ${v.quantityOnHand})` })));
 
   return (
     <div className="space-y-4">
