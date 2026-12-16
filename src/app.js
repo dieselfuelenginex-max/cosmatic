@@ -17,6 +17,9 @@ import { createCorsMiddleware, parseCorsOrigins } from './api/cors.js';
 export function createApp(deps = {}) {
   const app = express();
   app.disable('x-powered-by');
+  // One proxy hop (Render): req.ip then reflects the real client
+  // via X-Forwarded-For, which the public rate limiter keys on.
+  app.set('trust proxy', 1);
   // CORS first: preflight carries no Authorization header and must
   // be answered before auth.
   app.use(
@@ -26,7 +29,9 @@ export function createApp(deps = {}) {
       ),
     ),
   );
-  app.use(express.json({ limit: '1mb' }));
+  // 4mb: public storefront orders carry a payment-slip data URL
+  // (validated to <= 2MB decoded in the route).
+  app.use(express.json({ limit: '4mb' }));
 
   app.get('/health', (req, res) => {
     res.json({ status: 'ok', service: 'cosmatic', slice: 'DB-01..DB-09+API' });
@@ -43,6 +48,11 @@ export function createApp(deps = {}) {
   // JSON body parse errors and anything unhandled.
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
+    if (err?.type === 'entity.too.large') {
+      return res
+        .status(413)
+        .json({ error: { code: 'VALIDATION', message: 'request body too large' } });
+    }
     if (err?.type === 'entity.parse.failed' || err instanceof SyntaxError) {
       return res
         .status(400)

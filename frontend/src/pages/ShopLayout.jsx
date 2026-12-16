@@ -21,14 +21,16 @@ const NAV = [
   ['assistant', 'AI အကူ', IconSparkles],
   ['more', 'နောက်ထပ်', IconMore],
 ];
-const MORE_PATHS = ['more', 'inventory', 'customers', 'finance', 'subscription'];
+const MORE_PATHS = ['more', 'inventory', 'customers', 'finance', 'subscription', 'storefront-settings'];
 const SIDE_WORKSPACE = [
   ['', 'ပင်မ', IconHome], ['products', 'ပစ္စည်း', IconBox],
   ['inventory', 'လက်ကျန်', IconLayers], ['orders', 'အော်ဒါ', IconBag],
   ['customers', 'ဝယ်သူ', IconUsers], ['assistant', 'AI အကူ', IconSparkles],
 ];
 const SIDE_MANAGE = [
-  ['more', 'ဆိုင် setting', IconSettings], ['subscription', 'Subscription', IconCrown],
+  ['more', 'ဆိုင် setting', IconSettings],
+  ['storefront-settings', 'ဆိုင် လင့်ခ် နဲ့ ငွေလွှဲ', IconStore],
+  ['subscription', 'Subscription', IconCrown],
 ];
 
 function SectionHeading({ icon: Icon, children }) {
@@ -204,6 +206,8 @@ export function MorePage() {
     ['inventory', 'လက်ကျန်', 'ပစ္စည်း လက်ကျန် နဲ့ အဝင်/အထွက်', IconLayers],
     ['finance', 'ငွေစာရင်း', 'ဝင်ငွေ / ထွက်ငွေ မှတ်တမ်း', IconWallet],
     ['subscription', 'Subscription', 'Plan နဲ့ limit အသုံးပြုမှု', IconCrown],
+    ['storefront-settings', 'ဆိုင် လင့်ခ် နဲ့ ငွေလွှဲ',
+      'အများပြည်သူ ဆိုင်စာမျက်နှာနဲ့ KBZPay/WavePay', IconStore],
   ];
   return (
     <div className="space-y-3">
@@ -230,6 +234,7 @@ export function MorePage() {
 const ORDER_STATUS_MY = {
   draft: 'မူကြမ်း', confirmed: 'အတည်ပြုပြီး',
   completed: 'ပြီးဆုံး', cancelled: 'ပယ်ဖျက်',
+  pending_verification: 'ငွေလွှဲ စစ်ဆေးဆဲ', delivering: 'ပို့ဆောင်ဆဲ',
 };
 const RANGES = [['7D', 7], ['30D', 30], ['90D', 90], ['12M', 365]];
 
@@ -304,7 +309,7 @@ export function Dashboard() {
   const totalSales = salesOrders.reduce((sum, o) => sum + o.total_minor, 0);
   const avgOrder = salesOrders.length ? Math.round(totalSales / salesOrders.length) : 0;
   const lowStockItems = products.filter((p) => (p.stockQuantity ?? 0) <= 5);
-  const statusCounts = ['draft', 'confirmed', 'completed', 'cancelled'].map((st) => [
+  const statusCounts = ['pending_verification', 'draft', 'confirmed', 'delivering', 'completed', 'cancelled'].map((st) => [
     st, orders.filter((o) => o.status === st).length,
   ]);
   const days = RANGES.find(([label]) => label === range)[1];
@@ -423,7 +428,7 @@ export function Dashboard() {
                         <span className={`${chipCls} ${
                           o.status === 'completed' ? 'bg-success-soft text-success'
                             : o.status === 'cancelled' ? 'bg-danger-soft text-danger'
-                              : o.status === 'confirmed' ? 'bg-pending-soft text-ink'
+                              : o.status === 'confirmed' || o.status === 'delivering' ? 'bg-pending-soft text-ink'
                                 : 'bg-warning-soft text-warning'}`}>
                           {ORDER_STATUS_MY[o.status] ? t(ORDER_STATUS_MY[o.status]) : o.status}
                         </span>

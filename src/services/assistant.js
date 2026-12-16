@@ -191,6 +191,9 @@ export function buildAssistantReply(message, products, currencyCode = 'MMK') {
     products: recommended.map((p) => ({
       id: p.id, name: p.name, priceMinor: p.priceMinor,
       stock: p.stock, imageUrl: p.imageUrl ?? null, category: p.category ?? null,
+      // Phase 2A: purchasable variant for add-to-cart (null when the
+      // caller did not supply one — backward compatible).
+      variantId: p.variantId ?? null,
     })),
   };
 }

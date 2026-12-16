@@ -18,5 +18,6 @@
 | 10 | `0010_db08_audit_ops.sql` | 1651 | `6a55f361e2e0ac95720e8675ed44c58a775193c31ff69c63c5dcd6002c12ffcf` |
 | 11 | `0011_rls_grants_slice3.sql` | 5507 | `a44266b85dc239bc4144b6903af3827e14bfa62ab47f5130def9a1a496dd6c5e` |
 | 12 | `0012_product_metadata.sql` | 723 | `023e20b586beac9b148e9c9a059a8138389c73201c34854d7a1b196475e03e89` |
+| 13 | `0013_phase2a_storefront.sql` | 2247 | `45c2be02eadbb7e1578c33d8da69c6ee3f2ba6274778845f39447e9743a15925` |
 
-Total: 12 migrations.
+Total: 13 migrations.

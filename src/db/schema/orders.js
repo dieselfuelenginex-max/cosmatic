@@ -22,6 +22,9 @@ import { shopProductVariants } from './shop-catalog.js';
 // (OD-03); order statuses draft/confirmed/completed/cancelled with
 // stock deducted at confirmation (OD-08); payments recorded-only;
 // refunds are a separate record, never negative allocations (OD-09).
+// Phase 2A (0013) adds pending_verification/delivering for public
+// storefront orders (stock deducted at placement) and nullable
+// actor columns (NULL = public customer).
 const ts = (name) => timestamp(name, { withTimezone: true }).notNull().defaultNow();
 const money = (name) => bigint(name, { mode: 'number' });
 export const PAYMENT_METHODS = [
@@ -101,12 +104,23 @@ export const orders = pgTable(
     discountMinor: money('discount_minor').notNull().default(0),
     totalMinor: money('total_minor').notNull().default(0),
     notes: text('notes'),
+    // Phase 2A public-order snapshot fields (0013). paymentMethod is
+    // the customer's chosen storefront method, distinct from the
+    // recorded-only payments table; paymentSlipUrl holds the slip
+    // image (data URL) for kbzpay/wavepay.
+    customerName: text('customer_name'),
+    customerPhone: text('customer_phone'),
+    shippingAddress: text('shipping_address'),
+    customerNote: text('customer_note'),
+    paymentMethod: text('payment_method'),
+    paymentSlipUrl: text('payment_slip_url'),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     completedAt: timestamp('completed_at', { withTimezone: true }),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
-    createdByUserId: uuid('created_by_user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'restrict' }),
+    // Nullable since 0013: NULL = public storefront customer.
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
     createdAt: ts('created_at'),
     updatedAt: ts('updated_at'),
   },
@@ -119,9 +133,25 @@ export const orders = pgTable(
     unique('orders_shop_id_unique').on(t.shopId, t.id),
     unique('orders_shop_number_unique').on(t.shopId, t.orderNumber),
     index('orders_shop_status_idx').on(t.shopId, t.status, t.createdAt),
+    index('orders_shop_status_created_idx').on(
+      t.shopId,
+      t.status,
+      t.createdAt.desc(),
+    ),
     check(
       'orders_status_check',
-      sql`${t.status} IN ('draft', 'confirmed', 'completed', 'cancelled')`,
+      sql`${t.status} IN ('draft', 'pending_verification', 'confirmed',
+                           'delivering', 'completed', 'cancelled')`,
+    ),
+    check(
+      'orders_payment_method_check',
+      sql`${t.paymentMethod} IS NULL
+          OR ${t.paymentMethod} IN ('kbzpay', 'wavepay', 'cod')`,
+    ),
+    check(
+      'orders_payment_slip_check',
+      sql`${t.paymentMethod} IS NULL OR ${t.paymentMethod} = 'cod'
+          OR ${t.paymentSlipUrl} IS NOT NULL`,
     ),
     check('orders_subtotal_check', sql`${t.subtotalMinor} >= 0`),
     check(
@@ -184,9 +214,10 @@ export const orderStatusHistory = pgTable(
     orderId: uuid('order_id').notNull(),
     fromStatus: text('from_status'),
     toStatus: text('to_status').notNull(),
-    changedByUserId: uuid('changed_by_user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'restrict' }),
+    // Nullable since 0013: NULL = public storefront customer.
+    changedByUserId: uuid('changed_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
     reason: text('reason'),
     createdAt: ts('created_at'),
   },

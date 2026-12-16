@@ -27,6 +27,10 @@ const CODE_MESSAGES_MY = {
   CURRENCY_MISMATCH: 'ငွေကြေး အမျိုးအစား မကိုက်ပါ',
   AUTH_NOT_CONFIGURED: 'Backend auth မသတ်မှတ်ရသေးပါ',
   INSUFFICIENT_STOCK: 'Stock မလုံလောက်ပါ',
+  OUT_OF_STOCK: 'Stock ကုန်သွားပြီ / မလုံလောက်ပါ',
+  RATE_LIMITED: 'တောင်းဆိုမှု များသွားပြီ၊ ခဏနေ ပြန်ကြိုးစားပါ',
+  DUPLICATE: 'ဒီအချက်အလက် ရှိနေပြီးသားပါ',
+  INVALID_TRANSITION: 'ဒီအခြေအနေကနေ ပြောင်းလို့မရပါ',
 };
 
 /** Pure: backend error body + status -> Burmese-first readable message. */
@@ -73,4 +77,5 @@ export const api = {
   get: (path) => request('GET', path),
   post: (path, body, opts) => request('POST', path, { body: body ?? {}, ...opts }),
   put: (path, body) => request('PUT', path, { body }),
+  patch: (path, body) => request('PATCH', path, { body: body ?? {} }),
 };

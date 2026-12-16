@@ -171,6 +171,76 @@ export const EN = {
   'ဆိုင်နာမည် မြန်မာလိုဆိုရင် အလိုအလျောက် ဖြည့်ပေးမယ် — ကိုယ်ကြိုက်သလို ပြင်လို့ရတယ်':
     'If the shop name is in Myanmar, this is filled in automatically — edit it if you like',
   'ပြန်ကြိုးစားမယ်': 'Try again',
+  // Phase 2A: public storefront / checkout / advisor
+  'ဈေးခြင်း': 'Cart', 'ခြင်းထဲ ထည့်မယ်': 'Add to cart',
+  'ခြင်းထဲမှာ': 'In cart', 'စာမျက်နှာ': 'Page',
+  'အရင်': 'Previous', 'နောက်': 'Next',
+  'ဆိုင် မတွေ့ပါ': 'Shop not found',
+  'ဒီဆိုင် လင့်ခ် မမှန်ပါ သို့မဟုတ် ဆိုင် မရှိတော့ပါ။':
+    'This shop link is incorrect or the shop no longer exists.',
+  'ဈေးခြင်း ဗလာ ဖြစ်နေပါတယ်': 'Your cart is empty',
+  'ငွေချေရန် ဆက်သွားမယ်': 'Proceed to checkout',
+  'ဆက်ဝယ်မယ်': 'Continue shopping', 'ဖယ်မယ်': 'Remove',
+  'ပိတ်မယ်': 'Close',
+  'အော်ဒါ အချက်အလက်': 'Checkout',
+  'ဆိုင်သို့ ပြန်သွားမယ်': 'Back to shop',
+  'ဝယ်သူ အမည်': 'Customer name', 'ဖုန်းနံပါတ်': 'Phone number',
+  'ပို့ဆောင်မည့် လိပ်စာ': 'Shipping address',
+  'မှတ်ချက် (မထည့်လည်းရ)': 'Note (optional)',
+  'ငွေပေးချေနည်း': 'Payment method',
+  'ပစ္စည်းရောက်မှ ငွေချေ (COD)': 'Cash on delivery (COD)',
+  'ငွေလွှဲရန် အကောင့်': 'Account to transfer to',
+  'အကောင့်အမည်': 'Account name',
+  'ကူးမယ်': 'Copy', 'ကူးပြီးပြီ': 'Copied',
+  'ငွေလွှဲ slip ပုံ တင်မယ်': 'Upload payment slip',
+  'ငွေလွှဲ slip': 'Payment slip',
+  'slip ပုံ ရွေးပါ': 'Choose slip image',
+  'slip ပြန်ရွေးမယ်': 'Change slip',
+  'ဒီနည်းလမ်းအတွက် ဆိုင်က အကောင့် မသတ်မှတ်ရသေးပါ':
+    'The shop has not set up an account for this payment method yet',
+  'အော်ဒါ တင်မယ်': 'Place order',
+  'အော်ဒါ တင်နေပါတယ်…': 'Placing order…',
+  'ကျေးဇူးတင်ပါတယ်': 'Thank you',
+  'အော်ဒါ ရရှိပြီးပါပြီ': 'Your order has been received',
+  'အော်ဒါ နံပါတ်': 'Order number',
+  'ဆိုင်က ငွေလွှဲ slip ကို စစ်ဆေးပြီး အတည်ပြုပေးပါမယ်။':
+    'The shop will verify your payment slip and confirm the order.',
+  'ဆိုင်က အော်ဒါကို အတည်ပြုပြီး ဆက်သွယ်ပေးပါမယ်။':
+    'The shop will confirm your order and contact you.',
+  'အမည် ထည့်ပါ': 'Enter your name',
+  'ဖုန်းနံပါတ် မှန်မှန် ထည့်ပါ': 'Enter a valid phone number',
+  'လိပ်စာ ထည့်ပါ': 'Enter your shipping address',
+  'ငွေလွှဲ slip ပုံ တင်ပါ': 'Please upload the payment slip',
+  'ပုံ ဖိုင် ရွေးပါ': 'Please choose an image file',
+  'slip ပုံ ဖတ်လို့မရပါ': 'Could not read the slip image',
+  'ခြင်းထဲမှာ ပစ္စည်း မရှိပါ': 'Your cart is empty',
+  'AI အကြံပေး': 'AI advisor',
+  // Phase 2A: owner orders
+  'ငွေလွှဲ စစ်ဆေးဆဲ': 'Pending verification',
+  'ပို့ဆောင်ဆဲ': 'Delivering',
+  'ငွေလွှဲ အတည်ပြုမယ်': 'Confirm payment',
+  'ပို့ဆောင်ဆဲ အဖြစ် မှတ်မယ်': 'Mark as delivering',
+  'ဝယ်သူ အချက်အလက်': 'Customer details',
+  'ငွေလွှဲ slip ကြည့်မယ်': 'View payment slip',
+  'ပယ်ဖျက်ရသည့် အကြောင်းရင်း (မထည့်လည်းရ)': 'Cancellation reason (optional)',
+  'Order နံပါတ် / ဝယ်သူ / ဖုန်း ရှာမယ်…': 'Search order number / customer / phone…',
+  // Phase 2A: storefront settings
+  'ဆိုင် လင့်ခ် နဲ့ ငွေလွှဲ': 'Storefront & payments',
+  'အများပြည်သူ ဆိုင်စာမျက်နှာနဲ့ KBZPay/WavePay':
+    'Public storefront and KBZPay/WavePay accounts',
+  'ဝယ်သူတွေ ဝင်ကြည့်ပြီး အော်ဒါတင်နိုင်တဲ့ ဆိုင်စာမျက်နှာ':
+    'The public page where customers browse and place orders',
+  'ဆိုင် လင့်ခ်': 'Storefront link',
+  'လင့်ခ် ဖွင့်မယ်': 'Open link',
+  'Slug ပြောင်းမယ်': 'Change slug',
+  'Slug က အင်္ဂလိပ်စာလုံးသေး၊ ဂဏန်း၊ - သာ ဖြစ်ရမယ်':
+    'Slug must be lowercase letters, numbers and - only',
+  'ငွေလွှဲ အကောင့်များ': 'Payment accounts',
+  'ဝယ်သူက ငွေလွှဲရမည့် အကောင့် အမည် နဲ့ ဖုန်း':
+    'The account name and phone customers transfer money to',
+  'အမည် နဲ့ ဖုန်း နှစ်ခုလုံး ထည့်ပါ သို့မဟုတ် နှစ်ခုလုံး ဗလာထားပါ':
+    'Enter both name and phone, or leave both blank',
+  'ဆိုင်ပိုင်ရှင် (OWNER) ပဲ ပြင်လို့ရပါတယ်': 'Only the shop owner can edit this',
 };
 
 const I18nContext = createContext({ lang: 'mm', setLang: () => {}, t: (s) => s });

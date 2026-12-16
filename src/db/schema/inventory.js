@@ -56,9 +56,10 @@ export const inventoryMovements = pgTable(
     referenceType: text('reference_type'),
     referenceId: uuid('reference_id'),
     reversalOfMovementId: uuid('reversal_of_movement_id'),
-    createdByUserId: uuid('created_by_user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'restrict' }),
+    // Nullable since 0013: NULL = public storefront customer.
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
     createdAt: ts('created_at'),
   },
   (t) => [

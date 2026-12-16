@@ -9,6 +9,8 @@ import Products, { Inventory } from './pages/Products.jsx';
 import Customers from './pages/Customers.jsx';
 import { Orders, OrderDetail } from './pages/Orders.jsx';
 import Finance from './pages/Finance.jsx';
+import Storefront from './pages/Storefront.jsx';
+import StorefrontSettings from './pages/StorefrontSettings.jsx';
 
 function RequireAuth({ children }) {
   const { user, ready } = useAuth();
@@ -23,6 +25,7 @@ export default function App() {
     <ErrorBoundary key={pathname}>
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/s/:slug" element={<Storefront />} />
       <Route path="/shops" element={<RequireAuth><Shops /></RequireAuth>} />
       <Route path="/shops/:shopId" element={<RequireAuth><ShopLayout /></RequireAuth>}>
         <Route index element={<Dashboard />} />
@@ -34,6 +37,7 @@ export default function App() {
         <Route path="finance" element={<Finance />} />
         <Route path="subscription" element={<SubscriptionPage />} />
         <Route path="assistant" element={<Assistant />} />
+        <Route path="storefront-settings" element={<StorefrontSettings />} />
         <Route path="more" element={<MorePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/shops" replace />} />

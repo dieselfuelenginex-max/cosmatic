@@ -11,6 +11,13 @@ import { applyInventoryMovement } from './inventory.js';
  * draft/confirmed -> cancelled. Stock is deducted only at
  * confirmation (sale movements); cancelling a confirmed order
  * restores stock with reversal movements. Drafts never touch stock.
+ *
+ * Phase 2A public orders enter as pending_verification with stock
+ * ALREADY deducted at placement, then move through
+ * confirmed/delivering/completed (or cancelled, restoring stock).
+ * transitionOrderStatus() is the general machine; confirmOrder /
+ * completeOrder / cancelOrder keep their original narrow guards for
+ * the existing POST routes.
  * All functions assume a tenant-context transaction.
  */
 
@@ -33,8 +40,73 @@ async function writeHistory(client, { shopId, orderId, from, to, userId, reason 
     `INSERT INTO order_status_history
        (shop_id, order_id, from_status, to_status, changed_by_user_id, reason)
      VALUES ($1, $2, $3, $4, $5, $6)`,
-    [shopId, orderId, from, to, userId, reason ?? null],
+    [shopId, orderId, from, to, userId ?? null, reason ?? null],
   );
+}
+
+/** Deduct stock for every order line (one sale movement per variant). */
+async function deductOrderStock(client, { shopId, orderId, userId }) {
+  const { rows: items } = await client.query(
+    `SELECT shop_product_variant_id, quantity::bigint AS quantity
+       FROM order_items
+      WHERE shop_id = $1 AND order_id = $2
+        AND shop_product_variant_id IS NOT NULL
+      ORDER BY shop_product_variant_id`,
+    [shopId, orderId],
+  );
+  const perVariant = new Map();
+  for (const item of items) {
+    perVariant.set(
+      item.shop_product_variant_id,
+      (perVariant.get(item.shop_product_variant_id) ?? 0) + Number(item.quantity),
+    );
+  }
+  for (const [variantId, quantity] of perVariant) {
+    await applyInventoryMovement(client, {
+      shopId,
+      variantId,
+      movementType: 'sale',
+      quantityDelta: -quantity,
+      referenceType: 'order',
+      referenceId: orderId,
+      createdByUserId: userId ?? null,
+    });
+  }
+}
+
+/**
+ * Restore stock for an order's sale movements that have not already
+ * been reversed — so a repeated cancel path can never double-restore.
+ */
+async function restoreOrderStock(client, { shopId, orderId, userId, reason }) {
+  const { rows: sales } = await client.query(
+    `SELECT s.id, s.shop_product_variant_id,
+            s.quantity_delta::bigint AS quantity_delta
+       FROM inventory_movements s
+      WHERE s.shop_id = $1 AND s.reference_type = 'order'
+        AND s.reference_id = $2 AND s.movement_type = 'sale'
+        AND NOT EXISTS (
+          SELECT 1 FROM inventory_movements r
+           WHERE r.shop_id = s.shop_id
+             AND r.reversal_of_movement_id = s.id
+             AND r.movement_type = 'reversal'
+        )
+      ORDER BY s.shop_product_variant_id`,
+    [shopId, orderId],
+  );
+  for (const sale of sales) {
+    await applyInventoryMovement(client, {
+      shopId,
+      variantId: sale.shop_product_variant_id,
+      movementType: 'reversal',
+      quantityDelta: -Number(sale.quantity_delta),
+      reason: `order cancelled: ${reason}`,
+      referenceType: 'order',
+      referenceId: orderId,
+      reversalOfMovementId: sale.id,
+      createdByUserId: userId ?? null,
+    });
+  }
 }
 
 /**
@@ -197,33 +269,7 @@ export async function confirmOrder(client, { shopId, orderId, userId }) {
       `cannot confirm order in status ${order.status}`,
     );
   }
-  const { rows: items } = await client.query(
-    `SELECT shop_product_variant_id, quantity::bigint AS quantity
-       FROM order_items
-      WHERE shop_id = $1 AND order_id = $2
-        AND shop_product_variant_id IS NOT NULL
-      ORDER BY shop_product_variant_id`,
-    [shopId, orderId],
-  );
-  // Aggregate per variant so one sale movement per variant.
-  const perVariant = new Map();
-  for (const item of items) {
-    perVariant.set(
-      item.shop_product_variant_id,
-      (perVariant.get(item.shop_product_variant_id) ?? 0) + Number(item.quantity),
-    );
-  }
-  for (const [variantId, quantity] of perVariant) {
-    await applyInventoryMovement(client, {
-      shopId,
-      variantId,
-      movementType: 'sale',
-      quantityDelta: -quantity,
-      referenceType: 'order',
-      referenceId: orderId,
-      createdByUserId: userId,
-    });
-  }
+  await deductOrderStock(client, { shopId, orderId, userId });
   await client.query(
     `UPDATE orders
         SET status = 'confirmed', confirmed_at = now(), updated_at = now()
@@ -276,28 +322,7 @@ export async function cancelOrder(client, { shopId, orderId, userId, reason }) {
     );
   }
   if (order.status === 'confirmed') {
-    // Restore stock: reversal movement per original sale movement.
-    const { rows: sales } = await client.query(
-      `SELECT id, shop_product_variant_id, quantity_delta::bigint AS quantity_delta
-         FROM inventory_movements
-        WHERE shop_id = $1 AND reference_type = 'order' AND reference_id = $2
-          AND movement_type = 'sale'
-        ORDER BY shop_product_variant_id`,
-      [shopId, orderId],
-    );
-    for (const sale of sales) {
-      await applyInventoryMovement(client, {
-        shopId,
-        variantId: sale.shop_product_variant_id,
-        movementType: 'reversal',
-        quantityDelta: -Number(sale.quantity_delta),
-        reason: `order cancelled: ${reason}`,
-        referenceType: 'order',
-        referenceId: orderId,
-        reversalOfMovementId: sale.id,
-        createdByUserId: userId,
-      });
-    }
+    await restoreOrderStock(client, { shopId, orderId, userId, reason });
   }
   await client.query(
     `UPDATE orders
@@ -314,4 +339,77 @@ export async function cancelOrder(client, { shopId, orderId, userId, reason }) {
     reason,
   });
   return { orderId, status: 'cancelled' };
+}
+
+const ALLOWED_TRANSITIONS = {
+  draft: ['confirmed', 'cancelled'],
+  pending_verification: ['confirmed', 'delivering', 'completed', 'cancelled'],
+  confirmed: ['delivering', 'completed', 'cancelled'],
+  delivering: ['completed', 'cancelled'],
+  completed: [],
+  cancelled: [],
+};
+
+/**
+ * General status transition (Phase 2A PATCH route).
+ * Stock rules: draft -> confirmed deducts (like confirmOrder);
+ * pending_verification orders already deducted at placement, so
+ * confirming/delivering/completing them never re-deducts; cancelling
+ * from pending_verification/confirmed/delivering restores stock once
+ * (reversals only for not-yet-reversed sale movements); cancelling a
+ * draft touches no stock. Already-cancelled/completed orders reject
+ * every transition with INVALID_TRANSITION.
+ */
+export async function transitionOrderStatus(
+  client,
+  { shopId, orderId, userId, toStatus, reason = null },
+) {
+  const order = await lockOrder(client, shopId, orderId);
+  const from = order.status;
+  if (!(ALLOWED_TRANSITIONS[from] ?? []).includes(toStatus)) {
+    throw new ServiceError(
+      'INVALID_TRANSITION',
+      `cannot move order from ${from} to ${toStatus}`,
+    );
+  }
+  const effectiveReason =
+    reason ?? (toStatus === 'cancelled' ? 'cancelled by shop' : null);
+
+  if (from === 'draft' && toStatus === 'confirmed') {
+    await deductOrderStock(client, { shopId, orderId, userId });
+  }
+  if (toStatus === 'cancelled' && from !== 'draft') {
+    await restoreOrderStock(client, {
+      shopId,
+      orderId,
+      userId,
+      reason: effectiveReason,
+    });
+  }
+
+  await client.query(
+    `UPDATE orders
+        SET status = $3,
+            confirmed_at = CASE
+              WHEN $3 IN ('confirmed', 'delivering', 'completed')
+              THEN COALESCE(confirmed_at, now()) ELSE confirmed_at END,
+            completed_at = CASE
+              WHEN $3 = 'completed'
+              THEN COALESCE(completed_at, now()) ELSE completed_at END,
+            cancelled_at = CASE
+              WHEN $3 = 'cancelled'
+              THEN COALESCE(cancelled_at, now()) ELSE cancelled_at END,
+            updated_at = now()
+      WHERE shop_id = $1 AND id = $2`,
+    [shopId, orderId, toStatus],
+  );
+  await writeHistory(client, {
+    shopId,
+    orderId,
+    from,
+    to: toStatus,
+    userId,
+    reason: effectiveReason,
+  });
+  return { orderId, status: toStatus, fromStatus: from };
 }

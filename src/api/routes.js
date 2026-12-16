@@ -13,7 +13,15 @@ import {
   confirmOrder,
   completeOrder,
   cancelOrder,
+  transitionOrderStatus,
 } from '../services/orders.js';
+import {
+  resolvePublicShop,
+  listPublicProducts,
+  placePublicOrder,
+  fetchAssistantProducts,
+  normalizePaymentInfo,
+} from '../services/storefront.js';
 import {
   allocatePayment,
   recordRefund,
@@ -38,6 +46,10 @@ import { buildAssistantReply } from '../services/assistant.js';
  * transaction (see context.js). Money is integer minor units.
  * Non-member shop access is 404 (existence not leaked).
  * Owner-only: refunds (money leaving the shop).
+ *
+ * Phase 2A adds unauthenticated /public/shops/:slug storefront
+ * routes (requireAuth prefixes in context.js do not include
+ * /public). Public POSTs are rate-limited per IP in memory.
  */
 
 const uuid = z.string().uuid();
@@ -94,6 +106,58 @@ const shopProductBody = z
   .refine((b) => Boolean(b.centralProductId) !== Boolean(b.customName), {
     message: 'exactly one of centralProductId / customName is required',
   });
+
+// ------------------------------------------------- public rate limit
+// In-memory sliding window per IP + bucket. Single-process only
+// (fine for the current single Render instance; move to a shared
+// store before scaling out). Counts attempts, including rejected
+// ones, so validation probing is throttled too.
+const rateLimitBuckets = new Map();
+export function resetPublicRateLimits() {
+  rateLimitBuckets.clear();
+}
+function assertRateLimit(req, bucket, limit, windowMs) {
+  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+  const key = `${bucket}:${ip}`;
+  const now = Date.now();
+  const hits = (rateLimitBuckets.get(key) ?? []).filter(
+    (t) => now - t < windowMs,
+  );
+  if (hits.length >= limit) {
+    rateLimitBuckets.set(key, hits);
+    throw new HttpError('RATE_LIMITED', 'too many requests, please try again later');
+  }
+  hits.push(now);
+  rateLimitBuckets.set(key, hits);
+}
+const TEN_MINUTES = 10 * 60 * 1000;
+
+const SLIP_MAX_DECODED_BYTES = 2 * 1024 * 1024;
+function validatePaymentSlip(slip, paymentMethod) {
+  if (slip === undefined || slip === null) {
+    if (paymentMethod === 'kbzpay' || paymentMethod === 'wavepay') {
+      throw new HttpError(
+        'VALIDATION',
+        `paymentSlip is required for ${paymentMethod}`,
+      );
+    }
+    return null;
+  }
+  const match = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(slip);
+  if (!match) {
+    throw new HttpError(
+      'VALIDATION',
+      'paymentSlip must be a png/jpeg/webp image data URL',
+    );
+  }
+  const base64 = match[2];
+  const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+  const decodedBytes = Math.floor((base64.length * 3) / 4) - padding;
+  if (decodedBytes > SLIP_MAX_DECODED_BYTES) {
+    throw new HttpError('VALIDATION', 'paymentSlip image must be at most 2MB');
+  }
+  return slip;
+}
 
 export function registerRoutes(app, ctx) {
   const { requireAuth, shopRoute, userRoute, platformRoute, pool } = ctx;
@@ -176,11 +240,211 @@ export function registerRoutes(app, ctx) {
     '/shops/:shopId',
     shopRoute(async (client, { shopId, role }) => {
       const { rows } = await client.query(
-        `SELECT id, name, slug, currency_code, status, created_at
+        `SELECT id, name, slug, currency_code, status, payment_info, created_at
            FROM shops WHERE id = $1`,
         [shopId],
       );
-      return { shop: rows[0], role };
+      return {
+        shop: { ...rows[0], payment_info: normalizePaymentInfo(rows[0].payment_info) },
+        role,
+      };
+    }),
+  );
+
+  // Owner-only storefront settings: slug + payment accounts.
+  // paymentInfo merges per key (explicit null clears that account);
+  // slug uniqueness is enforced by the DB constraint (409).
+  const paymentAccountBody = z
+    .object({
+      name: z.string().min(1).max(100),
+      phone: z.string().min(5).max(50),
+    })
+    .strict();
+  app.patch(
+    '/shops/:shopId/settings',
+    shopRoute(
+      async (client, c) => {
+        const body = parse(
+          z
+            .object({
+              slug: slug.optional(),
+              paymentInfo: z
+                .object({
+                  kbzpay: paymentAccountBody.nullable().optional(),
+                  wavepay: paymentAccountBody.nullable().optional(),
+                })
+                .strict()
+                .nullable()
+                .optional(),
+            })
+            .strict()
+            .refine(
+              (b) => b.slug !== undefined || b.paymentInfo !== undefined,
+              { message: 'provide slug and/or paymentInfo' },
+            ),
+          c.req.body,
+        );
+        const current = await client.query(
+          'SELECT slug, payment_info FROM shops WHERE id = $1',
+          [c.shopId],
+        );
+        const paymentInfo = normalizePaymentInfo(current.rows[0].payment_info);
+        if (body.paymentInfo !== undefined) {
+          if (body.paymentInfo === null) {
+            paymentInfo.kbzpay = null;
+            paymentInfo.wavepay = null;
+          } else {
+            if (body.paymentInfo.kbzpay !== undefined) {
+              paymentInfo.kbzpay = body.paymentInfo.kbzpay;
+            }
+            if (body.paymentInfo.wavepay !== undefined) {
+              paymentInfo.wavepay = body.paymentInfo.wavepay;
+            }
+          }
+        }
+        let updated;
+        try {
+          updated = await client.query(
+            `UPDATE shops
+                SET slug = $2, payment_info = $3::jsonb, updated_at = now()
+              WHERE id = $1
+              RETURNING id, name, slug, currency_code, payment_info`,
+            [
+              c.shopId,
+              body.slug ?? current.rows[0].slug,
+              JSON.stringify(paymentInfo),
+            ],
+          );
+        } catch (err) {
+          if (err.code === '23505') {
+            throw new HttpError('DUPLICATE', 'slug is already in use');
+          }
+          throw err;
+        }
+        const shop = {
+          ...updated.rows[0],
+          payment_info: normalizePaymentInfo(updated.rows[0].payment_info),
+        };
+        await audit(client, c, 'shop.settings_update', 'shop', c.shopId, {
+          slug: shop.slug,
+          paymentInfo: shop.payment_info,
+        });
+        return { shop };
+      },
+      { mutation: true, ownerOnly: true },
+    ),
+  );
+
+  // -------------------------------------- public storefront (2A)
+  // No auth. Unknown/inactive slug is always 404. Shop resolution
+  // is platform-context; catalog/order work then runs in that
+  // shop's tenant context (RLS-scoped).
+  async function publicShopOr404(slugParam) {
+    if (!slug.safeParse(slugParam).success) {
+      throw new HttpError('NOT_FOUND', 'shop not found');
+    }
+    const shop = await resolvePublicShop(pool, slugParam);
+    if (!shop) throw new HttpError('NOT_FOUND', 'shop not found');
+    return shop;
+  }
+  const publicShopView = (shop) => ({
+    id: shop.id,
+    name: shop.name,
+    slug: shop.slug,
+    currencyCode: shop.currency_code,
+    paymentInfo: normalizePaymentInfo(shop.payment_info),
+  });
+
+  app.get(
+    '/public/shops/:slug',
+    handler(async (req) => {
+      const shop = await publicShopOr404(req.params.slug);
+      const query = parse(
+        z.object({
+          search: z.string().min(1).max(100).optional(),
+          category: z
+            .enum(['cleanser', 'serum', 'moisturizer', 'sunscreen', 'makeup', 'other'])
+            .optional(),
+          page: z.coerce.number().int().min(1).default(1),
+          limit: z.coerce.number().int().min(1).max(100).default(50),
+        }),
+        req.query,
+      );
+      const result = await withTenantContext(
+        pool,
+        { shopId: shop.id },
+        (client) =>
+          listPublicProducts(client, { shopId: shop.id, ...query }),
+      );
+      return { shop: publicShopView(shop), ...result };
+    }),
+  );
+
+  app.post(
+    '/public/shops/:slug/orders',
+    handler(async (req) => {
+      assertRateLimit(req, 'public-orders', 20, TEN_MINUTES);
+      const shop = await publicShopOr404(req.params.slug);
+      const body = parse(
+        z.object({
+          customerName: z.string().min(1).max(150),
+          customerPhone: z.string().min(5).max(50),
+          shippingAddress: z.string().min(1).max(1000),
+          customerNote: z.string().max(1000).optional(),
+          paymentMethod: z.enum(['kbzpay', 'wavepay', 'cod']),
+          // Unknown item fields (e.g. a client-sent price) are
+          // stripped by Zod; prices always come from the DB.
+          items: z
+            .array(
+              z.object({
+                variantId: uuid,
+                quantity: z.number().int().min(1).max(999),
+              }),
+            )
+            .min(1)
+            .max(50),
+          paymentSlip: z.string().max(3_000_000).optional(),
+        }),
+        req.body,
+      );
+      const paymentSlip = validatePaymentSlip(body.paymentSlip, body.paymentMethod);
+      const order = await withTenantContext(
+        pool,
+        { shopId: shop.id },
+        (client) =>
+          placePublicOrder(client, {
+            shop,
+            body: { ...body, paymentSlip },
+          }),
+      );
+      return created({ order });
+    }),
+  );
+
+  app.post(
+    '/public/shops/:slug/assistant',
+    handler(async (req) => {
+      assertRateLimit(req, 'public-assistant', 60, TEN_MINUTES);
+      const shop = await publicShopOr404(req.params.slug);
+      const body = parse(
+        z.object({
+          message: z.string().min(1).max(1000),
+          history: z
+            .array(z.object({
+              role: z.enum(['user', 'assistant']),
+              content: z.string().max(2000),
+            }))
+            .max(20)
+            .optional(),
+        }),
+        req.body,
+      );
+      const products = await withTenantContext(
+        pool,
+        { shopId: shop.id },
+        (client) => fetchAssistantProducts(client, shop.id),
+      );
+      return buildAssistantReply(body.message, products, shop.currency_code);
     }),
   );
 
@@ -410,52 +674,9 @@ export function registerRoutes(app, ctx) {
       );
       const shop = await client.query(
         'SELECT currency_code FROM shops WHERE id = $1', [c.shopId]);
-      const { rows } = await client.query(
-        `SELECT sp.id,
-                COALESCE(sp.display_name_override, sp.custom_name, cp.name) AS name,
-                sp.category, sp.image_url, sp.skin_types,
-                sp.target_concerns, sp.key_ingredients,
-                pp.amount_minor::bigint AS price_minor,
-                COALESCE(ib.quantity_on_hand, 0)::bigint AS stock
-           FROM shop_products sp
-           LEFT JOIN products cp ON cp.id = sp.central_product_id
-           LEFT JOIN shop_product_variants spv
-             ON spv.shop_id = sp.shop_id AND spv.shop_product_id = sp.id
-            AND spv.status = 'active'
-           LEFT JOIN product_prices pp
-             ON pp.shop_id = spv.shop_id
-            AND pp.shop_product_variant_id = spv.id
-           LEFT JOIN inventory_balances ib
-             ON ib.shop_id = spv.shop_id
-            AND ib.shop_product_variant_id = spv.id
-          WHERE sp.shop_id = $1 AND sp.status = 'active'
-          ORDER BY sp.created_at, spv.created_at
-          LIMIT 200`,
-        [c.shopId],
-      );
-      // One row per product: cheapest priced variant wins, stock summed.
-      const byId = new Map();
-      for (const r of rows) {
-        const priceMinor = r.price_minor === null ? null : Number(r.price_minor);
-        const existing = byId.get(r.id);
-        if (!existing) {
-          byId.set(r.id, {
-            id: r.id, name: r.name, category: r.category,
-            imageUrl: r.image_url, skinTypes: r.skin_types ?? [],
-            targetConcerns: r.target_concerns ?? [],
-            keyIngredients: r.key_ingredients ?? [],
-            priceMinor, stock: Number(r.stock),
-          });
-        } else {
-          existing.stock += Number(r.stock);
-          if (priceMinor !== null &&
-              (existing.priceMinor === null || priceMinor < existing.priceMinor)) {
-            existing.priceMinor = priceMinor;
-          }
-        }
-      }
+      const products = await fetchAssistantProducts(client, c.shopId);
       return buildAssistantReply(
-        body.message, [...byId.values()], shop.rows[0].currency_code);
+        body.message, products, shop.rows[0].currency_code);
     }),
   );
 
@@ -585,21 +806,35 @@ export function registerRoutes(app, ctx) {
   );
 
   // ---------------------------------------------------------- orders
-  const ORDER_STATUSES = ['draft', 'confirmed', 'completed', 'cancelled'];
+  const ORDER_STATUSES = [
+    'draft', 'pending_verification', 'confirmed',
+    'delivering', 'completed', 'cancelled',
+  ];
   app.get(
     '/shops/:shopId/orders',
     shopRoute(async (client, c) => {
-      const { limit, offset, status } = parse(
-        pagination.extend({ status: z.enum(ORDER_STATUSES).optional() }),
+      const { limit, offset, status, search } = parse(
+        pagination.extend({
+          status: z.enum(ORDER_STATUSES).optional(),
+          search: z.string().min(1).max(100).optional(),
+        }),
         c.req.query,
       );
+      const pattern = search
+        ? `%${search.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`
+        : null;
       // Payment status derived the same way as
       // services/payments.js getOrderPaymentStatus:
       // net = allocated - refunded(recorded); <=0 unpaid,
       // >= total paid, else partial.
+      // Slip body is never in the list — only has_payment_slip.
       const { rows } = await client.query(
         `SELECT o.id, o.order_number, o.customer_id,
-                cu.name AS customer_name,
+                COALESCE(o.customer_name, cu.name) AS customer_name,
+                COALESCE(o.customer_phone, cu.phone) AS customer_phone,
+                o.payment_method,
+                (o.payment_slip_url IS NOT NULL) AS has_payment_slip,
+                o.shipping_address,
                 o.status, o.currency_code,
                 o.total_minor::bigint AS total_minor,
                 COALESCE(pa.allocated_minor, 0)::bigint AS allocated_minor,
@@ -622,9 +857,13 @@ export function registerRoutes(app, ctx) {
            ) rf ON rf.order_id = o.id
           WHERE o.shop_id = $1
             AND ($2::text IS NULL OR o.status = $2)
+            AND ($3::text IS NULL
+                 OR o.order_number ILIKE $3 ESCAPE '\\'
+                 OR COALESCE(o.customer_name, cu.name) ILIKE $3 ESCAPE '\\'
+                 OR COALESCE(o.customer_phone, cu.phone) ILIKE $3 ESCAPE '\\')
           ORDER BY o.created_at DESC, o.id DESC
-          LIMIT $3 OFFSET $4`,
-        [c.shopId, status ?? null, limit, offset],
+          LIMIT $4 OFFSET $5`,
+        [c.shopId, status ?? null, pattern, limit, offset],
       );
       const orders = rows.map((row) => {
         const totalMinor = Number(row.total_minor);
@@ -635,6 +874,10 @@ export function registerRoutes(app, ctx) {
           order_number: row.order_number,
           customer_id: row.customer_id,
           customer_name: row.customer_name,
+          customer_phone: row.customer_phone,
+          payment_method: row.payment_method,
+          has_payment_slip: row.has_payment_slip,
+          shipping_address: row.shipping_address,
           status: row.status,
           currency_code: row.currency_code,
           total_minor: totalMinor,
@@ -649,9 +892,17 @@ export function registerRoutes(app, ctx) {
         };
       });
       const count = await client.query(
-        `SELECT count(*)::int AS total FROM orders
-          WHERE shop_id = $1 AND ($2::text IS NULL OR status = $2)`,
-        [c.shopId, status ?? null],
+        `SELECT count(*)::int AS total
+           FROM orders o
+           LEFT JOIN customers cu
+             ON cu.shop_id = o.shop_id AND cu.id = o.customer_id
+          WHERE o.shop_id = $1
+            AND ($2::text IS NULL OR o.status = $2)
+            AND ($3::text IS NULL
+                 OR o.order_number ILIKE $3 ESCAPE '\\'
+                 OR COALESCE(o.customer_name, cu.name) ILIKE $3 ESCAPE '\\'
+                 OR COALESCE(o.customer_phone, cu.phone) ILIKE $3 ESCAPE '\\')`,
+        [c.shopId, status ?? null, pattern],
       );
       return { orders, limit, offset, total: count.rows[0].total };
     }),
@@ -743,12 +994,22 @@ export function registerRoutes(app, ctx) {
     shopRoute(async (client, c) => {
       const orderId = parse(uuid, c.req.params.orderId);
       const { rows } = await client.query(
-        `SELECT id, order_number, customer_id, status, currency_code,
-                subtotal_minor::bigint AS subtotal_minor,
-                discount_minor::bigint AS discount_minor,
-                total_minor::bigint AS total_minor,
-                notes, created_at
-           FROM orders WHERE shop_id = $1 AND id = $2`,
+        `SELECT o.id, o.order_number, o.customer_id, o.status,
+                o.currency_code,
+                o.subtotal_minor::bigint AS subtotal_minor,
+                o.discount_minor::bigint AS discount_minor,
+                o.total_minor::bigint AS total_minor,
+                o.notes,
+                COALESCE(o.customer_name, cu.name) AS customer_name,
+                COALESCE(o.customer_phone, cu.phone) AS customer_phone,
+                o.shipping_address, o.customer_note,
+                o.payment_method, o.payment_slip_url,
+                o.confirmed_at, o.completed_at, o.cancelled_at,
+                o.created_at
+           FROM orders o
+           LEFT JOIN customers cu
+             ON cu.shop_id = o.shop_id AND cu.id = o.customer_id
+          WHERE o.shop_id = $1 AND o.id = $2`,
         [c.shopId, orderId],
       );
       if (rows.length === 0) throw new HttpError('NOT_FOUND', 'order not found');
@@ -775,6 +1036,39 @@ export function registerRoutes(app, ctx) {
         );
       return { order: num(rows[0]), items: items.rows.map(num), payment };
     }),
+  );
+
+  // Phase 2A general transition (pending_verification/delivering
+  // included). Existing POST confirm/complete/cancel keep their
+  // narrow guards; this route uses transitionOrderStatus.
+  app.patch(
+    '/shops/:shopId/orders/:orderId/status',
+    shopRoute(
+      async (client, c) => {
+        const orderId = parse(uuid, c.req.params.orderId);
+        const body = parse(
+          z.object({
+            status: z.enum(['confirmed', 'delivering', 'completed', 'cancelled']),
+            reason: z.string().min(1).max(500).optional(),
+          }),
+          c.req.body,
+        );
+        const result = await transitionOrderStatus(client, {
+          shopId: c.shopId,
+          orderId,
+          userId: c.userId,
+          toStatus: body.status,
+          reason: body.reason ?? null,
+        });
+        await audit(client, c, 'order.status', 'order', orderId, {
+          fromStatus: result.fromStatus,
+          status: result.status,
+          ...(body.reason ? { reason: body.reason } : {}),
+        });
+        return result;
+      },
+      { mutation: true },
+    ),
   );
 
   // -------------------------------------------------------- payments

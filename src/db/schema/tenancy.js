@@ -31,6 +31,10 @@ export const shops = pgTable(
       .notNull()
       .references(() => currencies.code, { onDelete: 'restrict' }),
     status: text('status').notNull().default('active'),
+    // Phase 2A storefront payment accounts (migration 0013):
+    // { kbzpay: {name, phone} | null, wavepay: {name, phone} | null },
+    // shape validated with Zod in the application layer.
+    paymentInfo: jsonb('payment_info').notNull().default(sql`'{}'::jsonb`),
     createdByUserId: uuid('created_by_user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
