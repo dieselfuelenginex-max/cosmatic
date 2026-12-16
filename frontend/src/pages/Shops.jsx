@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
+import { LangToggle, useI18n } from '../lib/i18n.jsx';
 import { CURRENCIES } from '../lib/money.js';
 import { isValidSlug, slugForName, slugify } from '../lib/slug.js';
+import { IconChevronRight, IconLogout, IconPlus, IconStore } from '../components/icons.jsx';
 import {
   Empty, ErrorBox, Field, Loading, SubmitFeedback,
   btnCls, btnGhostCls, cardCls, inputCls, pageTitleCls, sectionTitleCls,
@@ -12,6 +14,7 @@ import {
 
 export default function Shops() {
   const { user, signOut } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const { loading, data, error, reload } = useLoad(() => api.get('/shops'));
   const { busy, error: submitError, run } = useSubmit();
@@ -21,36 +24,51 @@ export default function Shops() {
   const [currencyCode, setCurrencyCode] = useState('MMK');
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-6">
-      <header className="mb-6 flex items-center justify-between">
-        <div><p className="text-lg font-bold tracking-wide text-primary">COSMATIC</p>
-        <h1 className={pageTitleCls}>ကျွန်တော့်ဆိုင်များ</h1></div>
-        <button className={btnGhostCls} onClick={async () => { await signOut(); navigate('/login'); }}>
-          ထွက်မယ်{user?.dev ? ' (dev)' : ''}
-        </button>
+    <main className="mx-auto max-w-2xl px-5 py-6 lg:px-10">
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-lg font-bold tracking-wide text-primary">COSMATIC</p>
+          <h1 className={pageTitleCls}>{t('ကျွန်တော့်ဆိုင်များ')}</h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <LangToggle />
+          <button className={btnGhostCls} onClick={async () => { await signOut(); navigate('/login'); }}>
+            <IconLogout className="h-4 w-4" />
+            {t('ထွက်')}{user?.dev ? ' (dev)' : ''}
+          </button>
+        </div>
       </header>
 
       {loading && <Loading />}
       {error && <ErrorBox error={error} onRetry={reload} />}
-      {data && data.shops.length === 0 && <Empty text="ဆိုင် မရှိသေးပါ — အောက်မှာ ဆိုင်အသစ် ဆောက်ပါ" />}
+      {data && data.shops.length === 0 && (
+        <Empty text={t('ဆိုင် မရှိသေးပါ — အောက်မှာ ဆိုင်အသစ် ဆောက်ပါ')} />
+      )}
       <div className="space-y-3">
         {data?.shops.map((shop) => (
-          <Link key={shop.id} to={`/shops/${shop.id}`} className={`${cardCls} flex items-center gap-3 hover:border-brand/40`}>
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime text-sm font-bold text-primary">
-              {(shop.name || 'C').trim().charAt(0).toUpperCase()}
+          <Link key={shop.id} to={`/shops/${shop.id}`}
+            className={`${cardCls} flex items-center gap-3 hover:border-brand/40`}>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime text-primary">
+              <IconStore className="h-5 w-5" />
             </span>
-            <span className="min-w-0">
+            <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold text-ink">{shop.name}</span>
-              <span className="block text-sm text-muted">
-                {shop.slug} · {shop.currency_code} · {shop.role === 'OWNER' ? 'ပိုင်ရှင်' : 'Manager'}
+              <span className="block truncate text-sm text-muted">
+                {shop.slug} · {shop.currency_code} · {shop.role === 'OWNER' ? t('ပိုင်ရှင်') : 'Manager'}
               </span>
             </span>
+            <IconChevronRight className="h-5 w-5 shrink-0 text-muted" />
           </Link>
         ))}
       </div>
 
       <section className={`${cardCls} mt-8`}>
-        <h2 className={`mb-3 ${sectionTitleCls}`}>ဆိုင်အသစ် ဆောက်မယ်</h2>
+        <h2 className={`mb-3 flex items-center gap-2.5 ${sectionTitleCls}`}>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint text-primary">
+            <IconPlus className="h-4 w-4" />
+          </span>
+          {t('ဆိုင်အသစ် ဆောက်မယ်')}
+        </h2>
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -66,26 +84,29 @@ export default function Shops() {
             });
           }}
         >
-          <Field label="ဆိုင်နာမည်">
+          <Field label={t('ဆိုင်နာမည်')}>
             <input className={inputCls} required maxLength={200} value={name}
               onChange={(e) => {
                 setName(e.target.value);
                 if (!slugTouched) setSlug((prev) => slugForName(e.target.value, prev));
               }} />
           </Field>
-          <Field label="Slug (အင်္ဂလိပ်စာလုံးသေး၊ ဂဏန်း၊ - သာ)">
+          <Field label={t('Slug (အင်္ဂလိပ်စာလုံးသေး၊ ဂဏန်း၊ - သာ)')}>
             <input className={inputCls} value={slug}
               onChange={(e) => { setSlug(e.target.value); setSlugTouched(true); }} />
             <span className="mt-1 block text-xs text-muted">
-              ဆိုင်နာမည် မြန်မာလိုဆိုရင် အလိုအလျောက် ဖြည့်ပေးမယ် — ကိုယ်ကြိုက်သလို ပြင်လို့ရတယ်
+              {t('ဆိုင်နာမည် မြန်မာလိုဆိုရင် အလိုအလျောက် ဖြည့်ပေးမယ် — ကိုယ်ကြိုက်သလို ပြင်လို့ရတယ်')}
             </span>
           </Field>
-          <Field label="ငွေကြေး (နောက်မှ ပြောင်းလို့မရပါ)">
+          <Field label={t('ငွေကြေး (နောက်မှ ပြောင်းလို့မရပါ)')}>
             <select className={inputCls} value={currencyCode} onChange={(e) => setCurrencyCode(e.target.value)}>
               {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </Field>
-          <button className={btnCls} disabled={busy}>ဆောက်မယ် (Trial ၁၄ ရက် အခမဲ့)</button>
+          <button className={btnCls} disabled={busy}>
+            <IconPlus className="h-4 w-4" />
+            {t('ဆောက်မယ် (Trial ၁၄ ရက် အခမဲ့)')}
+          </button>
           <SubmitFeedback error={submitError} />
         </form>
       </section>

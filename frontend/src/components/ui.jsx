@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useI18n } from '../lib/i18n.jsx';
 
 export function useLoad(loader, deps = []) {
   const [state, setState] = useState({ loading: true, data: null, error: null });
@@ -17,16 +18,19 @@ export function useLoad(loader, deps = []) {
 }
 
 export function Loading() {
-  return <p className="py-8 text-center text-muted">ခဏစောင့်ပါ…</p>;
+  const { t } = useI18n();
+  return <p className="py-8 text-center text-muted">{t('ခဏစောင့်ပါ…')}</p>;
 }
 
 export function ErrorBox({ error, onRetry }) {
+  const { t } = useI18n();
   return (
     <div className="rounded-card border border-danger-soft bg-danger-soft/50 p-4 text-sm text-danger">
-      <p>{error?.message || 'အမှားဖြစ်သွားတယ်'}</p>
+      <p>{error?.message || t('အမှားဖြစ်သွားတယ်')}</p>
       {onRetry && (
-        <button onClick={onRetry} className="mt-2 rounded-control bg-primary px-3 py-1 text-white">
-          ပြန်ကြိုးစားမယ်
+        <button onClick={onRetry}
+          className="mt-2 inline-flex h-10 items-center rounded-control bg-primary px-4 text-sm font-medium text-white">
+          {t('ပြန်ကြိုးစားမယ်')}
         </button>
       )}
     </div>
@@ -41,9 +45,9 @@ export const inputCls =
   'h-11 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none disabled:bg-background';
 export const labelCls = 'mb-1 block text-[13px] font-medium text-ink';
 export const btnCls =
-  'inline-flex h-10 min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-control bg-primary px-4 text-sm font-medium text-white active:bg-brand disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-10 min-h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-brand active:bg-brand disabled:cursor-not-allowed disabled:opacity-40';
 export const btnGhostCls =
-  'inline-flex h-10 min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-10 min-h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-40';
 export const cardCls = 'rounded-card border border-line bg-surface p-4';
 
 export function Field({ label, children }) {
@@ -86,8 +90,8 @@ export function SubmitFeedback({ error, done }) {
 }
 
 /** Design-system helpers (Figma: COSMATIC — Shop Management Dashboard). */
-export const eyebrowCls = 'text-[11px] font-medium uppercase tracking-wide text-muted';
-export const pageTitleCls = 'text-[28px] font-semibold leading-tight text-ink';
+export const eyebrowCls = 'text-[11px] font-medium uppercase tracking-[0.08em] text-muted';
+export const pageTitleCls = 'text-[28px] font-semibold leading-tight tracking-tight text-ink';
 export const sectionTitleCls = 'text-[17px] font-semibold text-ink';
 export const chipCls =
   'inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium';
@@ -104,12 +108,19 @@ export function PageHeader({ title, subtitle, action }) {
   );
 }
 
-export function KpiCard({ label, value, sub }) {
+export function KpiCard({ label, value, sub, icon: Icon }) {
   return (
-    <div className={cardCls}>
-      <p className={eyebrowCls}>{label}</p>
-      <p className="mt-1.5 truncate text-2xl font-semibold text-ink">{value}</p>
-      {sub && <p className="mt-1 text-[13px] text-muted">{sub}</p>}
+    <div className="rounded-card border border-line bg-surface p-5">
+      <div className="flex items-center justify-between gap-2">
+        <p className={eyebrowCls}>{label}</p>
+        {Icon && (
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint text-primary">
+            <Icon className="h-4 w-4" />
+          </span>
+        )}
+      </div>
+      <p className="mt-2 truncate text-[26px] font-semibold leading-tight text-ink">{value}</p>
+      {sub && <p className="mt-1 truncate text-[13px] text-muted">{sub}</p>}
     </div>
   );
 }

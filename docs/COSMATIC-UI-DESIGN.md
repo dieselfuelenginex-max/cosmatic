@@ -5,8 +5,10 @@ https://www.figma.com/design/QoPKZRD6tu9VcWdcVuLoDu
 (fileKey `QoPKZRD6tu9VcWdcVuLoDu`, Bernard's design, inspected 2026-12-16)
 
 > Status: the web app was re-skinned to this design on 2026-12-16
-> (tokens in `frontend/src/index.css` `@theme`). App copy stays
-> Burmese-first; the design's English copy is layout reference only.
+> (tokens in `frontend/src/index.css` `@theme`). App copy is bilingual EN/MM (toggle in top bar/sidebar/login,
+> persisted `cosmatic-lang`, default MM; EN copy follows this design).
+> Icons: inline SVG set `frontend/src/components/icons.jsx` in nav,
+> KPI cards, buttons, search, section headings.
 > An earlier soft-rose spec/file ("COSMATIC UI",
 > `ZyMMpXhPIARMBEAcTX29Av`) is superseded by this design.
 
@@ -52,13 +54,13 @@ tracking-wide muted, chips pill 11px medium.
 - **Desktop (lg+)**: left sidebar 240px white — COSMATIC bold green
   20 + `SHOP MANAGEMENT` 9px uppercase; WORKSPACE section
   (ပင်မ / ပစ္စည်း / Stock / အော်ဒါ / ဝယ်သူ / AI အကူ), MANAGE
-  (ဆိုင် setting / Subscription); text-only nav rows 44px, active =
+  (ဆိုင် setting / Subscription); icon+label nav rows 44px, active =
   `#E8F0E0` rounded pill, dark-green semibold. Bottom dark-green
   plan card: plan name lime uppercase, "သင့်ဆိုင် တိုးတက်လာနေပါတယ်။",
   manage link lime. Header: title/subtitle left (per page), lime
   avatar circle with shop initial + shop name/role right.
 - **Mobile**: top bar COSMATIC green bold left + lime avatar right;
-  bottom nav white 56px, hairline top, text-only 5 tabs
+  bottom nav white, hairline top, icon+label 5 tabs
   (ပင်မ / ပစ္စည်း / အော်ဒါ / AI အကူ / နောက်ထပ် — design shows 4,
   app keeps the AI tab), active dark-green semibold, inactive
   muted, no pill background.

@@ -2,12 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { api, newIdempotencyKey } from '../lib/api.js';
 import { formatMinor, parseMajorToMinor } from '../lib/money.js';
+import { useI18n } from '../lib/i18n.jsx';
 import { productName, variantName } from './Products.jsx';
 import {
   Empty, ErrorBox, Field, KpiCard, Loading, PageHeader, SubmitFeedback,
   btnCls, btnGhostCls, cardCls, chipCls, inputCls, sectionTitleCls,
   useLoad, useSubmit,
 } from '../components/ui.jsx';
+import {
+  IconBag, IconChart, IconChevronRight, IconMoney, IconPlus, IconReceipt,
+  IconSearch, IconWallet,
+} from '../components/icons.jsx';
 
 export const PAYMENT_METHODS = [
   ['cash', 'ငွေသား'], ['kbzpay', 'KBZPay'], ['wavepay', 'WavePay'],
@@ -33,7 +38,36 @@ const statusChip = (st) => (st === 'completed' ? 'bg-success-soft text-success'
 const paymentChip = (st) => (st === 'paid' ? 'bg-success-soft text-success'
   : st === 'partial' ? 'bg-pending-soft text-ink' : 'bg-warning-soft text-warning');
 
+/** Status / payment chip label, translated when known. */
+function useStatusLabel() {
+  const { t } = useI18n();
+  return (st) => (STATUS_MY[st] ? t(STATUS_MY[st]) : st);
+}
+
+function SectionHeading({ icon, children }) {
+  return (
+    <h2 className={`flex items-center gap-2.5 ${sectionTitleCls}`}>
+      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-tint text-primary">
+        {icon}
+      </span>
+      {children}
+    </h2>
+  );
+}
+
+function SearchInput({ value, onChange, placeholder }) {
+  return (
+    <div className="relative">
+      <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
+      <input className={`${inputCls} pl-10`} placeholder={placeholder}
+        value={value} onChange={onChange} />
+    </div>
+  );
+}
+
 function OrderList({ shopId, shop }) {
+  const { t } = useI18n();
+  const statusLabel = useStatusLabel();
   const [status, setStatus] = useState('');
   const [orders, setOrders] = useState([]);
   const [total, setTotal] = useState(0);
@@ -87,10 +121,16 @@ function OrderList({ shopId, shop }) {
 
   return (
     <section className={cardCls}>
-      <h2 className={`mb-3 ${sectionTitleCls}`}>Order စာရင်း</h2>
-      <input className={`${inputCls} mb-3`} placeholder="Order နံပါတ် / ဝယ်သူ ရှာမယ်…"
-        value={search} onChange={(e) => setSearch(e.target.value)} />
-      <div className="mb-3 flex flex-wrap gap-2">
+      <div className="mb-3">
+        <SectionHeading icon={<IconReceipt className="h-[18px] w-[18px]" />}>
+          {t('Order စာရင်း')}
+        </SectionHeading>
+      </div>
+      <div className="mb-3">
+        <SearchInput placeholder={t('Order နံပါတ် / ဝယ်သူ ရှာမယ်…')}
+          value={search} onChange={(e) => setSearch(e.target.value)} />
+      </div>
+      <div className="mb-1 flex flex-wrap gap-2">
         {STATUS_TABS.map(([value, label]) => (
           <button
             key={value || 'all'}
@@ -98,48 +138,54 @@ function OrderList({ shopId, shop }) {
             onClick={() => setStatus(value)}
             className={
               status === value
-                ? 'min-h-10 whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-sm font-medium text-white'
-                : 'min-h-10 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-2 text-sm text-muted'
+                ? 'min-h-10 whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-[13px] font-medium text-white'
+                : 'min-h-10 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] text-muted'
             }
           >
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>
       {loading && <Loading />}
       {error && <ErrorBox error={error} onRetry={reload} />}
       {!loading && !error && orders.length === 0 && (
-        <Empty text="Order မရှိသေးပါ" />
+        <Empty text={t('Order မရှိသေးပါ')} />
       )}
       {!loading && visible.length > 0 && (
         <>
-          <ul className="space-y-3">
+          <ul className="divide-y divide-line">
             {visible.map((o) => (
               <li key={o.id}>
                 <Link
                   to={`/shops/${shopId}/orders/${o.id}`}
-                  className="flex items-center justify-between gap-3 rounded-card border border-line bg-surface p-3"
+                  className="flex items-center gap-3 py-3.5"
                 >
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium text-ink">
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-tint text-primary">
+                    <IconBag className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-ink">
                       {o.order_number}
                     </span>
-                    <span className="block text-sm text-muted">
-                      {o.customer_name || 'ဝယ်သူ မရွေးထား'} ·{' '}
+                    <span className="block truncate text-[13px] text-muted">
+                      {o.customer_name || t('ဝယ်သူ မရွေးထား')} ·{' '}
                       {new Date(o.created_at).toLocaleDateString()}
                     </span>
-                    <span className="mt-1 flex flex-wrap gap-1.5">
+                    <span className="mt-1.5 flex flex-wrap gap-1.5">
                       <span className={`${chipCls} ${statusChip(o.status)}`}>
-                        {STATUS_MY[o.status] || o.status}
+                        {statusLabel(o.status)}
                       </span>
                       <span className={`${chipCls} ${paymentChip(o.payment_status)}`}>
-                        {STATUS_MY[o.payment_status] || o.payment_status}
+                        {statusLabel(o.payment_status)}
                       </span>
                     </span>
                   </span>
-                  <span className="shrink-0 font-semibold text-ink">
-                    {formatMinor(o.total_minor, o.currency_code || shop.currency_code)}
+                  <span className="shrink-0 text-right">
+                    <span className="block text-sm font-semibold text-ink">
+                      {formatMinor(o.total_minor, o.currency_code || shop.currency_code)}
+                    </span>
                   </span>
+                  <IconChevronRight className="h-4 w-4 shrink-0 text-muted" />
                 </Link>
               </li>
             ))}
@@ -151,7 +197,7 @@ function OrderList({ shopId, shop }) {
               disabled={loadingMore}
               onClick={loadMore}
             >
-              {loadingMore ? 'ခဏစောင့်ပါ…' : `ထပ်ကြည့်မယ် (${orders.length}/${total})`}
+              {loadingMore ? t('ခဏစောင့်ပါ…') : `${t('ထပ်ကြည့်မယ်')} (${orders.length}/${total})`}
             </button>
           )}
         </>
@@ -161,6 +207,7 @@ function OrderList({ shopId, shop }) {
 }
 
 export function Orders() {
+  const { t } = useI18n();
   const { shopId } = useParams();
   const { shop, readOnly } = useOutletContext();
   const navigate = useNavigate();
@@ -184,7 +231,7 @@ export function Orders() {
   const variants = (data?.products || []).flatMap((p) =>
     p.variants.map((v) => ({
       ...v,
-      label: `${productName(p)} — ${variantName(v)} (${formatMinor(v.priceMinor, shop.currency_code)}, stock ${v.quantityOnHand})`,
+      label: `${productName(p)} — ${variantName(v)} (${formatMinor(v.priceMinor, shop.currency_code)}, ${t('လက်ကျန်')} ${v.quantityOnHand})`,
     })));
 
   const allOrders = data?.orders || [];
@@ -192,31 +239,44 @@ export function Orders() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="အော်ဒါများ" subtitle="အော်ဒါ စာရင်းနဲ့ ငွေပေးချေမှု" />
+      <PageHeader title={t('အော်ဒါများ')} subtitle={t('အော်ဒါ စာရင်းနဲ့ ငွေပေးချေမှု')} />
       <div className="grid grid-cols-3 gap-3">
-        <KpiCard label="New" value={countBy('draft')} sub="မူကြမ်း" />
-        <KpiCard label="Processing" value={countBy('confirmed')} sub="အတည်ပြုပြီး" />
-        <KpiCard label="Completed" value={countBy('completed')} sub="ပြီးဆုံး" />
+        <KpiCard label={t('မူကြမ်း')} value={countBy('draft')} sub={t('အော်ဒါ')}
+          icon={<IconBag className="h-5 w-5" />} />
+        <KpiCard label={t('အတည်ပြုပြီး')} value={countBy('confirmed')} sub={t('အော်ဒါ')}
+          icon={<IconReceipt className="h-5 w-5" />} />
+        <KpiCard label={t('ပြီးဆုံး')} value={countBy('completed')} sub={t('အော်ဒါ')}
+          icon={<IconChart className="h-5 w-5" />} />
       </div>
       <OrderList shopId={shopId} shop={shop} />
 
       <section className={cardCls}>
-        <h2 className={`mb-3 ${sectionTitleCls}`}>Order ID နဲ့ ရှာမယ်</h2>
+        <div className="mb-3">
+          <SectionHeading icon={<IconSearch className="h-[18px] w-[18px]" />}>
+            {t('Order ID နဲ့ ရှာမယ်')}
+          </SectionHeading>
+        </div>
         <form
           className="flex gap-2"
           onSubmit={(e) => { e.preventDefault(); if (lookupId.trim()) navigate(`/shops/${shopId}/orders/${lookupId.trim()}`); }}
         >
-          <input className={`${inputCls} min-w-0 flex-1`} placeholder="Order ID" value={lookupId}
-            onChange={(e) => setLookupId(e.target.value)} />
-          <button className={`${btnGhostCls} shrink-0 whitespace-nowrap px-5`}>ဖွင့်မယ်</button>
+          <div className="min-w-0 flex-1">
+            <SearchInput placeholder="Order ID" value={lookupId}
+              onChange={(e) => setLookupId(e.target.value)} />
+          </div>
+          <button className={`${btnGhostCls} shrink-0 whitespace-nowrap px-5`}>{t('ဖွင့်မယ်')}</button>
         </form>
       </section>
 
       <section className={cardCls}>
-        <h2 className={`mb-3 ${sectionTitleCls}`}>Order အသစ် (မူကြမ်း)</h2>
+        <div className="mb-3">
+          <SectionHeading icon={<IconPlus className="h-[18px] w-[18px]" />}>
+            {t('Order အသစ် (မူကြမ်း)')}
+          </SectionHeading>
+        </div>
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
-        {data && variants.length === 0 && <Empty text="Variant မရှိသေးပါ — ပစ္စည်းနဲ့ ဈေးနှုန်း အရင် ထည့်ပါ" />}
+        {data && variants.length === 0 && <Empty text={t('Variant မရှိသေးပါ — ပစ္စည်းနဲ့ ဈေးနှုန်း အရင် ထည့်ပါ')} />}
         {data && variants.length > 0 && (
           <form
             className="space-y-3"
@@ -224,7 +284,7 @@ export function Orders() {
               e.preventDefault();
               const discountMinor = discount ? parseMajorToMinor(discount, shop.currency_code) : 0;
               if (discountMinor === null) {
-                run(async () => { throw new Error('Discount မမှန်ပါ'); });
+                run(async () => { throw new Error(t('Discount မမှန်ပါ')); });
                 return;
               }
               run(async () => {
@@ -238,10 +298,10 @@ export function Orders() {
               });
             }}
           >
-            <Field label="ဝယ်သူ (မရွေးလည်းရ)">
+            <Field label={t('ဝယ်သူ (မရွေးလည်းရ)')}>
               <select className={inputCls} value={customerId} disabled={readOnly}
                 onChange={(e) => setCustomerId(e.target.value)}>
-                <option value="">ဝယ်သူ မရွေးထား</option>
+                <option value="">{t('ဝယ်သူ မရွေးထား')}</option>
                 {data.customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </Field>
@@ -251,7 +311,7 @@ export function Orders() {
                   className={inputCls} required value={item.variantId} disabled={readOnly}
                   onChange={(e) => setItems((arr) => arr.map((it, i) => i === idx ? { ...it, variantId: e.target.value } : it))}
                 >
-                  <option value="">ပစ္စည်း ရွေးပါ</option>
+                  <option value="">{t('ပစ္စည်း ရွေးပါ')}</option>
                   {variants.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
                 </select>
                 <input
@@ -261,15 +321,19 @@ export function Orders() {
                 />
               </div>
             ))}
-            <button type="button" className={btnGhostCls} disabled={readOnly}
+            <button type="button" className={`${btnGhostCls} gap-1.5`} disabled={readOnly}
               onClick={() => setItems((arr) => [...arr, { variantId: '', quantity: 1 }])}>
-              + ပစ္စည်း ထပ်ထည့်
+              <IconPlus className="h-4 w-4" />
+              {t('ပစ္စည်း ထပ်ထည့်')}
             </button>
-            <Field label={`Discount (${shop.currency_code})`}>
+            <Field label={`${t('လျှော့ဈေး')} (${shop.currency_code})`}>
               <input className={inputCls} inputMode="decimal" value={discount} disabled={readOnly}
                 onChange={(e) => setDiscount(e.target.value)} placeholder="0" />
             </Field>
-            <button className={btnCls} disabled={busy || readOnly}>Order ဆောက်မယ်</button>
+            <button className={`${btnCls} w-full gap-1.5 sm:w-auto`} disabled={busy || readOnly}>
+              <IconPlus className="h-4 w-4" />
+              {t('Order ဆောက်မယ်')}
+            </button>
             <SubmitFeedback error={submitError} />
           </form>
         )}
@@ -279,6 +343,8 @@ export function Orders() {
 }
 
 export function OrderDetail() {
+  const { t } = useI18n();
+  const statusLabel = useStatusLabel();
   const { shopId, orderId } = useParams();
   const { shop, role, readOnly } = useOutletContext();
   const { loading, data, error, reload } = useLoad(
@@ -298,48 +364,87 @@ export function OrderDetail() {
   const action = (name, body = {}) => run(async () => {
     await api.post(`/shops/${shopId}/orders/${orderId}/${name}`, body);
     reload();
-  }, 'ပြီးပြီ');
+  }, t('ပြီးပြီ'));
+
+  const paymentMethodOptions = PAYMENT_METHODS.map(([v, label]) => (
+    <option key={v} value={v}>{t(label)}</option>
+  ));
 
   return (
     <div className="space-y-4">
-      <Link to={`/shops/${shopId}/orders`} className="text-sm font-medium text-brand">← Order</Link>
+      <Link to={`/shops/${shopId}/orders`}
+        className="inline-flex items-center gap-1 text-sm font-medium text-brand">
+        <IconChevronRight className="h-4 w-4 rotate-180" />
+        {t('အော်ဒါ')}
+      </Link>
       <section className={cardCls}>
-        <h2 className={sectionTitleCls}>{order.order_number}</h2>
-        <p className="mt-1 text-sm text-muted">
-          အခြေအနေ: {STATUS_MY[order.status] || order.status} ·{' '}
-          ငွေပေးချေမှု: {STATUS_MY[payment.status] || payment.status}
-        </p>
-        <ul className="mt-3 divide-y divide-line text-sm">
+        <div className="flex items-start gap-3">
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-tint text-primary">
+            <IconReceipt className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <h2 className={`${sectionTitleCls} truncate`}>{order.order_number}</h2>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
+              <span>{t('အခြေအနေ')}:</span>
+              <span className={`${chipCls} ${statusChip(order.status)}`}>
+                {statusLabel(order.status)}
+              </span>
+              <span className="ml-1">{t('ငွေပေးချေမှု')}:</span>
+              <span className={`${chipCls} ${paymentChip(payment.status)}`}>
+                {statusLabel(payment.status)}
+              </span>
+            </div>
+          </div>
+        </div>
+        <ul className="mt-2 divide-y divide-line text-sm">
           {items.map((it) => (
-            <li key={it.id} className="flex justify-between py-2">
-              <span>{it.product_name_snapshot} — {it.variant_name_snapshot} × {it.quantity}</span>
-              <span>{formatMinor(it.line_total_minor, cur)}</span>
+            <li key={it.id} className="flex items-center justify-between gap-3 py-3">
+              <span className="flex min-w-0 items-center gap-2.5 text-ink">
+                <IconBag className="h-4 w-4 shrink-0 text-muted" />
+                <span className="truncate">
+                  {it.product_name_snapshot} — {it.variant_name_snapshot} × {it.quantity}
+                </span>
+              </span>
+              <span className="shrink-0 font-medium text-ink">
+                {formatMinor(it.line_total_minor, cur)}
+              </span>
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-sm">
-          စုစုပေါင်း: <b>{formatMinor(order.total_minor, cur)}</b> ·
-          ပေးပြီး: {formatMinor(payment.netPaidMinor, cur)} ·
-          ကျန်: {formatMinor(order.total_minor - payment.netPaidMinor, cur)}
-        </p>
+        <dl className="divide-y divide-line border-t border-line text-sm">
+          <div className="flex items-center justify-between py-3">
+            <dt className="text-muted">{t('စုစုပေါင်း')}</dt>
+            <dd className="font-semibold text-ink">{formatMinor(order.total_minor, cur)}</dd>
+          </div>
+          <div className="flex items-center justify-between py-3">
+            <dt className="text-muted">{t('ပေးပြီး')}</dt>
+            <dd className="font-medium text-ink">{formatMinor(payment.netPaidMinor, cur)}</dd>
+          </div>
+          <div className="flex items-center justify-between py-3">
+            <dt className="text-muted">{t('ကျန်')}</dt>
+            <dd className="font-medium text-ink">
+              {formatMinor(order.total_minor - payment.netPaidMinor, cur)}
+            </dd>
+          </div>
+        </dl>
         <div className="mt-3 flex flex-wrap gap-2">
           {order.status === 'draft' && (
             <button className={btnCls} disabled={busy || readOnly} onClick={() => action('confirm')}>
-              အတည်ပြု (stock နုတ်မယ်)
+              {t('အတည်ပြု (stock နုတ်မယ်)')}
             </button>
           )}
           {order.status === 'confirmed' && (
             <button className={btnCls} disabled={busy || readOnly} onClick={() => action('complete')}>
-              ပြီးဆုံးအောင် လုပ်မယ်
+              {t('ပြီးဆုံးအောင် လုပ်မယ်')}
             </button>
           )}
           {(order.status === 'draft' || order.status === 'confirmed') && (
             <button className={btnGhostCls} disabled={busy || readOnly}
               onClick={() => {
-                const reason = window.prompt('ပယ်ဖျက်ရသည့် အကြောင်းရင်း');
+                const reason = window.prompt(t('ပယ်ဖျက်ရသည့် အကြောင်းရင်း'));
                 if (reason) action('cancel', { reason });
               }}>
-              ပယ်ဖျက်မယ်
+              {t('ပယ်ဖျက်မယ်')}
             </button>
           )}
         </div>
@@ -347,13 +452,17 @@ export function OrderDetail() {
       </section>
 
       <section className={cardCls}>
-        <h2 className={`mb-3 ${sectionTitleCls}`}>ငွေပေးချေမှု မှတ်တမ်းတင် + ခွဲဝေ</h2>
+        <div className="mb-3">
+          <SectionHeading icon={<IconWallet className="h-[18px] w-[18px]" />}>
+            {t('ငွေပေးချေမှု မှတ်တမ်းတင် + ခွဲဝေ')}
+          </SectionHeading>
+        </div>
         <form
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             const amountMinor = parseMajorToMinor(payAmount, cur);
-            if (!amountMinor) { run(async () => { throw new Error('ပမာဏ မမှန်ပါ'); }); return; }
+            if (!amountMinor) { run(async () => { throw new Error(t('ပမာဏ မမှန်ပါ')); }); return; }
             run(async () => {
               const recorded = await api.post(`/shops/${shopId}/payments`,
                 { paymentMethod: payMethod, amountMinor });
@@ -361,57 +470,64 @@ export function OrderDetail() {
                 { orderId, amountMinor }, { idempotencyKey: newIdempotencyKey() });
               setPayAmount('');
               reload();
-            }, 'ငွေပေးချေမှု မှတ်ပြီးပြီ');
+            }, t('ငွေပေးချေမှု မှတ်ပြီးပြီ'));
           }}
         >
-          <Field label="နည်းလမ်း">
+          <Field label={t('နည်းလမ်း')}>
             <select className={inputCls} value={payMethod} disabled={readOnly}
               onChange={(e) => setPayMethod(e.target.value)}>
-              {PAYMENT_METHODS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+              {paymentMethodOptions}
             </select>
           </Field>
-          <Field label={`ပမာဏ (${cur})`}>
+          <Field label={`${t('ပမာဏ')} (${cur})`}>
             <input className={inputCls} inputMode="decimal" required value={payAmount} disabled={readOnly}
               onChange={(e) => setPayAmount(e.target.value)} />
           </Field>
-          <button className={btnCls} disabled={busy || readOnly}>မှတ်တမ်းတင်မယ်</button>
+          <button className={`${btnCls} gap-1.5`} disabled={busy || readOnly}>
+            <IconMoney className="h-4 w-4" />
+            {t('မှတ်တမ်းတင်မယ်')}
+          </button>
         </form>
       </section>
 
       <section className={cardCls}>
-        <h2 className={`mb-1 ${sectionTitleCls}`}>ငွေပြန်အမ်း (Refund)</h2>
+        <div className="mb-3">
+          <SectionHeading icon={<IconMoney className="h-[18px] w-[18px]" />}>
+            {t('ငွေပြန်အမ်း (Refund)')}
+          </SectionHeading>
+        </div>
         {role !== 'OWNER' ? (
-          <p className="text-sm text-muted">Refund က ဆိုင်ပိုင်ရှင် (OWNER) ပဲ လုပ်လို့ရတယ်။</p>
+          <p className="text-sm text-muted">{t('Refund က ဆိုင်ပိုင်ရှင် (OWNER) ပဲ လုပ်လို့ရတယ်။')}</p>
         ) : (
           <form
             className="space-y-3"
             onSubmit={(e) => {
               e.preventDefault();
               const amountMinor = parseMajorToMinor(refundAmount, cur);
-              if (!amountMinor) { run(async () => { throw new Error('ပမာဏ မမှန်ပါ'); }); return; }
+              if (!amountMinor) { run(async () => { throw new Error(t('ပမာဏ မမှန်ပါ')); }); return; }
               run(async () => {
                 await api.post(`/shops/${shopId}/orders/${orderId}/refunds`,
                   { amountMinor, refundMethod, reason: refundReason });
                 setRefundAmount(''); setRefundReason('');
                 reload();
-              }, 'Refund မှတ်ပြီးပြီ');
+              }, t('Refund မှတ်ပြီးပြီ'));
             }}
           >
-            <Field label="နည်းလမ်း">
+            <Field label={t('နည်းလမ်း')}>
               <select className={inputCls} value={refundMethod} disabled={readOnly}
                 onChange={(e) => setRefundMethod(e.target.value)}>
-                {PAYMENT_METHODS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+                {paymentMethodOptions}
               </select>
             </Field>
-            <Field label={`ပမာဏ (${cur})`}>
+            <Field label={`${t('ပမာဏ')} (${cur})`}>
               <input className={inputCls} inputMode="decimal" required value={refundAmount} disabled={readOnly}
                 onChange={(e) => setRefundAmount(e.target.value)} />
             </Field>
-            <Field label="အကြောင်းရင်း">
+            <Field label={t('အကြောင်းရင်း')}>
               <input className={inputCls} required maxLength={500} value={refundReason} disabled={readOnly}
                 onChange={(e) => setRefundReason(e.target.value)} />
             </Field>
-            <button className={btnGhostCls} disabled={busy || readOnly}>Refund မှတ်မယ်</button>
+            <button className={btnGhostCls} disabled={busy || readOnly}>{t('Refund မှတ်မယ်')}</button>
           </form>
         )}
       </section>

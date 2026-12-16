@@ -1,32 +1,51 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
+import { LangToggle, useI18n } from '../lib/i18n.jsx';
 import { formatMinor } from '../lib/money.js';
+import {
+  IconAlert, IconBag, IconBox, IconChart, IconChevronRight, IconCrown,
+  IconHome, IconLayers, IconMoney, IconMore, IconPlus, IconReceipt,
+  IconSettings, IconSparkles, IconStore, IconUsers, IconWallet,
+} from '../components/icons.jsx';
 import {
   ErrorBox, KpiCard, Loading, PageHeader, SubmitFeedback,
   btnCls, cardCls, chipCls, eyebrowCls, sectionTitleCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
 
-// Mobile: 5 text-only bottom tabs; desktop: sidebar (Figma design).
+// Mobile: 5 icon+label bottom tabs; desktop: 240px sidebar (Figma design).
 const NAV = [
-  ['', 'ပင်မ'],
-  ['products', 'ပစ္စည်း'],
-  ['orders', 'အော်ဒါ'],
-  ['assistant', 'AI အကူ'],
-  ['more', 'နောက်ထပ်'],
+  ['', 'ပင်မ', IconHome],
+  ['products', 'ပစ္စည်း', IconBox],
+  ['orders', 'အော်ဒါ', IconBag],
+  ['assistant', 'AI အကူ', IconSparkles],
+  ['more', 'နောက်ထပ်', IconMore],
 ];
 const MORE_PATHS = ['more', 'inventory', 'customers', 'finance', 'subscription'];
 const SIDE_WORKSPACE = [
-  ['', 'ပင်မ'], ['products', 'ပစ္စည်း'], ['inventory', 'Stock'],
-  ['orders', 'အော်ဒါ'], ['customers', 'ဝယ်သူ'], ['assistant', 'AI အကူ'],
+  ['', 'ပင်မ', IconHome], ['products', 'ပစ္စည်း', IconBox],
+  ['inventory', 'လက်ကျန်', IconLayers], ['orders', 'အော်ဒါ', IconBag],
+  ['customers', 'ဝယ်သူ', IconUsers], ['assistant', 'AI အကူ', IconSparkles],
 ];
 const SIDE_MANAGE = [
-  ['more', 'ဆိုင် setting'], ['subscription', 'Subscription'],
+  ['more', 'ဆိုင် setting', IconSettings], ['subscription', 'Subscription', IconCrown],
 ];
+
+function SectionHeading({ icon: Icon, children }) {
+  return (
+    <h3 className={`flex items-center gap-2.5 ${sectionTitleCls}`}>
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint text-primary">
+        <Icon className="h-4 w-4" />
+      </span>
+      {children}
+    </h3>
+  );
+}
 
 export default function ShopLayout() {
   const { shopId } = useParams();
   const { pathname } = useLocation();
+  const { t } = useI18n();
   const inMore = MORE_PATHS.some((p) => pathname.endsWith(`/${p}`));
   const { loading, data, error, reload } = useLoad(async () => {
     const [shopRes, subRes] = await Promise.all([
@@ -37,65 +56,76 @@ export default function ShopLayout() {
   }, [shopId]);
 
   if (loading) return <Loading />;
-  if (error) return <main className="mx-auto max-w-2xl px-4 py-6"><ErrorBox error={error} onRetry={reload} /></main>;
+  if (error) return <main className="mx-auto max-w-2xl px-5 py-6"><ErrorBox error={error} onRetry={reload} /></main>;
 
   const { shop, role, subscription } = data;
   const readOnly = subscription.readOnly;
   const planName = subscription.subscription?.planName;
   const initial = (shop.name || 'C').trim().charAt(0).toUpperCase();
 
-  const sideLink = ([path, label]) => (
+  const sideLink = ([path, label, Icon]) => (
     <NavLink
       key={path || 'home'}
       to={path ? `/shops/${shopId}/${path}` : `/shops/${shopId}`}
       end={path === ''}
       className={({ isActive }) =>
-        `flex h-11 items-center rounded-full px-4 text-sm ${
+        `flex h-11 items-center gap-3 rounded-[10px] px-3 text-sm ${
           isActive ? 'bg-tint font-semibold text-primary' : 'text-ink hover:bg-background'}`}
     >
-      {label}
+      <Icon className="h-5 w-5 shrink-0" />
+      <span className="truncate">{t(label)}</span>
     </NavLink>
   );
 
   return (
     <div className="min-h-dvh lg:flex">
-      {/* Desktop sidebar */}
+      {/* Desktop sidebar — 240px */}
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface px-4 py-6 lg:flex">
-        <Link to="/shops" className="px-2">
+        <Link to="/shops" className="px-2" aria-label={t('ဆိုင်များ')}>
           <span className="block text-xl font-bold tracking-wide text-primary">COSMATIC</span>
           <span className="mt-0.5 block text-[9px] font-medium uppercase tracking-[0.2em] text-muted">
             Shop Management
           </span>
         </Link>
-        <p className={`${eyebrowCls} mb-2 mt-8 px-4`}>Workspace</p>
+        <div className="mt-5 px-2">
+          <LangToggle />
+        </div>
+        <p className={`${eyebrowCls} mb-2 mt-8 px-3`}>Workspace</p>
         <nav className="space-y-1">{SIDE_WORKSPACE.map(sideLink)}</nav>
-        <p className={`${eyebrowCls} mb-2 mt-6 px-4`}>Manage</p>
+        <p className={`${eyebrowCls} mb-2 mt-6 px-3`}>Manage</p>
         <nav className="space-y-1">{SIDE_MANAGE.map(sideLink)}</nav>
-        <div className="mt-auto rounded-card bg-primary p-4 text-white">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-lime">
+        <div className="mt-auto rounded-[16px] bg-primary p-5 text-white">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-lime text-primary">
+            <IconCrown className="h-5 w-5" />
+          </span>
+          <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-lime">
             {planName || 'Trial'} plan
           </p>
-          <p className="mt-1.5 text-sm font-medium">သင့်ဆိုင် တိုးတက်လာနေပါတယ်။</p>
-          <Link to={`/shops/${shopId}/subscription`} className="mt-2 inline-block text-sm font-medium text-lime">
-            Plan စီမံမယ် →
+          <p className="mt-1.5 text-sm font-medium">{t('သင့်ဆိုင် တိုးတက်လာနေပါတယ်။')}</p>
+          <Link to={`/shops/${shopId}/subscription`}
+            className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-lime">
+            {t('Plan စီမံမယ်')}
+            <IconChevronRight className="h-4 w-4" />
           </Link>
         </div>
       </aside>
 
-      <div className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-4 lg:px-8 lg:pb-10 lg:pt-6">
+      <div className="mx-auto w-full max-w-6xl flex-1 px-5 pb-28 pt-5 lg:px-10 lg:pb-10 lg:pt-8">
         {/* Mobile top bar / desktop identity header */}
         <header className="mb-5 flex items-center justify-between gap-3">
-          <div className="lg:hidden">
+          <Link to="/shops" className="lg:hidden" aria-label={t('ဆိုင်များ')}>
             <span className="text-lg font-bold tracking-wide text-primary">COSMATIC</span>
-            <Link to="/shops" className="ml-3 text-sm text-muted">ဆိုင်များ</Link>
-          </div>
+          </Link>
           <div className="hidden lg:block">
             <p className="text-sm text-muted">{shop.name} · {shop.currency_code}</p>
           </div>
           <div className="flex items-center gap-2.5">
-            <span className="hidden text-right sm:block">
-              <span className="block text-sm font-semibold text-ink">{shop.name}</span>
-              <span className="block text-xs text-muted">{role === 'OWNER' ? 'ပိုင်ရှင်' : 'Manager'}</span>
+            <span className="lg:hidden"><LangToggle /></span>
+            <span className="hidden text-right md:block">
+              <span className="block max-w-40 truncate text-sm font-semibold text-ink">{shop.name}</span>
+              <span className="block text-xs text-muted">
+                {role === 'OWNER' ? t('ပိုင်ရှင်') : 'Manager'}
+              </span>
             </span>
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime text-sm font-bold text-primary">
               {initial}
@@ -105,28 +135,39 @@ export default function ShopLayout() {
 
         {readOnly && (
           <p className="mb-4 rounded-card border border-warning-soft bg-warning-soft/60 p-3 text-sm text-warning">
-            Subscription က read-only ဖြစ်နေတယ် ({subscription.effectiveStatus}) —
-            ကြည့်လို့ပဲရမယ်၊ ပြင်လို့မရပါ။ Subscription စာမျက်နှာမှာ အသေးစိတ် ကြည့်ပါ။
+            {t('Subscription က read-only ဖြစ်နေတယ်')} ({subscription.effectiveStatus}) —{' '}
+            {t('ကြည့်လို့ပဲရမယ်၊ ပြင်လို့မရပါ။ Subscription စာမျက်နှာမှာ အသေးစိတ် ကြည့်ပါ။')}
           </p>
         )}
 
         <Outlet context={{ shop, role, subscription, readOnly, reloadShop: reload }} />
       </div>
 
-      {/* Mobile bottom nav — text only */}
-      <nav className="fixed inset-x-0 bottom-0 z-10 flex h-14 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
-        {NAV.map(([path, label]) => (
+      {/* Mobile bottom nav — icon above label */}
+      <nav className="fixed inset-x-0 bottom-0 z-10 flex min-h-16 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {NAV.map(([path, label, Icon]) => (
           <NavLink
             key={path || 'home'}
             to={path ? `/shops/${shopId}/${path}` : `/shops/${shopId}`}
             end={path === ''}
             className={({ isActive }) => {
               const active = isActive || (path === 'more' && inMore);
-              return `flex min-w-0 flex-1 items-center justify-center whitespace-nowrap px-1 text-[13px] ${
+              return `flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] leading-tight ${
                 active ? 'font-semibold text-primary' : 'text-muted'}`;
             }}
           >
-            {label}
+            {({ isActive }) => {
+              const active = isActive || (path === 'more' && inMore);
+              return (
+                <>
+                  <span className={`flex items-center justify-center rounded-full px-3 py-0.5 ${
+                    active ? 'bg-tint text-primary' : ''}`}>
+                    <Icon className="h-5 w-5 shrink-0" />
+                  </span>
+                  <span className="max-w-full truncate whitespace-nowrap">{t(label)}</span>
+                </>
+              );
+            }}
           </NavLink>
         ))}
       </nav>
@@ -135,6 +176,7 @@ export default function ShopLayout() {
 }
 
 export function DemoSeedButton({ shopId, readOnly, onSeeded }) {
+  const { t } = useI18n();
   const { busy, error, done, run } = useSubmit();
   return (
     <span className="inline-block">
@@ -144,9 +186,10 @@ export function DemoSeedButton({ shopId, readOnly, onSeeded }) {
         onClick={() => run(async () => {
           const res = await api.post(`/shops/${shopId}/demo-seed`, {});
           onSeeded?.(res);
-        }, 'နမူနာပစ္စည်းများ ထည့်ပြီးပြီ')}
+        }, t('နမူနာပစ္စည်းများ ထည့်ပြီးပြီ'))}
       >
-        နမူနာပစ္စည်းများ ထည့်မယ်
+        <IconSparkles className="h-4 w-4" />
+        {t('နမူနာပစ္စည်းများ ထည့်မယ်')}
       </button>
       <SubmitFeedback error={error} done={done} />
     </span>
@@ -155,22 +198,29 @@ export function DemoSeedButton({ shopId, readOnly, onSeeded }) {
 
 export function MorePage() {
   const { shopId } = useParams();
+  const { t } = useI18n();
   const links = [
-    ['customers', 'ဝယ်သူများ', 'ဝယ်သူ စာရင်း ကြည့်ရန် / ထည့်ရန်'],
-    ['inventory', 'Stock', 'ပစ္စည်း လက်ကျန် နဲ့ အဝင်/အထွက်'],
-    ['finance', 'ငွေစာရင်း', 'ဝင်ငွေ / ထွက်ငွေ မှတ်တမ်း'],
-    ['subscription', 'Subscription', 'Plan နဲ့ limit အသုံးပြုမှု'],
+    ['customers', 'ဝယ်သူများ', 'ဝယ်သူ စာရင်း ကြည့်ရန် / ထည့်ရန်', IconUsers],
+    ['inventory', 'လက်ကျန်', 'ပစ္စည်း လက်ကျန် နဲ့ အဝင်/အထွက်', IconLayers],
+    ['finance', 'ငွေစာရင်း', 'ဝင်ငွေ / ထွက်ငွေ မှတ်တမ်း', IconWallet],
+    ['subscription', 'Subscription', 'Plan နဲ့ limit အသုံးပြုမှု', IconCrown],
   ];
   return (
     <div className="space-y-3">
-      {links.map(([path, label, desc]) => (
+      <div className="pb-1">
+        <PageHeader title={t('နောက်ထပ်')} />
+      </div>
+      {links.map(([path, label, desc, Icon]) => (
         <Link key={path} to={`/shops/${shopId}/${path}`}
-          className={`${cardCls} flex min-h-12 items-center justify-between gap-3`}>
-          <span>
-            <span className="block font-semibold text-ink">{label}</span>
-            <span className="block text-sm text-muted">{desc}</span>
+          className={`${cardCls} flex min-h-12 items-center gap-3 hover:border-brand/40`}>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-tint text-primary">
+            <Icon className="h-5 w-5" />
           </span>
-          <span className="shrink-0 text-brand">→</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold text-ink">{t(label)}</span>
+            <span className="block text-sm text-muted">{t(desc)}</span>
+          </span>
+          <IconChevronRight className="h-5 w-5 shrink-0 text-muted" />
         </Link>
       ))}
     </div>
@@ -193,6 +243,7 @@ function compactMinor(minor, currency) {
 }
 
 function SalesChart({ orders, days }) {
+  const { t } = useI18n();
   const buckets = [];
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const stepDays = days > 90 ? 30 : days > 30 ? 7 : 1;
@@ -216,7 +267,7 @@ function SalesChart({ orders, days }) {
   const area = `${PAD},${H - PAD} ${line} ${W - PAD},${H - PAD}`;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 h-40 w-full" role="img"
-      aria-label="အရောင်း chart">
+      aria-label={t('အရောင်း chart')}>
       <polygon points={area} fill="#E0EBE1" />
       <polyline points={line} fill="none" stroke="#1F382E" strokeWidth="2" />
       {pts.map(([x, y], i) => (
@@ -229,6 +280,7 @@ function SalesChart({ orders, days }) {
 export function Dashboard() {
   const { shopId } = useParams();
   const { readOnly } = useOutletContext();
+  const { lang, t } = useI18n();
   const [range, setRange] = useState('7D');
   const { loading, data, error, reload } = useLoad(async () => {
     const [shopRes, subRes, productsRes, ordersRes] = await Promise.all([
@@ -260,25 +312,33 @@ export function Dashboard() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title={`မင်္ဂလာပါ၊ ${shop.name}`}
-        subtitle="ယနေ့ ဆိုင်အခြေအနေကို တစ်ချက်ကြည့်ပါ"
+        title={`${t('မင်္ဂလာပါ')}, ${shop.name}`}
+        subtitle={t('ယနေ့ ဆိုင်အခြေအနေကို တစ်ချက်ကြည့်ပါ')}
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard label="Total sales" value={compactMinor(totalSales, cur)}
-          sub={formatMinor(totalSales, cur)} />
-        <KpiCard label="Orders" value={orderTotal} sub="အော်ဒါ စုစုပေါင်း" />
-        <KpiCard label="Avg order" value={compactMinor(avgOrder, cur)}
-          sub={salesOrders.length ? formatMinor(avgOrder, cur) : 'အော်ဒါ မရှိသေးပါ'} />
-        <KpiCard label="Low stock" value={lowStockItems.length}
-          sub="stock ၅ ခု နှင့် အောက်" />
+        <KpiCard
+          label={lang === 'en' ? 'Total sales' : t('စုစုပေါင်း အရောင်း')}
+          value={compactMinor(totalSales, cur)}
+          sub={formatMinor(totalSales, cur)} icon={IconMoney} />
+        <KpiCard label={t('အော်ဒါ')} value={orderTotal}
+          sub={t('အော်ဒါ စုစုပေါင်း')} icon={IconReceipt} />
+        <KpiCard
+          label={lang === 'en' ? 'Avg. order value' : t('ပျမ်းမျှ အော်ဒါ တန်ဖိုး')}
+          value={compactMinor(avgOrder, cur)}
+          sub={salesOrders.length ? formatMinor(avgOrder, cur) : t('အော်ဒါ မရှိသေးပါ')}
+          icon={IconChart} />
+        <KpiCard
+          label={lang === 'en' ? 'Low stock items' : t('Stock နည်းတဲ့ ပစ္စည်းများ')}
+          value={lowStockItems.length}
+          sub={t('stock ၅ ခု နှင့် အောက်')} icon={IconAlert} />
       </div>
 
       {products.length === 0 && (
         <section className={cardCls}>
-          <h3 className={sectionTitleCls}>နမူနာပစ္စည်းများဖြင့် စတင်ပါ</h3>
-          <p className="mb-3 mt-1 text-sm text-muted">
-            ပစ္စည်း မရှိသေးပါ — နမူနာ ၁၂ မျိုး ထည့်ပြီး စမ်းကြည့်ပါ။
+          <SectionHeading icon={IconStore}>{t('နမူနာပစ္စည်းများဖြင့် စတင်ပါ')}</SectionHeading>
+          <p className="mb-3 mt-2 text-sm text-muted">
+            {t('ပစ္စည်း မရှိသေးပါ — နမူနာ ၁၂ မျိုး ထည့်ပြီး စမ်းကြည့်ပါ။')}
           </p>
           <DemoSeedButton shopId={shopId} readOnly={readOnly} onSeeded={reload} />
         </section>
@@ -287,7 +347,7 @@ export function Dashboard() {
       <div className="grid gap-4 lg:grid-cols-3">
         <section className={`${cardCls} lg:col-span-2`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className={sectionTitleCls}>အရောင်း အကျဉ်း</h3>
+            <SectionHeading icon={IconChart}>{t('အရောင်း အကျဉ်း')}</SectionHeading>
             <div className="flex gap-1 text-[13px]">
               {RANGES.map(([label]) => (
                 <button key={label} type="button" onClick={() => setRange(label)}
@@ -302,12 +362,12 @@ export function Dashboard() {
         </section>
 
         <section className={cardCls}>
-          <h3 className={sectionTitleCls}>အော်ဒါ အခြေအနေ</h3>
+          <SectionHeading icon={IconBag}>{t('အော်ဒါ အခြေအနေ')}</SectionHeading>
           <div className="mt-3 space-y-3">
             {statusCounts.map(([st, count]) => (
               <div key={st} className="text-sm">
                 <div className="flex justify-between">
-                  <span>{ORDER_STATUS_MY[st]}</span>
+                  <span>{t(ORDER_STATUS_MY[st])}</span>
                   <span className="font-medium">{count}</span>
                 </div>
                 <div className="mt-1 h-2 rounded-full bg-background">
@@ -320,10 +380,12 @@ export function Dashboard() {
           <p className="mt-4 text-sm text-muted">
             {sub.subscription
               ? `${sub.subscription.planName} plan — ${sub.effectiveStatus}`
-              : 'Subscription မရှိပါ'}
+              : t('Subscription မရှိပါ')}
             {' · '}
-            <Link className="font-medium text-primary" to={`/shops/${shopId}/subscription`}>
-              အသေးစိတ် →
+            <Link className="inline-flex items-center gap-0.5 font-medium text-primary"
+              to={`/shops/${shopId}/subscription`}>
+              {t('အသေးစိတ်')}
+              <IconChevronRight className="h-4 w-4" />
             </Link>
           </p>
         </section>
@@ -331,14 +393,16 @@ export function Dashboard() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className={cardCls}>
-          <div className="flex items-center justify-between">
-            <h3 className={sectionTitleCls}>နောက်ဆုံး အော်ဒါများ</h3>
-            <Link className="text-sm font-medium text-primary" to={`/shops/${shopId}/orders`}>
-              အားလုံး →
+          <div className="flex items-center justify-between gap-2">
+            <SectionHeading icon={IconReceipt}>{t('နောက်ဆုံး အော်ဒါများ')}</SectionHeading>
+            <Link className="inline-flex shrink-0 items-center gap-0.5 text-sm font-medium text-primary"
+              to={`/shops/${shopId}/orders`}>
+              {t('အားလုံး')}
+              <IconChevronRight className="h-4 w-4" />
             </Link>
           </div>
           {orders.length === 0
-            ? <p className="mt-3 text-sm text-muted">အော်ဒါ မရှိသေးပါ</p>
+            ? <p className="mt-3 text-sm text-muted">{t('အော်ဒါ မရှိသေးပါ')}</p>
             : (
               <ul className="mt-2 divide-y divide-line text-sm">
                 {orders.slice(0, 5).map((o) => (
@@ -347,8 +411,8 @@ export function Dashboard() {
                       className="flex items-center justify-between gap-3 py-2.5">
                       <span className="min-w-0">
                         <span className="block truncate font-medium text-ink">{o.order_number}</span>
-                        <span className="block text-muted">
-                          {o.customer_name || 'ဝယ်သူ မရွေးထား'} ·{' '}
+                        <span className="block truncate text-muted">
+                          {o.customer_name || t('ဝယ်သူ မရွေးထား')} ·{' '}
                           {new Date(o.created_at).toLocaleDateString()}
                         </span>
                       </span>
@@ -361,7 +425,7 @@ export function Dashboard() {
                             : o.status === 'cancelled' ? 'bg-danger-soft text-danger'
                               : o.status === 'confirmed' ? 'bg-pending-soft text-ink'
                                 : 'bg-warning-soft text-warning'}`}>
-                          {ORDER_STATUS_MY[o.status] || o.status}
+                          {ORDER_STATUS_MY[o.status] ? t(ORDER_STATUS_MY[o.status]) : o.status}
                         </span>
                       </span>
                     </Link>
@@ -372,34 +436,47 @@ export function Dashboard() {
         </section>
 
         <section className={cardCls}>
-          <div className="flex items-center justify-between">
-            <h3 className={sectionTitleCls}>Stock သတိပေးချက်</h3>
-            <Link className="text-sm font-medium text-primary" to={`/shops/${shopId}/inventory`}>
-              Stock →
+          <div className="flex items-center justify-between gap-2">
+            <SectionHeading icon={IconAlert}>{t('Stock သတိပေးချက်')}</SectionHeading>
+            <Link className="inline-flex shrink-0 items-center gap-0.5 text-sm font-medium text-primary"
+              to={`/shops/${shopId}/inventory`}>
+              {t('လက်ကျန်')}
+              <IconChevronRight className="h-4 w-4" />
             </Link>
           </div>
           {lowStockItems.length === 0
-            ? <p className="mt-3 text-sm text-muted">Stock နည်းတဲ့ ပစ္စည်း မရှိပါ</p>
+            ? <p className="mt-3 text-sm text-muted">{t('Stock နည်းတဲ့ ပစ္စည်း မရှိပါ')}</p>
             : (
               <ul className="mt-2 divide-y divide-line text-sm">
                 {lowStockItems.slice(0, 5).map((p) => (
                   <li key={p.id} className="flex items-center justify-between gap-3 py-2.5">
                     <span className="min-w-0 truncate font-medium text-ink">
-                      {p.display_name_override || p.custom_name || p.central_name || '(အမည်မရှိ)'}
+                      {p.display_name_override || p.custom_name || p.central_name || t('(အမည်မရှိ)')}
                     </span>
                     <span className={`${chipCls} shrink-0 ${
                       (p.stockQuantity ?? 0) <= 0
                         ? 'bg-danger-soft text-danger' : 'bg-warning-soft text-warning'}`}>
-                      {(p.stockQuantity ?? 0) <= 0 ? 'Stock ကုန်' : `ကျန် ${p.stockQuantity} ခု`}
+                      {(p.stockQuantity ?? 0) <= 0
+                        ? t('Stock ကုန်')
+                        : (lang === 'en' ? `${p.stockQuantity} left` : `ကျန် ${p.stockQuantity} ခု`)}
                     </span>
                   </li>
                 ))}
               </ul>
             )}
-          <p className="mt-4 space-x-4 text-sm">
-            <Link className="font-medium text-primary" to={`/shops/${shopId}/orders`}>Order အသစ်</Link>
-            <Link className="font-medium text-primary" to={`/shops/${shopId}/assistant`}>AI အကူ</Link>
-            <Link className="font-medium text-primary" to={`/shops/${shopId}/finance`}>ငွေစာရင်း</Link>
+          <p className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+            <Link className="inline-flex items-center gap-1 font-medium text-primary"
+              to={`/shops/${shopId}/orders`}>
+              <IconPlus className="h-4 w-4" />{t('Order အသစ်')}
+            </Link>
+            <Link className="inline-flex items-center gap-1 font-medium text-primary"
+              to={`/shops/${shopId}/assistant`}>
+              <IconSparkles className="h-4 w-4" />{t('AI အကူ')}
+            </Link>
+            <Link className="inline-flex items-center gap-1 font-medium text-primary"
+              to={`/shops/${shopId}/finance`}>
+              <IconWallet className="h-4 w-4" />{t('ငွေစာရင်း')}
+            </Link>
           </p>
         </section>
       </div>
@@ -409,6 +486,7 @@ export function Dashboard() {
 
 export function SubscriptionPage() {
   const { shopId } = useParams();
+  const { t } = useI18n();
   const { loading, data, error, reload } = useLoad(
     () => api.get(`/shops/${shopId}/subscription`), [shopId]);
 
@@ -425,32 +503,40 @@ export function SubscriptionPage() {
     <div className="space-y-3">
       {sub.readOnly && (
         <p className="rounded-card border border-warning-soft bg-warning-soft/60 p-3 text-sm text-warning">
-          Read-only အခြေအနေ ({sub.effectiveStatus}) — ငွေပေးချေမှု အတည်ပြုပြီးမှ ပြန်ပြင်လို့ရမယ်။
+          {t('Read-only အခြေအနေ')} ({sub.effectiveStatus}) —{' '}
+          {t('ငွေပေးချေမှု အတည်ပြုပြီးမှ ပြန်ပြင်လို့ရမယ်။')}
         </p>
       )}
       <section className={cardCls}>
         <p className={eyebrowCls}>Subscription</p>
-        <h2 className="mt-1 text-[17px] font-semibold text-ink">လက်ရှိ Plan</h2>
+        <h2 className={`mt-1 flex items-center gap-2.5 ${sectionTitleCls}`}>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint text-primary">
+            <IconCrown className="h-4 w-4" />
+          </span>
+          {t('လက်ရှိ Plan')}
+        </h2>
         {sub.subscription ? (
           <p className="mt-2 text-sm text-muted">
             {sub.subscription.planName} —{' '}
-            {formatMinor(sub.subscription.priceMinor, sub.subscription.currencyCode)}/လ<br />
-            အခြေအနေ: {sub.effectiveStatus}<br />
-            သက်တမ်း: {new Date(sub.subscription.currentPeriodStart).toLocaleDateString()} —{' '}
+            {formatMinor(sub.subscription.priceMinor, sub.subscription.currencyCode)}/{t('လ')}<br />
+            {t('အခြေအနေ')}: {sub.effectiveStatus}<br />
+            {t('သက်တမ်း')}: {new Date(sub.subscription.currentPeriodStart).toLocaleDateString()} —{' '}
             {new Date(sub.subscription.currentPeriodEnd).toLocaleDateString()}
-            {sub.graceEndsAt && <><br />Grace ကုန်မည့်ရက်: {new Date(sub.graceEndsAt).toLocaleDateString()}</>}
+            {sub.graceEndsAt && (
+              <><br />{t('Grace ကုန်မည့်ရက်')}: {new Date(sub.graceEndsAt).toLocaleDateString()}</>
+            )}
           </p>
         ) : (
-          <p className="mt-2 text-sm text-muted">Subscription မရှိပါ</p>
+          <p className="mt-2 text-sm text-muted">{t('Subscription မရှိပါ')}</p>
         )}
       </section>
       <section className={cardCls}>
-        <h2 className="mb-3 text-[17px] font-semibold text-ink">Limit အသုံးပြုမှု</h2>
+        <h2 className={`mb-3 ${sectionTitleCls}`}>{t('Limit အသုံးပြုမှု')}</h2>
         {rows.map(([label, check]) => (
           <div key={label} className="mb-2 text-sm">
             <div className="flex justify-between">
-              <span>{label}</span>
-              <span>{check ? `${check.used} / ${check.limit ?? 'အကန့်အသတ်မရှိ'}` : '—'}</span>
+              <span>{t(label)}</span>
+              <span>{check ? `${check.used} / ${check.limit ?? t('အကန့်အသတ်မရှိ')}` : '—'}</span>
             </div>
             {check?.limit != null && (
               <div className="mt-1.5 h-2 rounded-full bg-background">
@@ -463,9 +549,7 @@ export function SubscriptionPage() {
           </div>
         ))}
         <p className="mt-3 text-sm text-muted">
-          Plan ပြောင်းရန် ဆိုင်ပိုင်ရှင်က KBZPay/WavePay ဖြင့် ပေးချေပြီး
-          အတည်ပြုပေးပါမည်။ Trial ၁၄ ရက် အခမဲ့ · Basic 15,000 MMK/လ ·
-          Pro 30,000 MMK/လ။
+          {t('Plan ပြောင်းရန် ဆိုင်ပိုင်ရှင်က KBZPay/WavePay ဖြင့် ပေးချေပြီး အတည်ပြုပေးပါမည်။ Trial ၁၄ ရက် အခမဲ့ · Basic 15,000 MMK/လ · Pro 30,000 MMK/လ။')}
         </p>
       </section>
     </div>

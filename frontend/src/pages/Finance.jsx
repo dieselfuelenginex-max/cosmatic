@@ -1,14 +1,30 @@
 import { useState } from 'react';
 import { useOutletContext, useParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
+import { useI18n } from '../lib/i18n.jsx';
 import { formatMinor, parseMajorToMinor } from '../lib/money.js';
 import {
-  Empty, ErrorBox, Field, KpiCard, Loading, PageHeader, SubmitFeedback,
+  ErrorBox, Field, KpiCard, Loading, PageHeader, SubmitFeedback,
   btnCls, btnGhostCls, cardCls, chipCls, inputCls, sectionTitleCls,
   useLoad, useSubmit,
 } from '../components/ui.jsx';
+import {
+  IconMoney, IconPlus, IconReceipt, IconTag, IconWallet,
+} from '../components/icons.jsx';
+
+function SectionHeading({ icon, children }) {
+  return (
+    <h2 className={`mb-3 flex items-center gap-2 ${sectionTitleCls}`}>
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint text-primary">
+        {icon}
+      </span>
+      {children}
+    </h2>
+  );
+}
 
 export default function Finance() {
+  const { t, lang } = useI18n();
   const { shopId } = useParams();
   const { shop, readOnly } = useOutletContext();
   const cur = shop.currency_code;
@@ -25,38 +41,62 @@ export default function Finance() {
   const [tx, setTx] = useState({ direction: 'expense', categoryId: '', amount: '', description: '' });
 
   const totals = (data?.transactions || []).reduce(
-    (acc, t) => ({ ...acc, [t.direction]: acc[t.direction] + t.amount_minor }),
+    (acc, item) => ({ ...acc, [item.direction]: acc[item.direction] + item.amount_minor }),
     { income: 0, expense: 0 },
   );
 
   return (
     <div className="space-y-4">
-      <PageHeader title="ငွေစာရင်း" subtitle="ဝင်ငွေ / ထွက်ငွေ မှတ်တမ်း" />
+      <PageHeader title={t('ငွေစာရင်း')} subtitle={t('ဝင်ငွေ / ထွက်ငွေ မှတ်တမ်း')} />
       {data && (
-        <div className="grid grid-cols-3 gap-3">
-          <KpiCard label="Income" value={formatMinor(totals.income, cur)} sub="ဝင်ငွေ" />
-          <KpiCard label="Expense" value={formatMinor(totals.expense, cur)} sub="ထွက်ငွေ" />
-          <KpiCard label="Balance"
-            value={formatMinor(totals.income - totals.expense, cur)} sub="လက်ကျန်" />
+        <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-3">
+          <KpiCard label={t('ဝင်ငွေ')} value={formatMinor(totals.income, cur)}
+            sub={t('ဝင်ငွေ စုစုပေါင်း')} icon={<IconMoney className="h-5 w-5" />} />
+          <KpiCard label={t('ထွက်ငွေ')} value={formatMinor(totals.expense, cur)}
+            sub={t('ထွက်ငွေ စုစုပေါင်း')} icon={<IconReceipt className="h-5 w-5" />} />
+          <KpiCard label={t('လက်ကျန်ငွေ')}
+            value={formatMinor(totals.income - totals.expense, cur)}
+            sub={t('ဝင်ငွေ − ထွက်ငွေ')} icon={<IconWallet className="h-5 w-5" />} />
         </div>
       )}
-      <section className={cardCls}>
-        <h2 className={`mb-3 ${sectionTitleCls}`}>မှတ်တမ်းများ</h2>
+      <section className={`${cardCls} sm:p-5`}>
+        <SectionHeading icon={<IconReceipt className="h-[18px] w-[18px]" />}>
+          {t('မှတ်တမ်းများ')}
+        </SectionHeading>
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
         {data && (
           <>
-            {data.transactions.length === 0 && <Empty text="မှတ်တမ်း မရှိသေးပါ" />}
+            {data.transactions.length === 0 && (
+              <div className="py-6 text-center">
+                <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-tint text-primary">
+                  <IconWallet className="h-6 w-6" />
+                </span>
+                <p className="text-sm text-muted">{t('မှတ်တမ်း မရှိသေးပါ')}</p>
+              </div>
+            )}
             <ul className="divide-y divide-line text-sm">
-              {data.transactions.map((t) => (
-                <li key={t.id} className="flex justify-between py-2">
-                  <span>
-                    {t.direction === 'income' ? 'ဝင်ငွေ' : 'ထွက်ငွေ'}
-                    {t.description ? ` — ${t.description}` : ''}<br />
-                    <span className="text-muted">{new Date(t.occurred_at).toLocaleDateString()}</span>
+              {data.transactions.map((item) => (
+                <li key={item.id} className="flex items-center gap-3 py-3">
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                    item.direction === 'income'
+                      ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'
+                  }`}>
+                    {item.direction === 'income'
+                      ? <IconMoney className="h-[18px] w-[18px]" />
+                      : <IconReceipt className="h-[18px] w-[18px]" />}
                   </span>
-                  <span className={`font-medium ${t.direction === 'income' ? 'text-success' : 'text-danger'}`}>
-                    {t.direction === 'income' ? '+' : '−'}{formatMinor(t.amount_minor, cur)}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-ink">
+                      {item.direction === 'income' ? t('ဝင်ငွေ') : t('ထွက်ငွေ')}
+                      {item.description ? ` — ${item.description}` : ''}
+                    </span>
+                    <span className="text-muted">
+                      {new Date(item.occurred_at).toLocaleDateString(lang === 'en' ? 'en-GB' : 'my-MM')}
+                    </span>
+                  </span>
+                  <span className={`shrink-0 font-medium ${item.direction === 'income' ? 'text-success' : 'text-danger'}`}>
+                    {item.direction === 'income' ? '+' : '−'}{formatMinor(item.amount_minor, cur)}
                   </span>
                 </li>
               ))}
@@ -65,14 +105,16 @@ export default function Finance() {
         )}
       </section>
 
-      <section className={cardCls}>
-        <h2 className={`mb-3 ${sectionTitleCls}`}>မှတ်တမ်း အသစ်</h2>
+      <section className={`${cardCls} sm:p-5`}>
+        <SectionHeading icon={<IconPlus className="h-[18px] w-[18px]" />}>
+          {t('မှတ်တမ်း အသစ်')}
+        </SectionHeading>
         <form
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             const amountMinor = parseMajorToMinor(tx.amount, cur);
-            if (!amountMinor) { run(async () => { throw new Error('ပမာဏ မမှန်ပါ'); }); return; }
+            if (!amountMinor) { run(async () => { throw new Error(t('ပမာဏ မမှန်ပါ')); }); return; }
             run(async () => {
               await api.post(`/shops/${shopId}/finance/transactions`, {
                 direction: tx.direction,
@@ -82,39 +124,44 @@ export default function Finance() {
               });
               setTx({ ...tx, amount: '', description: '' });
               reload();
-            }, 'မှတ်ပြီးပြီ');
+            }, t('မှတ်ပြီးပြီ'));
           }}
         >
-          <Field label="အမျိုးအစား">
+          <Field label={t('အမျိုးအစား')}>
             <select className={inputCls} value={tx.direction} disabled={readOnly}
               onChange={(e) => setTx({ ...tx, direction: e.target.value, categoryId: '' })}>
-              <option value="income">ဝင်ငွေ</option>
-              <option value="expense">ထွက်ငွေ</option>
+              <option value="income">{t('ဝင်ငွေ')}</option>
+              <option value="expense">{t('ထွက်ငွေ')}</option>
             </select>
           </Field>
-          <Field label="Category (မရွေးလည်းရ)">
+          <Field label={t('Category (မရွေးလည်းရ)')}>
             <select className={inputCls} value={tx.categoryId} disabled={readOnly}
               onChange={(e) => setTx({ ...tx, categoryId: e.target.value })}>
-              <option value="">မရွေးထား</option>
+              <option value="">{t('မရွေးထား')}</option>
               {(data?.categories || []).filter((c) => c.direction === tx.direction)
                 .map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </Field>
-          <Field label={`ပမာဏ (${cur})`}>
+          <Field label={`${t('ပမာဏ')} (${cur})`}>
             <input className={inputCls} inputMode="decimal" required value={tx.amount} disabled={readOnly}
               onChange={(e) => setTx({ ...tx, amount: e.target.value })} />
           </Field>
-          <Field label="ဖော်ပြချက်">
+          <Field label={t('ဖော်ပြချက်')}>
             <input className={inputCls} maxLength={2000} value={tx.description} disabled={readOnly}
               onChange={(e) => setTx({ ...tx, description: e.target.value })} />
           </Field>
-          <button className={btnCls} disabled={busy || readOnly}>မှတ်မယ်</button>
+          <button className={`${btnCls} gap-1.5`} disabled={busy || readOnly}>
+            <IconPlus className="h-4 w-4" />
+            {t('မှတ်မယ်')}
+          </button>
           <SubmitFeedback error={submitError} done={done} />
         </form>
       </section>
 
-      <section className={cardCls}>
-        <h2 className={`mb-3 ${sectionTitleCls}`}>Category အသစ်</h2>
+      <section className={`${cardCls} sm:p-5`}>
+        <SectionHeading icon={<IconTag className="h-[18px] w-[18px]" />}>
+          {t('Category အသစ်')}
+        </SectionHeading>
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -124,26 +171,29 @@ export default function Finance() {
                 { name: catName, direction: catDirection });
               setCatName('');
               reload();
-            }, 'ထည့်ပြီးပြီ');
+            }, t('ထည့်ပြီးပြီ'));
           }}
         >
-          <Field label="နာမည်">
+          <Field label={t('နာမည်')}>
             <input className={inputCls} required maxLength={200} value={catName} disabled={readOnly}
               onChange={(e) => setCatName(e.target.value)} />
           </Field>
-          <Field label="အမျိုးအစား">
+          <Field label={t('အမျိုးအစား')}>
             <select className={inputCls} value={catDirection} disabled={readOnly}
               onChange={(e) => setCatDirection(e.target.value)}>
-              <option value="income">ဝင်ငွေ</option>
-              <option value="expense">ထွက်ငွေ</option>
+              <option value="income">{t('ဝင်ငွေ')}</option>
+              <option value="expense">{t('ထွက်ငွေ')}</option>
             </select>
           </Field>
-          <button className={btnGhostCls} disabled={busy || readOnly}>Category ထည့်မယ်</button>
+          <button className={`${btnGhostCls} gap-1.5`} disabled={busy || readOnly}>
+            <IconPlus className="h-4 w-4" />
+            {t('Category ထည့်မယ်')}
+          </button>
         </form>
         <ul className="mt-3 flex flex-wrap gap-2 text-sm">
           {(data?.categories || []).map((c) => (
             <li key={c.id} className={`${chipCls} bg-tint text-primary`}>
-              {c.name} ({c.direction === 'income' ? 'ဝင်' : 'ထွက်'})
+              {c.name} ({c.direction === 'income' ? t('ဝင်ငွေ') : t('ထွက်ငွေ')})
             </li>
           ))}
         </ul>
