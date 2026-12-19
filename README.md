@@ -1,70 +1,198 @@
 # COSMATIC
 
-Cosmetic ဆိုင်တွေအတွက် multi-tenant SaaS platform။
-နောင်မှာ Global Marketplace အထိ တိုးချဲ့နိုင်အောင် design လုပ်ထားတယ်။
+Cosmetic ဆိုင်တွေအတွက် Burmese-first, mobile-first multi-tenant SaaS။
+Central catalog ကို ဆိုင်အများကြီး မျှသုံးပြီး ဆိုင်တိုင်းက ကိုယ့်ဈေး၊
+stock၊ customer၊ order၊ payment မှတ်တမ်းကို သီးခြား စီမံတယ်။
+Phase 2A public storefront (`/s/:slug`) က owner-approved scope ဖြစ်ပြီး
+Master Spec ရဲ့ future-area မှတ်ချက်ကို supersede လုပ်တယ်။
 
-## အတည်ယူထားတဲ့ stack (2026-12-12)
+> အခြေအနေ အမှန်ကို `docs/reviews/MASTER-AUDIT.md` မှာ ကြည့်ပါ —
+> implemented / partial / blocked ကို code စစ်ပြီး ခွဲထားတယ်။
+> Report တွေထဲက status စာသားတွေကို မယုံဘဲ audit ကို အတည်ယူပါ။
 
-- Database: Neon PostgreSQL
-- Backend: Node.js + Express, JavaScript ESM
-- ORM / Migration: Drizzle ORM + Drizzle Kit
-- Validation: Zod
-- Auth: Firebase Auth
-- File storage: Cloudflare R2
-- Testing: Vitest
-- DeepSeek: development assistance သာ — runtime AI မဟုတ်
+## Stack
+
+- Frontend: React + Vite + Tailwind CSS, JavaScript ESM
+- Backend: Node.js (>=20) + Express, JavaScript ESM, Zod
+- Database: Neon PostgreSQL, Drizzle schema + hand-numbered SQL
+  migrations, Row-Level Security (tenant isolation)
+- Auth: first-party email/password + opaque cookie session
+  (Firebase ဖယ်ရှားနေဆဲ — အောက် Auth အပိုင်းကြည့်ပါ)
+- File storage: Cloudflare R2 (မသတ်မှတ်ရသေး — slip က PostgreSQL
+  base64 interim)
+- Tests: Vitest + Supertest + PGlite
+- DeepSeek: development assistance သာ — runtime AI မဟုတ်။
+  Runtime AI provider ပိတ်ထားပြီး deterministic DB-grounded
+  assistant ကိုပဲ သုံးတယ် (owner decision)
+
+## Local setup
+
+လိုအပ်တာ: Node.js 20 သို့မဟုတ် 22, npm။ Local PostgreSQL မလိုဘဲ
+test တွေ run လို့ရတယ် (PGlite သုံးတယ်)။
+
+```bash
+# Backend (repo root)
+npm ci
+npm test
+
+# Frontend
+cd frontend
+npm ci
+npm test
+npm run build
+```
+
+### Run လုပ်ရန်
+
+Backend API (database အစစ်နဲ့ run မယ်ဆို `.env` မှာ `DATABASE_URL`
+ထည့်ပါ; မထည့်ဘဲ `/health` နဲ့ test တွေပဲ ရမယ်):
+
+```bash
+cp .env.example .env   # placeholder တွေကို ကိုယ့် local တန်ဖိုးနဲ့ လဲပါ
+npm start              # http://localhost:3000, GET /health
+```
+
+Frontend dev server:
+
+```bash
+cd frontend
+cp .env.example .env.local
+npm run dev            # http://localhost:5173
+```
+
+`.env` / `.env.local` ထဲက secret အစစ်တွေကို Git/chat/log ထဲ
+လုံးဝ မထည့်ပါနဲ့။ `VITE_*` တန်ဖိုးတွေက browser bundle ထဲ ပါသွားလို့
+public config ပဲ ထည့်ရမယ်။
+
+## Environment variables
+
+အသေးစိတ်: `docs/DEPLOYMENT.md`။ အဓိက backend variables:
+
+| Variable | အဓိပ္ပာယ် |
+|---|---|
+| `NODE_ENV`, `PORT` | runtime mode / listen port |
+| `DATABASE_URL` | Neon pooled runtime connection |
+| `DATABASE_MIGRATION_URL` | Neon direct connection (migration သာ) |
+| `CORS_ALLOWED_ORIGINS` | exact frontend origin စာရင်း (`*` မရ) |
+| `APP_PUBLIC_URL`, `EMAIL_PROVIDER` + session/cookie config | first-party auth (email delivery blocked) |
+| Email / R2 / AI provider config | မသတ်မှတ်ရသေး / ပိတ်ထားတယ် (blocker) |
+| `KEEPALIVE_URL` | optional free-tier self-ping |
+
+Frontend: `VITE_API_BASE_URL` (API origin)။
+Legacy `FIREBASE_*` / `VITE_FIREBASE_*` / `VITE_DEV_AUTH_TOKEN` တွေက
+auth migration ပြီးရင် ဖယ်ရှားမယ် — production မှာ dev token
+လုံးဝ မထည့်ပါနဲ့။
+
+## Test / build / migration manifest
+
+```bash
+npm test                                  # backend suite
+cd frontend && npm test && npm run build  # frontend suite + build
+npm run db:manifest                       # docs/MIGRATION-MANIFEST.md ပြန်ထုတ်
+```
+
+CI (`.github/workflows/ci.yml`): Node 20/22 မှာ backend test,
+frontend test+build, migration manifest check။ Secret မသုံးဘူး၊
+production migration/deploy မလုပ်ဘူး။
+**သတိ:** Muse GitHub App က workflow file ကို push လုပ်လို့မရလို့
+owner/parent က browser ကနေ ထည့်ပေးရမယ် — push မလုပ်ရသေးရင်
+CI run တယ်လို့ မပြောရဘူး။
+
+Migration တွေက `migrations/` ထဲက additive SQL ဖိုင်တွေ။
+Apply ပြီးသား migration ကို ပြင်လို့မရဘူး — အသစ် ထပ်ရေးပါ။
+Production migration က owner approval + backup စစ်ပြီးမှ လုပ်ရမယ်
+(`docs/DEPLOYMENT.md`)။ `npm run db:migrate` (drizzle-kit) က
+hand-written migration တွေကို apply မလုပ်ဘူး — မသုံးပါနဲ့။
+
+## Architecture
+
+```text
+frontend/   React + Vite (Burmese-first UI, EN/MM toggle, /s/:slug storefront)
+src/
+  api/      routes.js (HTTP wiring), context.js (auth/membership/RLS txn),
+            cors.js, http.js (error envelope)
+  auth/     authentication (first-party auth ပြောင်းနေဆဲ)
+  services/ business rules (orders, payments, inventory, pricing,
+            subscriptions, finance, storefront, assistant, audit,
+            idempotency)
+  db/       Drizzle schema by domain, tenant-context (RLS), client
+  config/   env validation (Zod)
+migrations/ hand-numbered SQL (schema + RLS + grants + triggers)
+tests/      Vitest: DB/RLS, services, API integration (PGlite)
+docs/       PRD, decisions, ERD, dictionary, security, API, deployment,
+            reviews/MASTER-AUDIT.md (traceability + acceptance)
+```
+
+အဓိက စည်းမျဉ်းများ:
+
+- Shop = tenant boundary။ Membership ကို server-side စစ်ပြီး
+  PostgreSQL RLS + composite FK နဲ့ ထပ်ကာတယ်။ Non-member = 404။
+- ငွေ = integer minor units + ISO 4217 (MMK exponent 2)။
+  Float နဲ့ ငွေ မတွက်ဘူး။ Shop တစ်ဆိုင် currency တစ်မျိုး။
+- Inventory = append-only ledger + balance; negative stock မရ။
+  Draft order stock မနှုတ်၊ confirmed မှ နှုတ်၊ cancel ရင် reversal။
+- Payment = recorded-only (KBZPay/WavePay/Cash…) gateway verify မဟုတ်။
+  Customer payment နဲ့ SaaS subscription payment သီးခြား။
+- Subscription plan (OD-06): Trial 14 ရက် free, Basic 15,000 MMK/လ,
+  Pro 30,000 MMK/လ; past_due grace 7 ရက် read-only။
+  Public order က past_due ဆိုင်မှာ reject လုပ်မယ် (owner decision,
+  implementation စစ်ရန် audit ကြည့်ပါ)။
+- Public order stock reservation: transfer 48 နာရီ, COD 7 ရက်
+  (owner decision)။
+- Audit log append-only; mutation တိုင်း audit ရေးတယ်။
+
+API အပြည့်အစုံ: `docs/API.md` (existing vs planned ခွဲထားတယ်)။
+Security model: `docs/SECURITY.md` + `docs/DATABASE-SECURITY.md`။
+
+## Auth
+
+Target: first-party email/password (Argon2id) + opaque server-side
+session cookie (`HttpOnly; Secure; SameSite=None` — frontend/API
+cross-site ဖြစ်လို့) + CSRF token + Origin စစ်ဆေးမှု။
+Open registration (owner decision)။ Email provider မရှိသေးလို့
+production verification/reset email ပို့လို့မရသေးဘူး — blocker။
+လက်ရှိ owner account (Bernard / Moon) က email ချိတ်ပြီး
+password-setup token နဲ့ ပြောင်းမယ်; user id / membership / data
+မပျောက်ဘူး။ Firebase ကို runtime/deps/env/docs ကနေ ဖယ်ရှားမယ်;
+cutover verify ပြီးမှ Firebase project ပိတ်ပါ။
+
+## Deployment blockers
+
+အပြည့်အစုံ: `docs/DEPLOYMENT.md`။ အကျဉ်း:
+
+- Email provider မရှိ (verification/reset delivery blocked)
+- R2 မသတ်မှတ်ရသေး (slip base64 interim)
+- Runtime AI provider ပိတ်ထား (deterministic fallback သာ)
+- Platform-admin MFA မရှိသေး
+- CI workflow ကို owner/browser က push လုပ်ပေးရမယ်
+- Staging verification, Neon pooled RLS, backup restore drill
+  မလုပ်ရသေး; RPO 24h / RTO 4h က target သာ
+- Render/Neon free-tier limit (sleep, bandwidth) — production
+  guarantee မဟုတ်
+- Moon storefront transfer checkout အတွက် KBZPay/WavePay နံပါတ်
+  owner ထည့်ရန် ကျန် (COD က ရတယ်)
+
+Production migration/deploy/secret ပြောင်းတာတိုင်း owner explicit
+approval လိုတယ်။
 
 ## Documents
 
-- [Phase 1 PRD](docs/COSMATIC-PHASE-1-PRD.md) — APPROVED v1.0 (2026-12-12)
-- [Open Decisions](docs/COSMATIC-OPEN-DECISIONS.md) — Group A approved, Group B ကျန်
-- [Database ERD](docs/DATABASE-ERD.md) — MERGED v1.0 adopted
-- [Database Dictionary](docs/DATABASE-DICTIONARY.md) — APPROVED v1.0 (2026-12-12)
-- [Database Security](docs/DATABASE-SECURITY.md) — APPROVED v1.0 (2026-12-12)
-- [Database Migration Plan](docs/DATABASE-MIGRATION-PLAN.md) — APPROVED v1.0 (2026-12-12)
-- [Database Review Report](docs/DATABASE-REVIEW-REPORT.md) — APPROVED v1.0 (design package, 2026-12-12)
-- [Group B Brief](docs/COSMATIC-GROUP-B-BRIEF.md) — subscription/frontend/hosting/backup decision brief
-- [Uploaded ERD source](docs/COSMATIC-DATABASE-ERD-v1.0-SOURCE.md) — PROPOSED (Bernard upload)
-- [ERD Reconciliation](docs/COSMATIC-ERD-RECONCILIATION.md) — ERD နှစ်ခု တိုက်စစ်မှတ်တမ်း
-- [COSMATIC Baseline](docs/COSMATIC-BASELINE.md) — authoritative stack + gates
-- [Database Architecture v1.0](docs/COSMATIC-DATABASE-ARCHITECTURE-v1.0.md)
-  — PROPOSED, owner review pending (Bernard upload)
-- [DB Architecture Reconciliation](docs/COSMATIC-DB-ARCHITECTURE-v1.0-RECONCILIATION.md)
-  — PRD နဲ့ တိုက်စစ်ထားတဲ့ မှတ်တမ်း
-- [DB Architecture v1.0 Review](docs/COSMATIC-DB-ARCHITECTURE-v1.0-REVIEW.md)
-  — အစောပိုင်း proposal review
-- `docs/ARCHITECTURE.md`, `docs/DB-SCHEMA.md`
-  — Python v0.1, **superseded**, သမိုင်းမှတ်တမ်းသာ
-
-## Status
-
-- Phase 1 PRD: APPROVED v1.0 (Bernard, 2026-12-12)
-- Open decisions: Group A + Group B approved (2026-12-12)
-- Database ERD: MERGED v1.0 adopted (2026-12-12)
-- Database Dictionary: APPROVED v1.0 (2026-12-12)
-- Database Security: APPROVED v1.0 (2026-12-12)
-- Database Migration Plan: APPROVED v1.0 (2026-12-12)
-- Database Architecture v1.0 (uploaded source): Proposed label
-  ထိန်းထားတယ် — အတည်ဖြစ်တာက approved artifact တွေပါ
-- Design package: APPROVED (2026-12-12)
-- Slice 1 (DB-01..03): DONE, 26/26 tests — `docs/SLICE-1-REPORT.md`
-- Slice 2 (DB-04..06): DONE, 51/51 tests — `docs/SLICE-2-REPORT.md`
-- Slice 3 (DB-07..09): DONE, 78/78 tests — `docs/SLICE-3-REPORT.md`
-  (37 tables; DB-09 local verification သာ)
-- GitHub public repo: https://github.com/dieselfuelenginex-max/cosmatic
-  (Slice 1–3 push ပြီးပြီ)
-- Slice 4 (API routes + auth): DONE locally, 96/96 tests —
-  `docs/SLICE-4-REPORT.md` (Firebase verifier fail-closed,
-  real Firebase/Neon မစစ်ရသေး၊ push မလုပ်ရသေး)
-- Slice 5 (Frontend): DONE locally — `docs/SLICE-5-REPORT.md`
-  (React + Vite + Tailwind, Burmese-first, build ✓, unit test 7/7,
-  backend 96/96 မပျက်; real Firebase login မစစ်ရသေး၊
-  backend CORS မရှိသေး၊ push/deploy မလုပ်ရသေး)
-- Slice 4–5: GitHub main ကို push ပြီးပြီ (commit `08e7de01`)
-- Slice 6 (CORS + order list): DONE locally —
-  `docs/SLICE-6-REPORT.md` (CORS allowlist env
-  `CORS_ALLOWED_ORIGINS`, default localhost:5173; order list API +
-  frontend tabs/pagination; backend 106/106, frontend 7/7 + build ✓;
-  rate limiting/Firebase အစစ်/Neon RLS မစစ်ရသေး၊ push မလုပ်ရသေး)
-- Neon production မပါ၊ deploy မလုပ်သေး။
-  နောက်အဆင့်တိုင်း authorization အသစ် လိုတယ်။
+- [Master Audit](docs/reviews/MASTER-AUDIT.md) — verified status,
+  traceability matrix, acceptance checklist
+- [API](docs/API.md) · [Security](docs/SECURITY.md) ·
+  [Deployment](docs/DEPLOYMENT.md)
+- [Auth Migration Plan](docs/reviews/AUTH-MIGRATION-PLAN.md) ·
+  [Firebase Removal Brief](docs/reviews/COSMATIC-FIREBASE-REMOVAL-AND-CODE-HARDENING.md)
+- [Phase 1 PRD](docs/COSMATIC-PHASE-1-PRD.md) (APPROVED 2026-12-12;
+  auth/storefront အပိုင်းတွေက နောက်ဆုံး owner decision နဲ့ supersede)
+- [Open Decisions](docs/COSMATIC-OPEN-DECISIONS.md) ·
+  [Group B Brief](docs/COSMATIC-GROUP-B-BRIEF.md) (plan/hosting/backup)
+- [Database ERD](docs/DATABASE-ERD.md) ·
+  [Dictionary](docs/DATABASE-DICTIONARY.md) ·
+  [DB Security](docs/DATABASE-SECURITY.md) ·
+  [Migration Plan](docs/DATABASE-MIGRATION-PLAN.md) ·
+  [Migration Manifest](docs/MIGRATION-MANIFEST.md)
+- Slice reports `docs/SLICE-*-REPORT.md`, `docs/PHASE-2A-REPORT.md`
+  (သမိုင်းမှတ်တမ်း; status စာသားတချို့ supersede ဖြစ်ပြီး)
+- `docs/ARCHITECTURE.md`, `docs/DB-SCHEMA.md` — Python v0.1,
+  superseded, သမိုင်းမှတ်တမ်းသာ

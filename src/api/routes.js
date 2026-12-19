@@ -14,7 +14,14 @@ import {
   completeOrder,
   cancelOrder,
   transitionOrderStatus,
+  releaseExpiredReservations,
 } from '../services/orders.js';
+import { beginPublicCheckoutIdempotency } from '../services/idempotency.js';
+import {
+  assertPublicRateLimit,
+  resetPublicRateLimits,
+} from '../services/rate-limit.js';
+import { validateSlipDataUrl } from '../storage/slip-storage.js';
 import {
   resolvePublicShop,
   listPublicProducts,
@@ -39,7 +46,7 @@ import {
 import { PAYMENT_METHODS } from '../db/schema/orders.js';
 import { createShopProduct } from '../services/shop-products.js';
 import { seedDemoProducts, DEMO_PRODUCTS } from '../services/demo-seed.js';
-import { buildAssistantReply } from '../services/assistant.js';
+import { buildAssistantReplyWithProvider } from '../services/assistant.js';
 
 /**
  * Slice 4 core API. All shop routes run inside one tenant-context
@@ -49,7 +56,12 @@ import { buildAssistantReply } from '../services/assistant.js';
  *
  * Phase 2A adds unauthenticated /public/shops/:slug storefront
  * routes (requireAuth prefixes in context.js do not include
- * /public). Public POSTs are rate-limited per IP in memory.
+ * /public). Public POSTs are rate-limited per IP via the shared
+ * PostgreSQL limiter (services/rate-limit.js). Hardening: public
+ * checkout supports an optional Idempotency-Key (shop-scoped,
+ * replay/conflict semantics in services/idempotency.js), payment
+ * status is separate from fulfillment status, and expired stock
+ * reservations release via POST /shops/:shopId/orders/release-expired.
  */
 
 const uuid = z.string().uuid();
@@ -108,31 +120,10 @@ const shopProductBody = z
   });
 
 // ------------------------------------------------- public rate limit
-// In-memory sliding window per IP + bucket. Single-process only
-// (fine for the current single Render instance; move to a shared
-// store before scaling out). Counts attempts, including rejected
-// ones, so validation probing is throttled too.
-const rateLimitBuckets = new Map();
-export function resetPublicRateLimits() {
-  rateLimitBuckets.clear();
-}
-function assertRateLimit(req, bucket, limit, windowMs) {
-  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
-  const key = `${bucket}:${ip}`;
-  const now = Date.now();
-  const hits = (rateLimitBuckets.get(key) ?? []).filter(
-    (t) => now - t < windowMs,
-  );
-  if (hits.length >= limit) {
-    rateLimitBuckets.set(key, hits);
-    throw new HttpError('RATE_LIMITED', 'too many requests, please try again later');
-  }
-  hits.push(now);
-  rateLimitBuckets.set(key, hits);
-}
-const TEN_MINUTES = 10 * 60 * 1000;
+// Shared PostgreSQL-backed limiter (services/rate-limit.js);
+// resetPublicRateLimits is re-exported for existing tests/tools.
+export { resetPublicRateLimits };
 
-const SLIP_MAX_DECODED_BYTES = 2 * 1024 * 1024;
 function validatePaymentSlip(slip, paymentMethod) {
   if (slip === undefined || slip === null) {
     if (paymentMethod === 'kbzpay' || paymentMethod === 'wavepay') {
@@ -143,19 +134,9 @@ function validatePaymentSlip(slip, paymentMethod) {
     }
     return null;
   }
-  const match = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(slip);
-  if (!match) {
-    throw new HttpError(
-      'VALIDATION',
-      'paymentSlip must be a png/jpeg/webp image data URL',
-    );
-  }
-  const base64 = match[2];
-  const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
-  const decodedBytes = Math.floor((base64.length * 3) / 4) - padding;
-  if (decodedBytes > SLIP_MAX_DECODED_BYTES) {
-    throw new HttpError('VALIDATION', 'paymentSlip image must be at most 2MB');
-  }
+  // Shape + <=2MB + magic-byte verification; declared MIME type
+  // must match the actual file signature (storage/slip-storage.js).
+  validateSlipDataUrl(slip);
   return slip;
 }
 
@@ -383,7 +364,7 @@ export function registerRoutes(app, ctx) {
   app.post(
     '/public/shops/:slug/orders',
     handler(async (req) => {
-      assertRateLimit(req, 'public-orders', 20, TEN_MINUTES);
+      await assertPublicRateLimit(pool, req, 'publicOrders');
       const shop = await publicShopOr404(req.params.slug);
       const body = parse(
         z.object({
@@ -408,23 +389,40 @@ export function registerRoutes(app, ctx) {
         req.body,
       );
       const paymentSlip = validatePaymentSlip(body.paymentSlip, body.paymentMethod);
-      const order = await withTenantContext(
+      const orderBody = { ...body, paymentSlip };
+      // Optional-but-supported Idempotency-Key: claim, order and
+      // stored response commit in ONE tenant transaction, so a
+      // retry replays the original 201 and a concurrent duplicate
+      // can never create a second order or deduct stock twice.
+      const result = await withTenantContext(
         pool,
         { shopId: shop.id },
-        (client) =>
-          placePublicOrder(client, {
+        async (client) => {
+          const idem = await beginPublicCheckoutIdempotency(client, {
+            shopId: shop.id,
+            key: req.get('idempotency-key'),
+            body: orderBody,
+          });
+          if (idem.replay) {
+            return { __status: idem.replay.status, body: idem.replay.body };
+          }
+          const order = await placePublicOrder(client, {
             shop,
-            body: { ...body, paymentSlip },
-          }),
+            body: orderBody,
+          });
+          const responseBody = { order };
+          await idem.complete(201, responseBody);
+          return created(responseBody);
+        },
       );
-      return created({ order });
+      return result;
     }),
   );
 
   app.post(
     '/public/shops/:slug/assistant',
     handler(async (req) => {
-      assertRateLimit(req, 'public-assistant', 60, TEN_MINUTES);
+      await assertPublicRateLimit(pool, req, 'publicAssistant');
       const shop = await publicShopOr404(req.params.slug);
       const body = parse(
         z.object({
@@ -444,7 +442,11 @@ export function registerRoutes(app, ctx) {
         { shopId: shop.id },
         (client) => fetchAssistantProducts(client, shop.id),
       );
-      return buildAssistantReply(body.message, products, shop.currency_code);
+      // No AI provider configured: deterministic rule-based reply.
+      return buildAssistantReplyWithProvider(
+        body.message, products, shop.currency_code,
+        { history: body.history ?? [], shopId: shop.id },
+      );
     }),
   );
 
@@ -675,8 +677,10 @@ export function registerRoutes(app, ctx) {
       const shop = await client.query(
         'SELECT currency_code FROM shops WHERE id = $1', [c.shopId]);
       const products = await fetchAssistantProducts(client, c.shopId);
-      return buildAssistantReply(
-        body.message, products, shop.rows[0].currency_code);
+      return buildAssistantReplyWithProvider(
+        body.message, products, shop.rows[0].currency_code,
+        { history: body.history ?? [], shopId: c.shopId },
+      );
     }),
   );
 
@@ -823,17 +827,19 @@ export function registerRoutes(app, ctx) {
       const pattern = search
         ? `%${search.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`
         : null;
-      // Payment status derived the same way as
-      // services/payments.js getOrderPaymentStatus:
-      // net = allocated - refunded(recorded); <=0 unpaid,
-      // >= total paid, else partial.
+      // payment_status is the stored state (0015: pending_verification
+      // / cod_pending / paid / partial / unpaid / refunded) and drives
+      // the UI; derived_payment_status reconciles it against recorded
+      // allocations (net = allocated - refunded).
       // Slip body is never in the list — only has_payment_slip.
       const { rows } = await client.query(
         `SELECT o.id, o.order_number, o.customer_id,
                 COALESCE(o.customer_name, cu.name) AS customer_name,
                 COALESCE(o.customer_phone, cu.phone) AS customer_phone,
-                o.payment_method,
-                (o.payment_slip_url IS NOT NULL) AS has_payment_slip,
+                o.payment_method, o.payment_status, o.reserved_until,
+                (o.payment_slip_url IS NOT NULL
+                 OR o.payment_slip_storage_key IS NOT NULL)
+                  AS has_payment_slip,
                 o.shipping_address,
                 o.status, o.currency_code,
                 o.total_minor::bigint AS total_minor,
@@ -882,7 +888,9 @@ export function registerRoutes(app, ctx) {
           currency_code: row.currency_code,
           total_minor: totalMinor,
           net_paid_minor: netPaidMinor,
-          payment_status:
+          payment_status: row.payment_status,
+          reserved_until: row.reserved_until,
+          derived_payment_status:
             netPaidMinor <= 0
               ? 'unpaid'
               : netPaidMinor >= totalMinor
@@ -1003,7 +1011,8 @@ export function registerRoutes(app, ctx) {
                 COALESCE(o.customer_name, cu.name) AS customer_name,
                 COALESCE(o.customer_phone, cu.phone) AS customer_phone,
                 o.shipping_address, o.customer_note,
-                o.payment_method, o.payment_slip_url,
+                o.payment_method, o.payment_status, o.reserved_until,
+                o.payment_slip_url, o.payment_slip_storage_key,
                 o.confirmed_at, o.completed_at, o.cancelled_at,
                 o.created_at
            FROM orders o
@@ -1063,11 +1072,35 @@ export function registerRoutes(app, ctx) {
         await audit(client, c, 'order.status', 'order', orderId, {
           fromStatus: result.fromStatus,
           status: result.status,
+          paymentStatus: result.paymentStatus,
           ...(body.reason ? { reason: body.reason } : {}),
         });
         return result;
       },
       { mutation: true },
+    ),
+  );
+
+  // Release expired public-checkout stock reservations for this
+  // shop (transfer pending 48h / COD 7d; see orders.js
+  // releaseExpiredReservations). Owner-only, idempotent, and
+  // allowed while the subscription is read-only — cleanup must
+  // not be blocked by billing state. No scheduler yet.
+  app.post(
+    '/shops/:shopId/orders/release-expired',
+    shopRoute(
+      async (client, c) => {
+        const result = await releaseExpiredReservations(client, {
+          shopId: c.shopId,
+          userId: c.userId,
+        });
+        await audit(client, c, 'order.release_expired', 'order', null, {
+          releasedCount: result.count,
+          releasedOrderIds: result.released,
+        });
+        return result;
+      },
+      { mutation: true, ownerOnly: true, skipReadOnlyCheck: true },
     ),
   );
 

@@ -1,5 +1,5 @@
 import { ServiceError } from '../services/errors.js';
-import { AuthError } from '../auth/verifier.js';
+import { AuthError } from '../auth/errors.js';
 
 /**
  * Consistent error envelope: { error: { code, message } }.

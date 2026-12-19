@@ -4,9 +4,10 @@ import { api } from '../lib/api.js';
 import { formatMinor } from '../lib/money.js';
 import { useI18n } from '../lib/i18n.jsx';
 import {
-  PageHeader, SubmitFeedback, btnCls, cardCls, eyebrowCls, inputCls,
-  sectionTitleCls, useSubmit,
+  ErrorBox, Loading, PageHeader, SubmitFeedback, btnCls, cardCls, chipCls,
+  eyebrowCls, inputCls, sectionTitleCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
+import { pick } from '../lib/shape.js';
 import { IconChevronRight, IconSend, IconSparkles } from '../components/icons.jsx';
 
 // Quick prompts are always SENT to the backend in Burmese (the
@@ -23,10 +24,92 @@ const WELCOME =
   'မင်္ဂလာပါ။ အသားအရေအမျိုးအစား၊ စိုးရိမ်ချက် (ဝက်ခြံ၊ အမဲစက်…) ' +
   'နဲ့ ဘတ်ဂျက် ပြောပြရင် ဆိုင်မှာရှိတဲ့ ပစ္စည်းထဲက ရွေးပေးပါမယ်။';
 
+
+/**
+ * GET/PATCH /shops/:id/ai-settings — provider state + usage.
+ * Until a provider is configured server-side this must say so
+ * plainly; the chat below is the deterministic fallback.
+ */
+function AiSettings({ shopId, readOnly }) {
+  const { t } = useI18n();
+  const { loading, data, error, reload } = useLoad(
+    () => api.get(`/shops/${shopId}/ai-settings`), [shopId]);
+  const { busy, error: submitError, done, run } = useSubmit();
+  const settings = data?.settings ?? data?.aiSettings ?? data;
+  const provider = settings && pick(settings, 'provider', 'providerName', 'provider_name');
+  const providerConfigured = settings
+    ? (settings.providerConfigured ?? settings.provider_configured ?? Boolean(provider && provider !== 'none'))
+    : false;
+  const enabled = Boolean(settings?.enabled);
+  const usage = settings?.usage ?? {};
+  const used = pick(usage, 'messagesUsed', 'messages_used', 'used', 'messageCount', 'message_count')
+    ?? pick(settings, 'messagesUsed', 'messages_used');
+  const limit = pick(usage, 'messagesLimit', 'messages_limit', 'limit', 'messageLimit', 'message_limit')
+    ?? pick(settings, 'messagesLimit', 'messages_limit');
+
+  return (
+    <section className={cardCls}>
+      <h3 className={`mb-2 flex flex-wrap items-center gap-2 ${sectionTitleCls}`}>
+        <IconSparkles className="h-[18px] w-[18px] text-primary" />
+        {t('AI setting နဲ့ အသုံးပြုမှု')}
+        {data && (
+          <span className={`${chipCls} ${providerConfigured && enabled
+            ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning'}`}>
+            {providerConfigured
+              ? (enabled ? t('ဖွင့်ထားတယ်') : t('ပိတ်ထားတယ်'))
+              : t('AI provider မသတ်မှတ်ရသေးပါ')}
+          </span>
+        )}
+      </h3>
+      {loading && <Loading />}
+      {error && <ErrorBox error={error} onRetry={reload} />}
+      {data && !providerConfigured && (
+        <p className="text-sm text-warning">
+          {t('AI provider မသတ်မှတ်ရသေးလို့ အခုအကြံပေးချက်တွေက ဆိုင်ပစ္စည်းစာရင်းအပေါ် အခြေခံတဲ့ ပုံမှန်ရှာဖွေမှုသာ ဖြစ်ပါတယ်။')}
+        </p>
+      )}
+      {data && providerConfigured && (
+        <dl className="divide-y divide-line text-sm">
+          <div className="flex items-center justify-between gap-3 py-2.5">
+            <dt className="text-muted">Provider</dt>
+            <dd className="font-medium text-ink">
+              {provider}{pick(settings, 'model') ? ` · ${pick(settings, 'model')}` : ''}
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-3 py-2.5">
+            <dt className="text-muted">{t('ဒီလ အသုံးပြုမှု')}</dt>
+            <dd className="font-medium text-ink">
+              {used != null ? `${used}${limit != null ? ` / ${limit}` : ''}` : '—'}
+            </dd>
+          </div>
+        </dl>
+      )}
+      {data && (
+        <label className="mt-3 flex min-h-10 items-center gap-2 text-sm text-ink">
+          <input
+            type="checkbox"
+            checked={enabled}
+            disabled={busy || readOnly || !providerConfigured}
+            onChange={(e) => run(async () => {
+              await api.patch(`/shops/${shopId}/ai-settings`, { enabled: e.target.checked });
+              reload();
+            }, t('သိမ်းပြီးပြီ'))}
+          />
+          {t('AI အကူ ဖွင့်ထားမယ်')}
+          {!providerConfigured && (
+            <span className="text-muted">({t('provider သတ်မှတ်ပြီးမှ ဖွင့်လို့ရမယ်')})</span>
+          )}
+        </label>
+      )}
+      <SubmitFeedback error={submitError} done={done} />
+    </section>
+  );
+}
+
 export default function Assistant() {
   const { t } = useI18n();
   const { shopId } = useParams();
-  const { shop } = useOutletContext();
+  const { shop, readOnly } = useOutletContext();
   const [messages, setMessages] = useState([
     { role: 'assistant', content: WELCOME, products: [] },
   ]);
@@ -72,6 +155,8 @@ export default function Assistant() {
           </span>
         )}
         subtitle={t('ဆိုင်မှာရှိတဲ့ ပစ္စည်းနဲ့ ဈေးနှုန်းအတိုင်း အကြံပေးပါတယ်')} />
+
+      <AiSettings shopId={shopId} readOnly={readOnly} />
 
       <section className={cardCls}>
         <p className={eyebrowCls}>{t('အကြံပြုထားသော မေးခွန်းများ')}</p>

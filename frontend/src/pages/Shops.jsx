@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth.jsx';
 import { LangToggle, useI18n } from '../lib/i18n.jsx';
 import { CURRENCIES } from '../lib/money.js';
 import { isValidSlug, slugForName, slugify } from '../lib/slug.js';
-import { IconChevronRight, IconLogout, IconPlus, IconStore } from '../components/icons.jsx';
+import { IconChevronRight, IconLogout, IconPlus, IconShield, IconStore, IconUser } from '../components/icons.jsx';
 import {
   Empty, ErrorBox, Field, Loading, SubmitFeedback,
   btnCls, btnGhostCls, cardCls, inputCls, pageTitleCls, sectionTitleCls,
@@ -13,7 +13,7 @@ import {
 } from '../components/ui.jsx';
 
 export default function Shops() {
-  const { user, signOut } = useAuth();
+  const { user, signOut, isPlatformAdmin } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
   const { loading, data, error, reload } = useLoad(() => api.get('/shops'));
@@ -30,15 +30,31 @@ export default function Shops() {
           <p className="text-lg font-bold tracking-wide text-primary">COSMATIC</p>
           <h1 className={pageTitleCls}>{t('ကျွန်တော့်ဆိုင်များ')}</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <LangToggle />
+          {isPlatformAdmin && (
+            <Link to="/platform" className={btnGhostCls}>
+              <IconShield className="h-4 w-4" />
+              {t('Platform စီမံခန့်ခွဲမှု')}
+            </Link>
+          )}
+          <Link to="/account" className={btnGhostCls}>
+            <IconUser className="h-4 w-4" />
+            {t('အကောင့်')}
+          </Link>
           <button className={btnGhostCls} onClick={async () => { await signOut(); navigate('/login'); }}>
             <IconLogout className="h-4 w-4" />
-            {t('ထွက်')}{user?.dev ? ' (dev)' : ''}
+            {t('ထွက်')}
           </button>
         </div>
       </header>
 
+      {user && !user.emailVerified && (
+        <p className="mb-4 rounded-card border border-warning-soft bg-warning-soft/60 p-3 text-sm text-warning">
+          {t('Email အတည်ပြုရန် လိုအပ်ပါတယ်')}{' '}
+          <Link to="/account" className="font-semibold underline">{t('အကောင့်')}</Link>
+        </p>
+      )}
       {loading && <Loading />}
       {error && <ErrorBox error={error} onRetry={reload} />}
       {data && data.shops.length === 0 && (
@@ -54,7 +70,7 @@ export default function Shops() {
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold text-ink">{shop.name}</span>
               <span className="block truncate text-sm text-muted">
-                {shop.slug} · {shop.currency_code} · {shop.role === 'OWNER' ? t('ပိုင်ရှင်') : 'Manager'}
+                {shop.slug} · {shop.currency_code} · {shop.role === 'OWNER' ? t('ပိုင်ရှင်') : shop.role || 'Manager'}
               </span>
             </span>
             <IconChevronRight className="h-5 w-5 shrink-0 text-muted" />

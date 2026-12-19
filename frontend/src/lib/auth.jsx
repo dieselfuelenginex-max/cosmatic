@@ -1,89 +1,106 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import { setTokenProvider, setOnUnauthorized } from './api.js';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { api, clearCsrfToken, setCsrfToken, setOnUnauthorized } from './api.js';
 
-// Auth modes (fail closed — never fake a successful login):
-// 1. firebase: VITE_FIREBASE_* set -> real Firebase email/password.
-// 2. dev: only VITE_DEV_AUTH_TOKEN set -> that token is sent as Bearer.
-//    For local dev against a fake-verifier backend ONLY.
-// 3. none: login page shows "auth not configured".
-const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
-};
-export const AUTH_MODE = firebaseConfig.apiKey && firebaseConfig.projectId
-  ? 'firebase'
-  : import.meta.env.VITE_DEV_AUTH_TOKEN
-    ? 'dev'
-    : 'none';
-
+// First-party cookie session auth. The session cookie is HttpOnly
+// (set by the backend); the frontend only ever holds the CSRF token
+// in memory (see lib/api.js). No tokens in localStorage.
+//
+// Contract:
+//   POST /auth/register {email,password,displayName?}
+//   POST /auth/login {email,password}   POST /auth/logout
+//   GET  /auth/me -> {user:{id,email,displayName,emailVerified},csrfToken}
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
 
-let firebaseAuthPromise = null;
-async function getFirebaseAuth() {
-  if (!firebaseAuthPromise) {
-    firebaseAuthPromise = (async () => {
-      const { initializeApp } = await import('firebase/app');
-      const { getAuth } = await import('firebase/auth');
-      return getAuth(initializeApp(firebaseConfig));
-    })();
-  }
-  return firebaseAuthPromise;
-}
-
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null); // { email } | { dev: true }
-  const [ready, setReady] = useState(AUTH_MODE !== 'firebase');
+  const [user, setUser] = useState(null);
+  const [ready, setReady] = useState(false);
+  // Platform-admin visibility is server-derived: true only when
+  // GET /platform/overview succeeds for this user.
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const probedFor = useRef(null);
 
-  useEffect(() => {
-    setOnUnauthorized(() => setUser(null));
-    if (AUTH_MODE === 'dev') {
-      setTokenProvider(async () => import.meta.env.VITE_DEV_AUTH_TOKEN);
-    } else if (AUTH_MODE === 'firebase') {
-      let unsub = () => {};
-      (async () => {
-        const auth = await getFirebaseAuth();
-        const { onAuthStateChanged } = await import('firebase/auth');
-        setTokenProvider(async () => (auth.currentUser ? auth.currentUser.getIdToken() : null));
-        unsub = onAuthStateChanged(auth, (u) => {
-          setUser(u ? { email: u.email } : null);
-          setReady(true);
-        });
-      })();
-      return () => unsub();
-    } else {
-      setTokenProvider(async () => null);
+  const probePlatform = useCallback(async (forUser) => {
+    if (!forUser) { setIsPlatformAdmin(false); probedFor.current = null; return; }
+    if (probedFor.current === forUser.id) return;
+    probedFor.current = forUser.id;
+    try {
+      await api.get('/platform/overview');
+      setIsPlatformAdmin(true);
+    } catch {
+      setIsPlatformAdmin(false);
     }
   }, []);
 
+  const refresh = useCallback(async () => {
+    try {
+      const data = await api.get('/auth/me');
+      const me = data?.user ?? null;
+      if (data?.csrfToken) setCsrfToken(data.csrfToken);
+      setUser(me);
+      probePlatform(me);
+      return me;
+    } catch {
+      setUser(null);
+      setIsPlatformAdmin(false);
+      probedFor.current = null;
+      return null;
+    } finally {
+      setReady(true);
+    }
+  }, [probePlatform]);
+
+  useEffect(() => {
+    setOnUnauthorized(() => {
+      setUser(null);
+      setIsPlatformAdmin(false);
+      probedFor.current = null;
+    });
+    refresh();
+  }, [refresh]);
+
   async function signIn(email, password) {
-    if (AUTH_MODE === 'dev') { setUser({ dev: true }); return; }
-    if (AUTH_MODE !== 'firebase') throw new Error('Auth မသတ်မှတ်ရသေးပါ');
-    const auth = await getFirebaseAuth();
-    const { signInWithEmailAndPassword } = await import('firebase/auth');
-    await signInWithEmailAndPassword(auth, email, password);
+    const data = await api.post('/auth/login', { email, password });
+    if (data?.csrfToken) setCsrfToken(data.csrfToken);
+    if (data?.user) {
+      setUser(data.user);
+      probePlatform(data.user);
+      return data.user;
+    }
+    return refresh();
   }
 
-  async function register(email, password) {
-    if (AUTH_MODE !== 'firebase') throw new Error('Auth မသတ်မှတ်ရသေးပါ');
-    const auth = await getFirebaseAuth();
-    const { createUserWithEmailAndPassword } = await import('firebase/auth');
-    await createUserWithEmailAndPassword(auth, email, password);
+  async function register(email, password, displayName) {
+    const data = await api.post('/auth/register', {
+      email,
+      password,
+      ...(displayName?.trim() ? { displayName: displayName.trim() } : {}),
+    });
+    if (data?.csrfToken) setCsrfToken(data.csrfToken);
+    if (data?.user) {
+      setUser(data.user);
+      probePlatform(data.user);
+    }
+    // Registration may or may not start a session (email
+    // verification first) — the caller shows the notice either way.
+    return data;
   }
 
   async function signOut() {
-    if (AUTH_MODE === 'firebase') {
-      const auth = await getFirebaseAuth();
-      const { signOut: fbSignOut } = await import('firebase/auth');
-      await fbSignOut(auth);
+    try {
+      await api.post('/auth/logout', {});
+    } finally {
+      setUser(null);
+      setIsPlatformAdmin(false);
+      probedFor.current = null;
+      clearCsrfToken();
     }
-    setUser(null);
   }
 
   return (
-    <AuthContext.Provider value={{ user, ready, mode: AUTH_MODE, signIn, register, signOut }}>
+    <AuthContext.Provider
+      value={{ user, ready, isPlatformAdmin, signIn, register, signOut, refresh, setUser }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -37,6 +37,16 @@ export function ErrorBox({ error, onRetry }) {
   );
 }
 
+export function PermissionBox({ text }) {
+  const { t } = useI18n();
+  return (
+    <div className="rounded-card border border-warning-soft bg-warning-soft/50 p-4 text-sm text-warning" role="alert">
+      <p className="font-medium">{t('ခွင့်ပြုချက် မရှိပါ')}</p>
+      {text && <p className="mt-1">{text}</p>}
+    </div>
+  );
+}
+
 export function Empty({ text }) {
   return <p className="py-8 text-center text-muted">{text}</p>;
 }

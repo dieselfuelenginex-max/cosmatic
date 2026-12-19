@@ -1,24 +1,30 @@
 /**
- * CORS (Slice 6), hand-rolled to avoid a new dependency for a
- * small, fixed policy:
+ * CORS, hand-rolled to avoid a new dependency for a small, fixed
+ * policy:
  *
  * - Allowlist only, from CORS_ALLOWED_ORIGINS (comma-separated).
  *   Default (dev): http://localhost:5173 (Vite).
  * - An allowlisted Origin is reflected exactly; anything else gets
  *   NO Access-Control-Allow-Origin header (browser blocks it).
- * - Never '*': the API uses Bearer tokens, and wildcard + auth
- *   headers would let any site call the API with a leaked token.
- * - No cookies are used, so no Access-Control-Allow-Credentials.
+ * - Never '*': the API uses a credentialed session cookie, and
+ *   wildcard + credentials is both forbidden by browsers and unsafe.
+ * - Access-Control-Allow-Credentials: true for allowlisted origins
+ *   only, so the cross-site production cookie (SameSite=None;
+ *   Secure) is sent on fetch(..., { credentials: 'include' }).
+ * - Allowed headers include X-CSRF-Token and Idempotency-Key;
+ *   Authorization is gone (no Bearer tokens anymore).
  * - Preflight (OPTIONS + Access-Control-Request-Method) is answered
- *   before auth: browsers send it without the Authorization header.
- *   Disallowed origins get a bare 204 with no CORS headers, which
- *   the browser treats as a failed preflight.
+ *   before auth: browsers send it without cookies. Disallowed
+ *   origins get a bare 204 with no CORS headers, which the browser
+ *   treats as a failed preflight.
+ *
+ * CORS is not CSRF protection; see src/auth/csrf.js.
  */
 
 export const DEFAULT_CORS_ORIGINS = ['http://localhost:5173'];
 
 const ALLOWED_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
-const ALLOWED_HEADERS = 'Authorization, Content-Type, Idempotency-Key';
+const ALLOWED_HEADERS = 'Content-Type, Idempotency-Key, X-CSRF-Token';
 const MAX_AGE_SECONDS = 600;
 
 /**
@@ -65,6 +71,7 @@ export function createCorsMiddleware(allowedOrigins) {
 
     if (origin && allowlist.has(origin)) {
       res.set('Access-Control-Allow-Origin', origin);
+      res.set('Access-Control-Allow-Credentials', 'true');
       res.vary('Origin');
       if (isPreflight) {
         res.set('Access-Control-Allow-Methods', ALLOWED_METHODS);

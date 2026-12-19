@@ -5,6 +5,8 @@ import {
 } from './errors.js';
 import { generateOrderNumber } from './order-number.js';
 import { applyInventoryMovement } from './inventory.js';
+import { toSafeInt, toSafeMinor, mulMinor, sumMinor, addMinor } from './money.js';
+import { writeAuditLog } from './audit.js';
 
 /**
  * Order lifecycle (OD-08): draft -> confirmed -> completed,
@@ -12,9 +14,23 @@ import { applyInventoryMovement } from './inventory.js';
  * confirmation (sale movements); cancelling a confirmed order
  * restores stock with reversal movements. Drafts never touch stock.
  *
- * Phase 2A public orders enter as pending_verification with stock
- * ALREADY deducted at placement, then move through
- * confirmed/delivering/completed (or cancelled, restoring stock).
+ * Phase 2A public orders have stock ALREADY deducted at placement.
+ * Hardening (0015) separates payment_status from fulfillment
+ * status: transfer (kbzpay/wavepay) orders enter fulfillment
+ * 'pending_verification' + payment 'pending_verification' with a
+ * 48h stock reservation; COD orders enter fulfillment 'confirmed'
+ * + payment 'cod_pending' with a 7-day reservation (nothing to
+ * verify). Owner transitions keep both coherent:
+ *   - advancing a pending_verification payment to
+ *     confirmed/delivering/completed means the slip was verified
+ *     -> payment 'paid', reservation cleared;
+ *   - completing a cod_pending order means cash was collected
+ *     -> payment 'paid', reservation cleared;
+ *   - cancelling an unpaid/pending/cod_pending order -> payment
+ *     'unpaid', reservation cleared, stock restored once;
+ *   - cancelling a paid/partial order leaves payment_status to
+ *     the recorded-refund flow (payments.js), which syncs it to
+ *     'refunded'/'partial' from allocations.
  * transitionOrderStatus() is the general machine; confirmOrder /
  * completeOrder / cancelOrder keep their original narrow guards for
  * the existing POST routes.
@@ -23,7 +39,8 @@ import { applyInventoryMovement } from './inventory.js';
 
 async function lockOrder(client, shopId, orderId) {
   const { rows } = await client.query(
-    `SELECT id, status, currency_code, total_minor::bigint AS total_minor
+    `SELECT id, status, payment_status, payment_method, reserved_until,
+            currency_code, total_minor::bigint AS total_minor
        FROM orders
       WHERE shop_id = $1 AND id = $2
       FOR UPDATE`,
@@ -32,7 +49,53 @@ async function lockOrder(client, shopId, orderId) {
   if (rows.length === 0) {
     throw new ServiceError('NOT_FOUND', 'order not visible in this shop');
   }
-  return { ...rows[0], total_minor: Number(rows[0].total_minor) };
+  return { ...rows[0], total_minor: toSafeMinor(rows[0].total_minor, 'totalMinor') };
+}
+
+/**
+ * Payment state after a fulfillment transition (see header).
+ * Returns { paymentStatus, clearReservation }.
+ */
+export function paymentStatusForTransition(order, toStatus) {
+  const payment = order.payment_status ?? 'unpaid';
+  if (toStatus === 'cancelled') {
+    if (['pending_verification', 'cod_pending', 'unpaid'].includes(payment)) {
+      return { paymentStatus: 'unpaid', clearReservation: true };
+    }
+    return { paymentStatus: payment, clearReservation: true };
+  }
+  if (payment === 'pending_verification' &&
+      ['confirmed', 'delivering', 'completed'].includes(toStatus)) {
+    return { paymentStatus: 'paid', clearReservation: true };
+  }
+  if (payment === 'cod_pending' && toStatus === 'completed') {
+    return { paymentStatus: 'paid', clearReservation: true };
+  }
+  return { paymentStatus: payment, clearReservation: false };
+}
+
+async function applyStatusUpdate(client, { shopId, orderId, order, toStatus }) {
+  const { paymentStatus, clearReservation } =
+    paymentStatusForTransition(order, toStatus);
+  await client.query(
+    `UPDATE orders
+        SET status = $3,
+            payment_status = $4,
+            reserved_until = CASE WHEN $5 THEN NULL ELSE reserved_until END,
+            confirmed_at = CASE
+              WHEN $3 IN ('confirmed', 'delivering', 'completed')
+              THEN COALESCE(confirmed_at, now()) ELSE confirmed_at END,
+            completed_at = CASE
+              WHEN $3 = 'completed'
+              THEN COALESCE(completed_at, now()) ELSE completed_at END,
+            cancelled_at = CASE
+              WHEN $3 = 'cancelled'
+              THEN COALESCE(cancelled_at, now()) ELSE cancelled_at END,
+            updated_at = now()
+      WHERE shop_id = $1 AND id = $2`,
+    [shopId, orderId, toStatus, paymentStatus, clearReservation],
+  );
+  return paymentStatus;
 }
 
 async function writeHistory(client, { shopId, orderId, from, to, userId, reason }) {
@@ -58,7 +121,8 @@ async function deductOrderStock(client, { shopId, orderId, userId }) {
   for (const item of items) {
     perVariant.set(
       item.shop_product_variant_id,
-      (perVariant.get(item.shop_product_variant_id) ?? 0) + Number(item.quantity),
+      (perVariant.get(item.shop_product_variant_id) ?? 0) +
+        toSafeInt(item.quantity, 'quantity'),
     );
   }
   for (const [variantId, quantity] of perVariant) {
@@ -99,7 +163,7 @@ async function restoreOrderStock(client, { shopId, orderId, userId, reason }) {
       shopId,
       variantId: sale.shop_product_variant_id,
       movementType: 'reversal',
-      quantityDelta: -Number(sale.quantity_delta),
+      quantityDelta: -toSafeInt(sale.quantity_delta, 'quantityDelta'),
       reason: `order cancelled: ${reason}`,
       referenceType: 'order',
       referenceId: orderId,
@@ -166,8 +230,12 @@ export async function createDraftOrder(client, input) {
     if (r.amount_minor === null) {
       throw new ServiceError('NO_PRICE', `variant ${item.variantId} has no price`);
     }
-    const unitPrice = Number(r.amount_minor);
-    const lineTotal = item.quantity * unitPrice - lineDiscount;
+    const unitPrice = toSafeMinor(r.amount_minor, 'unitPriceMinor');
+    const lineTotal = addMinor(
+      mulMinor(item.quantity, unitPrice),
+      -lineDiscount,
+      'lineTotalMinor',
+    );
     if (lineTotal < 0) {
       throw new ServiceError('VALIDATION', 'line discount exceeds line amount');
     }
@@ -183,11 +251,11 @@ export async function createDraftOrder(client, input) {
     });
   }
 
-  const subtotal = lines.reduce((s, l) => s + l.lineTotalMinor, 0);
+  const subtotal = sumMinor(lines.map((l) => l.lineTotalMinor), 'subtotalMinor');
   if (discountMinor > subtotal) {
     throw new ServiceError('VALIDATION', 'order discount exceeds subtotal');
   }
-  const total = subtotal - discountMinor;
+  const total = addMinor(subtotal, -discountMinor, 'totalMinor');
 
   let order = null;
   for (let attempt = 0; attempt < 5 && !order; attempt++) {
@@ -270,12 +338,9 @@ export async function confirmOrder(client, { shopId, orderId, userId }) {
     );
   }
   await deductOrderStock(client, { shopId, orderId, userId });
-  await client.query(
-    `UPDATE orders
-        SET status = 'confirmed', confirmed_at = now(), updated_at = now()
-      WHERE shop_id = $1 AND id = $2`,
-    [shopId, orderId],
-  );
+  const paymentStatus = await applyStatusUpdate(client, {
+    shopId, orderId, order, toStatus: 'confirmed',
+  });
   await writeHistory(client, {
     shopId,
     orderId,
@@ -283,7 +348,7 @@ export async function confirmOrder(client, { shopId, orderId, userId }) {
     to: 'confirmed',
     userId,
   });
-  return { orderId, status: 'confirmed' };
+  return { orderId, status: 'confirmed', paymentStatus };
 }
 
 export async function completeOrder(client, { shopId, orderId, userId }) {
@@ -294,12 +359,9 @@ export async function completeOrder(client, { shopId, orderId, userId }) {
       `cannot complete order in status ${order.status}`,
     );
   }
-  await client.query(
-    `UPDATE orders
-        SET status = 'completed', completed_at = now(), updated_at = now()
-      WHERE shop_id = $1 AND id = $2`,
-    [shopId, orderId],
-  );
+  const paymentStatus = await applyStatusUpdate(client, {
+    shopId, orderId, order, toStatus: 'completed',
+  });
   await writeHistory(client, {
     shopId,
     orderId,
@@ -307,7 +369,7 @@ export async function completeOrder(client, { shopId, orderId, userId }) {
     to: 'completed',
     userId,
   });
-  return { orderId, status: 'completed' };
+  return { orderId, status: 'completed', paymentStatus };
 }
 
 export async function cancelOrder(client, { shopId, orderId, userId, reason }) {
@@ -324,12 +386,9 @@ export async function cancelOrder(client, { shopId, orderId, userId, reason }) {
   if (order.status === 'confirmed') {
     await restoreOrderStock(client, { shopId, orderId, userId, reason });
   }
-  await client.query(
-    `UPDATE orders
-        SET status = 'cancelled', cancelled_at = now(), updated_at = now()
-      WHERE shop_id = $1 AND id = $2`,
-    [shopId, orderId],
-  );
+  const paymentStatus = await applyStatusUpdate(client, {
+    shopId, orderId, order, toStatus: 'cancelled',
+  });
   await writeHistory(client, {
     shopId,
     orderId,
@@ -338,7 +397,7 @@ export async function cancelOrder(client, { shopId, orderId, userId, reason }) {
     userId,
     reason,
   });
-  return { orderId, status: 'cancelled' };
+  return { orderId, status: 'cancelled', paymentStatus };
 }
 
 const ALLOWED_TRANSITIONS = {
@@ -387,22 +446,9 @@ export async function transitionOrderStatus(
     });
   }
 
-  await client.query(
-    `UPDATE orders
-        SET status = $3,
-            confirmed_at = CASE
-              WHEN $3 IN ('confirmed', 'delivering', 'completed')
-              THEN COALESCE(confirmed_at, now()) ELSE confirmed_at END,
-            completed_at = CASE
-              WHEN $3 = 'completed'
-              THEN COALESCE(completed_at, now()) ELSE completed_at END,
-            cancelled_at = CASE
-              WHEN $3 = 'cancelled'
-              THEN COALESCE(cancelled_at, now()) ELSE cancelled_at END,
-            updated_at = now()
-      WHERE shop_id = $1 AND id = $2`,
-    [shopId, orderId, toStatus],
-  );
+  const paymentStatus = await applyStatusUpdate(client, {
+    shopId, orderId, order, toStatus,
+  });
   await writeHistory(client, {
     shopId,
     orderId,
@@ -411,5 +457,78 @@ export async function transitionOrderStatus(
     userId,
     reason: effectiveReason,
   });
-  return { orderId, status: toStatus, fromStatus: from };
+  return { orderId, status: toStatus, fromStatus: from, paymentStatus };
+}
+
+/**
+ * Release expired public-checkout stock reservations (owner
+ * policy: unpaid transfer pending_verification 48h, COD
+ * cod_pending 7 days — reserved_until is stamped at placement).
+ * Expired orders are cancelled and their stock restored exactly
+ * once: candidates are locked FOR UPDATE SKIP LOCKED, the status
+ * check is re-evaluated under the lock, and restoreOrderStock only
+ * reverses not-yet-reversed sale movements, so concurrent or
+ * repeated calls (and a race with owner confirm/cancel) can never
+ * double-release. Idempotent: a second call releases nothing.
+ * No scheduler yet — invoked via the owner endpoint
+ * POST /shops/:shopId/orders/release-expired. With shopId null the
+ * caller must run in platform context (cross-shop sweep); the
+ * owner endpoint always passes its shopId.
+ */
+export async function releaseExpiredReservations(
+  client,
+  { shopId = null, userId = null, now = new Date(), limit = 100 } = {},
+) {
+  const { rows: candidates } = await client.query(
+    `SELECT id, shop_id, status, payment_status
+       FROM orders
+      WHERE reserved_until IS NOT NULL
+        AND reserved_until <= $1::timestamptz
+        AND (($2::uuid IS NULL) OR shop_id = $2)
+        AND ((status = 'pending_verification'
+              AND payment_status = 'pending_verification')
+             OR (status = 'confirmed'
+                 AND payment_status = 'cod_pending'))
+      ORDER BY reserved_until
+      LIMIT $3
+      FOR UPDATE SKIP LOCKED`,
+    [now.toISOString(), shopId, limit],
+  );
+
+  const released = [];
+  for (const order of candidates) {
+    await restoreOrderStock(client, {
+      shopId: order.shop_id,
+      orderId: order.id,
+      userId,
+      reason: 'reservation expired',
+    });
+    await client.query(
+      `UPDATE orders
+          SET status = 'cancelled', payment_status = 'unpaid',
+              reserved_until = NULL,
+              cancelled_at = COALESCE(cancelled_at, now()),
+              updated_at = now()
+        WHERE shop_id = $1 AND id = $2`,
+      [order.shop_id, order.id],
+    );
+    await writeHistory(client, {
+      shopId: order.shop_id,
+      orderId: order.id,
+      from: order.status,
+      to: 'cancelled',
+      userId,
+      reason: 'reservation expired',
+    });
+    await writeAuditLog(client, {
+      shopId: order.shop_id,
+      actorUserId: userId,
+      action: 'order.reservation_expired',
+      entityType: 'order',
+      entityId: order.id,
+      afterData: { fromStatus: order.status, paymentStatus: 'unpaid' },
+    });
+    released.push(order.id);
+  }
+  return { released, count: released.length };
 }

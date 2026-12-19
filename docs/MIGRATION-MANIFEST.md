@@ -19,5 +19,8 @@
 | 11 | `0011_rls_grants_slice3.sql` | 5507 | `a44266b85dc239bc4144b6903af3827e14bfa62ab47f5130def9a1a496dd6c5e` |
 | 12 | `0012_product_metadata.sql` | 723 | `023e20b586beac9b148e9c9a059a8138389c73201c34854d7a1b196475e03e89` |
 | 13 | `0013_phase2a_storefront.sql` | 2247 | `45c2be02eadbb7e1578c33d8da69c6ee3f2ba6274778845f39447e9743a15925` |
+| 14 | `0014_first_party_auth.sql` | 5374 | `daffa2fb053eaa34b1189eb3bc3234172f63df6e6bff277801090a12b695a5fc` |
+| 15 | `0015_hardening.sql` | 5847 | `47839014493375aaf31fa12b46dbd635439cc380c9a0ba800ef892939bcd4be0` |
+| 16 | `0016_members_platform.sql` | 5110 | `66ea456302237f29ac05038c4001684f560a81e2d4079523f4ae2400997c2eb2` |
 
-Total: 13 migrations.
+Total: 16 migrations.

@@ -1,11 +1,23 @@
-// API client for the Slice 4 backend.
+// API client — first-party cookie session auth (no bearer SDK, no
+// bearer tokens, nothing auth-related in localStorage).
+// - Every request sends credentials:'include' so the HttpOnly
+//   session cookie rides along (public storefront works without it).
+// - Mutations (POST/PUT/PATCH/DELETE) carry the CSRF token in the
+//   `x-csrf-token` header. The token lives in memory only, is taken
+//   from /auth/me or GET /auth/csrf, and is refreshed + the request
+//   retried once on a 403 CSRF failure.
+// - Public storefront paths (/public/...) never fetch/send CSRF:
+//   no auth is needed there.
 // Error envelope: { error: { code, message } }.
 const BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
 
-let tokenProvider = async () => null;
+let csrfToken = null;
+let csrfFetchPromise = null;
 let onUnauthorized = () => {};
-export function setTokenProvider(fn) { tokenProvider = fn; }
 export function setOnUnauthorized(fn) { onUnauthorized = fn; }
+export function setCsrfToken(token) { csrfToken = token || null; }
+export function getCsrfToken() { return csrfToken; }
+export function clearCsrfToken() { csrfToken = null; csrfFetchPromise = null; }
 
 export class ApiError extends Error {
   constructor(status, code, message) {
@@ -25,12 +37,17 @@ const CODE_MESSAGES_MY = {
   IDEMPOTENCY_CONFLICT: 'ဒီတောင်းဆိုမှုကို အရင်က ပို့ပြီးသားဖြစ်နေတယ်',
   NO_PRICE: 'ဈေးနှုန်း မသတ်မှတ်ရသေးပါ',
   CURRENCY_MISMATCH: 'ငွေကြေး အမျိုးအစား မကိုက်ပါ',
-  AUTH_NOT_CONFIGURED: 'Backend auth မသတ်မှတ်ရသေးပါ',
   INSUFFICIENT_STOCK: 'Stock မလုံလောက်ပါ',
   OUT_OF_STOCK: 'Stock ကုန်သွားပြီ / မလုံလောက်ပါ',
   RATE_LIMITED: 'တောင်းဆိုမှု များသွားပြီ၊ ခဏနေ ပြန်ကြိုးစားပါ',
   DUPLICATE: 'ဒီအချက်အလက် ရှိနေပြီးသားပါ',
   INVALID_TRANSITION: 'ဒီအခြေအနေကနေ ပြောင်းလို့မရပါ',
+  CSRF: 'လုံခြုံရေး စစ်ဆေးမှု မအောင်မြင်ပါ၊ ပြန်ကြိုးစားပါ',
+  CSRF_TOKEN_INVALID: 'လုံခြုံရေး စစ်ဆေးမှု မအောင်မြင်ပါ၊ ပြန်ကြိုးစားပါ',
+  INVALID_CREDENTIALS: 'Email သို့မဟုတ် password မမှန်ပါ',
+  EMAIL_NOT_VERIFIED: 'Email အတည်ပြုရန် လိုအပ်ပါတယ်',
+  TOKEN_EXPIRED: 'လင့်ခ် သက်တမ်းကုန်သွားပြီ၊ အသစ် တောင်းပေးပါ',
+  TOKEN_INVALID: 'လင့်ခ် မမှန်ပါ သို့မဟုတ် သုံးပြီးသားဖြစ်နေတယ်',
 };
 
 /** Pure: backend error body + status -> Burmese-first readable message. */
@@ -49,23 +66,97 @@ export function newIdempotencyKey() {
   return crypto.randomUUID();
 }
 
-async function request(method, path, { body, idempotencyKey } = {}) {
-  const token = await tokenProvider();
+/**
+ * One checkout/order attempt = one Idempotency-Key. Retrying the
+ * exact same payload reuses the key (server dedupes); changing the
+ * payload starts a new attempt with a fresh key.
+ */
+export function createAttemptKeyTracker() {
+  let current = null; // { fingerprint, key }
+  return {
+    keyFor(fingerprint) {
+      if (!current || current.fingerprint !== fingerprint) {
+        current = { fingerprint, key: newIdempotencyKey() };
+      }
+      return current.key;
+    },
+    reset() { current = null; },
+    get key() { return current?.key ?? null; },
+  };
+}
+
+const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+/** Pure: does this request need the CSRF header? */
+export function shouldSendCsrf(method, path) {
+  if (!MUTATIONS.has(method)) return false;
+  if (path.startsWith('/public/')) return false;
+  return true;
+}
+
+/** Pure: pull a CSRF token out of an /auth/me or /auth/csrf body. */
+export function extractCsrfToken(data) {
+  if (!data || typeof data !== 'object') return null;
+  return data.csrfToken || data.csrf_token || null;
+}
+
+/** Pure: is this failure a CSRF rejection worth one refresh+retry? */
+export function isCsrfError(status, body) {
+  if (status !== 403) return false;
+  const code = body?.error?.code || '';
+  const message = body?.error?.message || '';
+  return /csrf/i.test(code) || /csrf/i.test(message);
+}
+
+async function rawFetch(method, path, { body, idempotencyKey, csrf } = {}) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (csrf) headers['x-csrf-token'] = csrf;
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
   let res;
   try {
     res = await fetch(`${BASE}${path}`, {
       method,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
-      },
+      credentials: 'include',
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, 'NETWORK', mapErrorMessage(0, null));
   }
   const data = await res.json().catch(() => null);
+  // Any response may rotate/issue the CSRF token (login, /auth/me…).
+  const issued = extractCsrfToken(data);
+  if (issued) csrfToken = issued;
+  return { res, data };
+}
+
+/** Fetch (once, deduped) and remember the CSRF token. */
+export async function fetchCsrfToken(force = false) {
+  if (csrfToken && !force) return csrfToken;
+  if (!csrfFetchPromise || force) {
+    csrfFetchPromise = (async () => {
+      try {
+        const { res, data } = await rawFetch('GET', '/auth/csrf');
+        if (res.ok) csrfToken = extractCsrfToken(data) || csrfToken;
+      } catch { /* surfaced by the real request that follows */ }
+      return csrfToken;
+    })().finally(() => { csrfFetchPromise = null; });
+  }
+  return csrfFetchPromise;
+}
+
+async function request(method, path, { body, idempotencyKey } = {}) {
+  const needsCsrf = shouldSendCsrf(method, path);
+  let csrf = null;
+  if (needsCsrf) csrf = csrfToken || (await fetchCsrfToken());
+  let { res, data } = await rawFetch(method, path, { body, idempotencyKey, csrf });
+  if (needsCsrf && isCsrfError(res.status, data)) {
+    // Token rotated/expired: refresh once and retry the same request
+    // (same Idempotency-Key, so a mutation cannot double-apply).
+    csrf = await fetchCsrfToken(true);
+    ({ res, data } = await rawFetch(method, path, { body, idempotencyKey, csrf }));
+  }
   if (!res.ok) {
     if (res.status === 401) onUnauthorized();
     throw new ApiError(res.status, data?.error?.code || 'UNKNOWN', mapErrorMessage(res.status, data));
@@ -76,6 +167,7 @@ async function request(method, path, { body, idempotencyKey } = {}) {
 export const api = {
   get: (path) => request('GET', path),
   post: (path, body, opts) => request('POST', path, { body: body ?? {}, ...opts }),
-  put: (path, body) => request('PUT', path, { body }),
-  patch: (path, body) => request('PATCH', path, { body: body ?? {} }),
+  put: (path, body, opts) => request('PUT', path, { body: body ?? {}, ...opts }),
+  patch: (path, body, opts) => request('PATCH', path, { body: body ?? {}, ...opts }),
+  delete: (path, opts) => request('DELETE', path, { ...opts }),
 };

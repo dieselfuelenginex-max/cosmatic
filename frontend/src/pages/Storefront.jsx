@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { api } from '../lib/api.js';
+import { api, createAttemptKeyTracker } from '../lib/api.js';
 import { formatMinor } from '../lib/money.js';
 import { LangToggle, useI18n } from '../lib/i18n.jsx';
 import {
@@ -486,6 +486,10 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
   const [slip, setSlip] = useState(null);
   const [slipBusy, setSlipBusy] = useState(false);
   const { busy, error, run, setError } = useSubmit();
+  // One Idempotency-Key per checkout attempt: retrying the same
+  // order reuses it (no duplicate order); editing the order is a
+  // new attempt with a fresh key.
+  const attemptKeys = useRef(createAttemptKeyTracker());
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const account = method === 'kbzpay' ? paymentInfo.kbzpay
     : method === 'wavepay' ? paymentInfo.wavepay : null;
@@ -526,16 +530,19 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
       return fail(t('ဒီနည်းလမ်းအတွက် ဆိုင်က အကောင့် မသတ်မှတ်ရသေးပါ'));
     }
     if (method !== 'cod' && !slip) return fail(t('ငွေလွှဲ slip ပုံ တင်ပါ'));
+    const body = {
+      customerName: form.name.trim(),
+      customerPhone: form.phone.trim(),
+      shippingAddress: form.address.trim(),
+      ...(form.note.trim() ? { customerNote: form.note.trim() } : {}),
+      paymentMethod: method,
+      items: cart.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
+      ...(method !== 'cod' && slip ? { paymentSlip: slip } : {}),
+    };
     return run(async () => {
-      const res = await api.post(`/public/shops/${encodeURIComponent(slug)}/orders`, {
-        customerName: form.name.trim(),
-        customerPhone: form.phone.trim(),
-        shippingAddress: form.address.trim(),
-        ...(form.note.trim() ? { customerNote: form.note.trim() } : {}),
-        paymentMethod: method,
-        items: cart.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
-        ...(method !== 'cod' && slip ? { paymentSlip: slip } : {}),
-      });
+      const res = await api.post(`/public/shops/${encodeURIComponent(slug)}/orders`, body,
+        { idempotencyKey: attemptKeys.current.keyFor(JSON.stringify(body)) });
+      attemptKeys.current.reset();
       onPlaced({ ...res.order, paymentMethod: method });
     });
   }

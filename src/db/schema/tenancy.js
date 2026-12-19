@@ -1,7 +1,10 @@
 import {
+  bigint,
+  boolean,
   char,
   check,
   index,
+  integer,
   jsonb,
   pgTable,
   text,
@@ -109,6 +112,12 @@ export const platformAdmins = pgTable(
     createdByUserId: uuid('created_by_user_id').references(() => users.id, {
       onDelete: 'restrict',
     }),
+    // TOTP MFA (migration 0016). Secret is AES-256-GCM ciphertext
+    // (MFA_ENCRYPTION_KEY) in production — never plaintext there.
+    mfaSecretEncrypted: text('mfa_secret_encrypted'),
+    mfaEnabled: boolean('mfa_enabled').notNull().default(false),
+    mfaEnabledAt: timestamp('mfa_enabled_at', { withTimezone: true }),
+    mfaLastCounter: bigint('mfa_last_counter', { mode: 'number' }),
     createdAt: ts('created_at'),
   },
   (t) => [
@@ -120,5 +129,70 @@ export const platformAdmins = pgTable(
       sql`${t.role} IN ('super_admin', 'catalog_admin', 'support')`,
     ),
     check('platform_admins_status_check', sql`${t.status} IN ('active', 'revoked')`),
+  ],
+);
+
+// RLS: TENANT. Invite tokens stored only as SHA-256 hashes
+// (migration 0016); plaintext is delivered out-of-band / by the
+// future email adapter and returned by the API only in non-prod.
+export const shopInvites = pgTable(
+  'shop_invites',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => shops.id, { onDelete: 'restrict' }),
+    email: text('email').notNull(),
+    role: text('role').notNull().default('MANAGER'),
+    tokenHash: text('token_hash').notNull().unique(),
+    status: text('status').notNull().default('pending'),
+    invitedByUserId: uuid('invited_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    acceptedByUserId: uuid('accepted_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    createdAt: ts('created_at'),
+    updatedAt: ts('updated_at'),
+  },
+  (t) => [
+    unique('shop_invites_shop_id_unique').on(t.shopId, t.id),
+    uniqueIndex('shop_invites_one_pending_per_email')
+      .on(t.shopId, sql`lower(${t.email})`)
+      .where(sql`${t.status} = 'pending'`),
+    index('shop_invites_shop_status_idx').on(t.shopId, t.status, t.expiresAt),
+    check('shop_invites_role_check', sql`${t.role} IN ('MANAGER')`),
+    check(
+      'shop_invites_status_check',
+      sql`${t.status} IN ('pending', 'accepted', 'revoked', 'expired')`,
+    ),
+  ],
+);
+
+// RLS: TENANT. AI provider stays NULL (disabled) until the owner
+// selects one (migration 0016, spec §5.12).
+export const shopAiSettings = pgTable(
+  'shop_ai_settings',
+  {
+    shopId: uuid('shop_id')
+      .primaryKey()
+      .references(() => shops.id, { onDelete: 'restrict' }),
+    enabled: boolean('enabled').notNull().default(false),
+    provider: text('provider'),
+    model: text('model'),
+    dailyMessageLimit: integer('daily_message_limit'),
+    updatedByUserId: uuid('updated_by_user_id').references(() => users.id, {
+      onDelete: 'restrict',
+    }),
+    createdAt: ts('created_at'),
+    updatedAt: ts('updated_at'),
+  },
+  (t) => [
+    check(
+      'shop_ai_settings_limit_check',
+      sql`${t.dailyMessageLimit} IS NULL OR ${t.dailyMessageLimit} >= 0`,
+    ),
   ],
 );

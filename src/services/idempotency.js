@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { ServiceError } from './errors.js';
 
 /**
@@ -8,6 +9,17 @@ import { ServiceError } from './errors.js';
  * Flow: claim -> do work -> complete. A replay with the same
  * request hash returns the stored response; a different hash for
  * the same key is a conflict. Expired keys may be reclaimed.
+ *
+ * Public checkout (hardening §7 P0) has no authenticated user, so
+ * its scope is shop + operation:
+ * "shop:<shopId>:public:public_order.create" — see
+ * beginPublicCheckoutIdempotency below. Claim, order creation and
+ * completion run in ONE transaction: a concurrent duplicate blocks
+ * on the unique (scope, idempotency_key) index until the first
+ * transaction commits, then replays its stored response (or
+ * conflicts on a different request hash); if the first rolls back,
+ * the duplicate claims the key and proceeds. Stock can therefore
+ * never be deducted twice for one key.
  */
 
 export async function claimIdempotencyKey(client, input) {
@@ -87,4 +99,87 @@ export async function completeIdempotencyKey(client, input) {
     throw new ServiceError('NOT_FOUND', 'idempotency key not claimed');
   }
   return { state: 'completed' };
+}
+
+/** Canonical JSON (sorted object keys) so hash input is stable. */
+export function stableStringify(value) {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value) ?? 'null';
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(stableStringify).join(',')}]`;
+  }
+  const entries = Object.keys(value)
+    .filter((k) => value[k] !== undefined)
+    .sort()
+    .map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`);
+  return `{${entries.join(',')}}`;
+}
+
+export function hashRequestBody(body) {
+  return createHash('sha256').update(stableStringify(body ?? {})).digest('hex');
+}
+
+/**
+ * idempotency_keys is PLATFORM-class RLS. Public checkout runs in
+ * the shop's tenant transaction, so toggle the transaction-local
+ * platform flag around key access only and always restore it —
+ * the same pattern as context.js beginIdempotency. The flag never
+ * leaks into the order queries themselves.
+ */
+async function withPlatformFlag(client, fn) {
+  await client.query(`SELECT set_config('app.is_platform_admin', 'true', true)`);
+  try {
+    return await fn();
+  } finally {
+    await client.query(`SELECT set_config('app.is_platform_admin', 'false', true)`);
+  }
+}
+
+export const PUBLIC_ORDER_OPERATION = 'public_order.create';
+
+/**
+ * Begin idempotent public checkout inside the caller's tenant
+ * transaction. `key` is the optional Idempotency-Key header
+ * (optional-but-supported: absent key = plain non-idempotent
+ * checkout, as before). Returns { replay, complete } like
+ * context.js beginIdempotency: replay is { status, body } for a
+ * same-key/same-request retry; same key with a different request
+ * throws IDEMPOTENCY_CONFLICT (409).
+ */
+export async function beginPublicCheckoutIdempotency(client, { shopId, key, body }) {
+  if (!key) return { replay: null, complete: async () => {} };
+  if (typeof key !== 'string' || key.length > 200) {
+    throw new ServiceError('VALIDATION', 'Idempotency-Key too long');
+  }
+  const scope = `shop:${shopId}:public:${PUBLIC_ORDER_OPERATION}`;
+  const requestHash = hashRequestBody(body);
+  const claim = await withPlatformFlag(client, () =>
+    claimIdempotencyKey(client, { scope, key, requestHash }),
+  );
+  if (claim.state === 'replay') {
+    return {
+      replay: { status: claim.responseStatus, body: claim.responseBody },
+      complete: async () => {},
+    };
+  }
+  if (claim.state === 'in_progress') {
+    throw new ServiceError(
+      'IDEMPOTENCY_CONFLICT',
+      'a request with this Idempotency-Key is already in progress',
+    );
+  }
+  return {
+    replay: null,
+    complete: async (status, responseBody) => {
+      await withPlatformFlag(client, () =>
+        completeIdempotencyKey(client, {
+          scope,
+          key,
+          responseStatus: status,
+          responseBody,
+        }),
+      );
+    },
+  };
 }

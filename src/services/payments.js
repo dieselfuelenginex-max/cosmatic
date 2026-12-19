@@ -1,5 +1,6 @@
 import { ServiceError, assertPositiveInt } from './errors.js';
 import { PAYMENT_METHODS } from '../db/schema/orders.js';
+import { toSafeMinor, addMinor } from './money.js';
 
 /**
  * Recorded-only payments (Phase 1): allocation caps are enforced
@@ -10,7 +11,11 @@ import { PAYMENT_METHODS } from '../db/schema/orders.js';
  * - allocations from a payment <= payment amount_minor
  * - recorded refunds for an order <= allocated (paid) amount
  * Payment status is derived: net paid = allocated - refunded.
- * All functions assume a tenant-context transaction.
+ * The derived value is also synced into orders.payment_status
+ * (0015) after every allocation/refund so list/detail UIs read
+ * one stored field; public-checkout states (pending_verification,
+ * cod_pending) are only overwritten once recorded payment activity
+ * exists. All functions assume a tenant-context transaction.
  */
 
 async function lockOrder(client, shopId, orderId) {
@@ -24,7 +29,7 @@ async function lockOrder(client, shopId, orderId) {
   if (rows.length === 0) {
     throw new ServiceError('NOT_FOUND', 'order not visible in this shop');
   }
-  return { ...rows[0], total_minor: Number(rows[0].total_minor) };
+  return { ...rows[0], total_minor: toSafeMinor(rows[0].total_minor, 'totalMinor') };
 }
 
 async function sums(client, shopId, orderId) {
@@ -38,8 +43,8 @@ async function sums(client, shopId, orderId) {
     [shopId, orderId],
   );
   return {
-    allocatedMinor: Number(rows[0].allocated),
-    refundedMinor: Number(rows[0].refunded),
+    allocatedMinor: toSafeMinor(rows[0].allocated, 'allocatedMinor'),
+    refundedMinor: toSafeMinor(rows[0].refunded, 'refundedMinor'),
   };
 }
 
@@ -61,7 +66,10 @@ export async function allocatePayment(client, input) {
   if (payments.length === 0) {
     throw new ServiceError('NOT_FOUND', 'payment not visible in this shop');
   }
-  const payment = { ...payments[0], amount_minor: Number(payments[0].amount_minor) };
+  const payment = {
+    ...payments[0],
+    amount_minor: toSafeMinor(payments[0].amount_minor, 'amountMinor'),
+  };
   if (payment.status !== 'recorded') {
     throw new ServiceError('INVALID_TRANSITION', 'payment is not recorded');
   }
@@ -73,7 +81,7 @@ export async function allocatePayment(client, input) {
   }
 
   const { allocatedMinor } = await sums(client, shopId, orderId);
-  if (allocatedMinor + amountMinor > order.total_minor) {
+  if (addMinor(allocatedMinor, amountMinor) > order.total_minor) {
     throw new ServiceError(
       'ALLOCATION_CAP',
       `allocation exceeds order total: allocated ${allocatedMinor} + ${amountMinor} > ${order.total_minor}`,
@@ -85,8 +93,8 @@ export async function allocatePayment(client, input) {
       WHERE shop_id = $1 AND payment_id = $2`,
     [shopId, paymentId],
   );
-  const paymentAllocated = Number(paymentSums[0].allocated);
-  if (paymentAllocated + amountMinor > payment.amount_minor) {
+  const paymentAllocated = toSafeMinor(paymentSums[0].allocated, 'allocatedMinor');
+  if (addMinor(paymentAllocated, amountMinor) > payment.amount_minor) {
     throw new ServiceError(
       'ALLOCATION_CAP',
       `allocation exceeds payment amount: allocated ${paymentAllocated} + ${amountMinor} > ${payment.amount_minor}`,
@@ -99,6 +107,7 @@ export async function allocatePayment(client, input) {
      RETURNING id`,
     [shopId, paymentId, orderId, amountMinor],
   );
+  await syncOrderPaymentStatus(client, { shopId, orderId });
   return { allocationId: inserted.rows[0].id };
 }
 
@@ -132,7 +141,7 @@ export async function recordRefund(client, input) {
   }
 
   const { allocatedMinor, refundedMinor } = await sums(client, shopId, orderId);
-  if (refundedMinor + amountMinor > allocatedMinor) {
+  if (addMinor(refundedMinor, amountMinor) > allocatedMinor) {
     throw new ServiceError(
       'REFUND_CAP',
       `refund exceeds paid amount: refunded ${refundedMinor} + ${amountMinor} > paid ${allocatedMinor}`,
@@ -156,6 +165,7 @@ export async function recordRefund(client, input) {
       recordedByUserId,
     ],
   );
+  await syncOrderPaymentStatus(client, { shopId, orderId });
   return { refundId: inserted.rows[0].id };
 }
 
@@ -169,10 +179,53 @@ export async function getOrderPaymentStatus(client, { shopId, orderId }) {
   if (rows.length === 0) {
     throw new ServiceError('NOT_FOUND', 'order not visible in this shop');
   }
-  const totalMinor = Number(rows[0].total_minor);
+  const totalMinor = toSafeMinor(rows[0].total_minor, 'totalMinor');
   const { allocatedMinor, refundedMinor } = await sums(client, shopId, orderId);
-  const netPaidMinor = allocatedMinor - refundedMinor;
+  const netPaidMinor = addMinor(allocatedMinor, -refundedMinor, 'netPaidMinor');
   const status =
     netPaidMinor <= 0 ? 'unpaid' : netPaidMinor >= totalMinor ? 'paid' : 'partial';
   return { status, totalMinor, allocatedMinor, refundedMinor, netPaidMinor };
+}
+
+/**
+ * Sync orders.payment_status from recorded allocations/refunds.
+ * No recorded activity -> leave the stored state untouched (it may
+ * be a public-checkout pending_verification / cod_pending).
+ * Fully covered -> 'paid' and any stock reservation is cleared;
+ * fully refunded -> 'refunded'; otherwise 'partial' (or 'unpaid'
+ * when net is zero without refunds).
+ */
+export async function syncOrderPaymentStatus(client, { shopId, orderId }) {
+  const { rows } = await client.query(
+    `SELECT total_minor::bigint AS total_minor, payment_status
+       FROM orders WHERE shop_id = $1 AND id = $2 FOR UPDATE`,
+    [shopId, orderId],
+  );
+  if (rows.length === 0) {
+    throw new ServiceError('NOT_FOUND', 'order not visible in this shop');
+  }
+  const totalMinor = toSafeMinor(rows[0].total_minor, 'totalMinor');
+  const { allocatedMinor, refundedMinor } = await sums(client, shopId, orderId);
+  if (allocatedMinor === 0 && refundedMinor === 0) {
+    return { paymentStatus: rows[0].payment_status, changed: false };
+  }
+  const netPaidMinor = addMinor(allocatedMinor, -refundedMinor, 'netPaidMinor');
+  const paymentStatus =
+    allocatedMinor > 0 && refundedMinor >= allocatedMinor
+      ? 'refunded'
+      : netPaidMinor >= totalMinor
+        ? 'paid'
+        : netPaidMinor > 0
+          ? 'partial'
+          : 'unpaid';
+  await client.query(
+    `UPDATE orders
+        SET payment_status = $3,
+            reserved_until = CASE WHEN $3 = 'paid' THEN NULL
+                                  ELSE reserved_until END,
+            updated_at = now()
+      WHERE shop_id = $1 AND id = $2`,
+    [shopId, orderId, paymentStatus],
+  );
+  return { paymentStatus, changed: paymentStatus !== rows[0].payment_status };
 }

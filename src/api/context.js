@@ -7,23 +7,32 @@ import {
 } from '../services/idempotency.js';
 import { writeAuditLog } from '../services/audit.js';
 import { HttpError, handler, sendError } from './http.js';
-import { AuthError } from '../auth/verifier.js';
+import { AuthError } from '../auth/errors.js';
+import { parseSessionCookie, resolveSession } from '../auth/session.js';
+import { assertCsrf, isStateChanging } from '../auth/csrf.js';
+import { withPlatformContext } from '../auth/transaction-context.js';
+
+export { establishContext, withAuthContext } from '../auth/transaction-context.js';
 
 /**
- * Request context wiring.
+ * Request context wiring (first-party auth, migration 0014).
  *
- * Auth: Bearer token -> verifier -> Firebase uid -> internal user
- * via user_identities (provider 'firebase'). Identity lookup and
- * first-login provisioning run in PLATFORM context: user_identities
- * is platform-class under RLS, and this is the trusted server flow
- * the RLS design names for it. The uid itself is never used as a
- * tenant key.
+ * Auth: `cosmatic_session` HttpOnly cookie -> SHA-256 lookup in
+ * user_sessions (platform context, restricted role) -> internal
+ * user. No Bearer tokens, no Firebase, no first-login provisioning:
+ * accounts are created only via POST /auth/register (or exist as
+ * legacy rows completing password setup). Suspended/deleted users
+ * are rejected (403); missing/invalid/expired/revoked sessions 401.
  *
- * First-login provisioning (explicit choice): a verified token for
- * an unknown uid auto-creates users + user_identities in one
- * transaction. Rationale: Firebase already proved identity; a
- * separate registration step would add friction with no security
- * gain. Suspended/deleted internal users are rejected (403).
+ * State-changing cookie-auth requests additionally require the
+ * x-csrf-token synchronizer header and an allowlisted Origin when
+ * present (src/auth/csrf.js). Public storefront routes are not
+ * behind requireAuth and ignore session identity entirely.
+ *
+ * Shop-creation gate (owner decision): login is allowed unverified,
+ * but POST /shops requires email_verified_at in production. Outside
+ * production (NODE_ENV != 'production') the gate is explicitly off
+ * so local/dev/test flows work before an email provider exists.
  *
  * Shop routes run the WHOLE handler inside one tenant-context
  * transaction. Membership (active OWNER/MANAGER) is verified first
@@ -32,72 +41,52 @@ import { AuthError } from '../auth/verifier.js';
  * subscription (past_due/expired/none = read-only, 403).
  */
 
-export function createContext({ pool, verifier }) {
-  async function resolveUser(identity) {
-    return withTenantContext(
-      pool,
-      { isPlatformAdmin: true },
-      async (client) => {
-        const found = await client.query(
-          `SELECT u.id, u.display_name, u.status
-             FROM user_identities ui
-             JOIN users u ON u.id = ui.user_id
-            WHERE ui.provider = 'firebase' AND ui.provider_uid = $1`,
-          [identity.uid],
-        );
-        if (found.rows.length > 0) return found.rows[0];
-
-        const displayName =
-          identity.name ?? identity.email?.split('@')[0] ?? null;
-        const inserted = await client.query(
-          `INSERT INTO users (display_name) VALUES ($1)
-           RETURNING id, display_name, status`,
-          [displayName],
-        );
-        try {
-          await client.query(
-            `INSERT INTO user_identities (user_id, provider, provider_uid)
-             VALUES ($1, 'firebase', $2)`,
-            [inserted.rows[0].id, identity.uid],
-          );
-        } catch (err) {
-          if (err.code !== '23505') throw err;
-          // Concurrent first login won the race; use its user.
-          await client.query('ROLLBACK');
-          await client.query('BEGIN');
-          await client.query(
-            `SELECT set_config('app.is_platform_admin', 'true', true)`,
-          );
-          const again = await client.query(
-            `SELECT u.id, u.display_name, u.status
-               FROM user_identities ui
-               JOIN users u ON u.id = ui.user_id
-              WHERE ui.provider = 'firebase' AND ui.provider_uid = $1`,
-            [identity.uid],
-          );
-          return again.rows[0];
-        }
-        return inserted.rows[0];
-      },
-    );
-  }
-
-  /** Express middleware: sets req.user = { id, displayName }. */
+export function createContext({ pool, allowedOrigins = [], nodeEnv = 'development' }) {
+  /** Express middleware: sets req.user = { id, displayName, email, emailVerified }. */
   const API_PREFIXES = ['/shops', '/categories', '/brands', '/products', '/platform'];
   function requireAuth(req, res, next) {
     if (!API_PREFIXES.some((p) => req.path === p || req.path.startsWith(`${p}/`))) {
       return next();
     }
     (async () => {
-      const header = req.get('authorization') ?? '';
-      const match = /^Bearer\s+(.+)$/i.exec(header);
-      if (!match) throw new AuthError('UNAUTHORIZED', 'missing bearer token');
-      const identity = await verifier.verifyIdToken(match[1].trim());
-      const user = await resolveUser(identity);
-      if (!user || user.status !== 'active') {
+      const rawToken = parseSessionCookie(req.get('cookie'));
+      if (!rawToken) {
+        throw new AuthError('UNAUTHORIZED', 'authentication required');
+      }
+      const resolved = await withPlatformContext(pool, (client) =>
+        resolveSession(client, rawToken),
+      );
+      if (!resolved) {
+        throw new AuthError('UNAUTHORIZED', 'session is invalid or expired');
+      }
+      if (resolved.user.status !== 'active') {
         throw new HttpError('FORBIDDEN', 'user account is not active');
       }
-      req.user = { id: user.id, displayName: user.display_name };
+      if (isStateChanging(req)) {
+        assertCsrf(
+          req,
+          { rawToken, session: resolved.session },
+          allowedOrigins,
+        );
+      }
+      if (
+        req.method === 'POST' &&
+        req.path === '/shops' &&
+        nodeEnv === 'production' &&
+        !resolved.user.emailVerified
+      ) {
+        throw new HttpError(
+          'FORBIDDEN',
+          'verify your email address before creating a shop',
+        );
+      }
+      req.user = {
+        id: resolved.user.id,
+        displayName: resolved.user.displayName,
+        email: resolved.user.email,
+        emailVerified: resolved.user.emailVerified,
+      };
+      req.authSession = resolved.session;
       next();
     })().catch((err) => sendError(res, err));
   }

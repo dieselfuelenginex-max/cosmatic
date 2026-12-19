@@ -25,6 +25,10 @@ import { shopProductVariants } from './shop-catalog.js';
 // Phase 2A (0013) adds pending_verification/delivering for public
 // storefront orders (stock deducted at placement) and nullable
 // actor columns (NULL = public customer).
+// Hardening (0015) separates payment_status from fulfillment
+// status and adds reserved_until (public-checkout stock hold:
+// transfer 48h, COD 7d) + payment_slip_storage_key (future R2;
+// slips stay validated base64 until R2 is configured).
 const ts = (name) => timestamp(name, { withTimezone: true }).notNull().defaultNow();
 const money = (name) => bigint(name, { mode: 'number' });
 export const PAYMENT_METHODS = [
@@ -34,6 +38,14 @@ export const PAYMENT_METHODS = [
   'cb_pay',
   'bank_transfer',
   'other',
+];
+export const PAYMENT_STATUSES = [
+  'unpaid',
+  'pending_verification',
+  'cod_pending',
+  'partial',
+  'paid',
+  'refunded',
 ];
 const methodCheck = (col) =>
   sql`${col} IN ('cash', 'kbzpay', 'wavepay', 'cb_pay', 'bank_transfer', 'other')`;
@@ -114,6 +126,9 @@ export const orders = pgTable(
     customerNote: text('customer_note'),
     paymentMethod: text('payment_method'),
     paymentSlipUrl: text('payment_slip_url'),
+    paymentStatus: text('payment_status').notNull().default('unpaid'),
+    reservedUntil: timestamp('reserved_until', { withTimezone: true }),
+    paymentSlipStorageKey: text('payment_slip_storage_key'),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     completedAt: timestamp('completed_at', { withTimezone: true }),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
@@ -151,7 +166,14 @@ export const orders = pgTable(
     check(
       'orders_payment_slip_check',
       sql`${t.paymentMethod} IS NULL OR ${t.paymentMethod} = 'cod'
-          OR ${t.paymentSlipUrl} IS NOT NULL`,
+          OR ${t.paymentSlipUrl} IS NOT NULL
+          OR ${t.paymentSlipStorageKey} IS NOT NULL`,
+    ),
+    check(
+      'orders_payment_status_check',
+      sql`${t.paymentStatus} IN ('unpaid', 'pending_verification',
+                                 'cod_pending', 'partial', 'paid',
+                                 'refunded')`,
     ),
     check('orders_subtotal_check', sql`${t.subtotalMinor} >= 0`),
     check(

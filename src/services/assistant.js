@@ -1,9 +1,16 @@
+import { getAiProvider } from '../ai/provider.js';
+
 /**
  * Grounded rule-based cosmetic sales assistant (no external AI key).
  * Parses Burmese/English skin type, concern, category and budget
  * keywords, ranks ONLY the shop's own products passed in, and replies
  * in Burmese. Never invents items or prices: every name/price in the
  * reply comes from a product record.
+ *
+ * This deterministic engine is also the fallback behind the
+ * AiProvider interface (src/ai/provider.js): no runtime provider
+ * is configured (owner decision; DeepSeek is dev-only), so
+ * buildAssistantReplyWithProvider returns exactly this behavior.
  */
 
 const SKIN_TYPES = [
@@ -42,13 +49,17 @@ export function parseBudgetMinor(message) {
   if (unit) {
     const n = Number(unit[1].replace(/,/g, ''));
     const mult = { 'သိန်း': 100000, 'သောင်း': 10000, 'ထောင်': 1000 }[unit[2]];
-    if (n > 0) return Math.round(n * mult * 100); // MMK major -> minor
+    // MMK major -> minor; reject budgets outside the safe range
+    // instead of comparing prices against a rounded float.
+    const minor = Math.round(n * mult * 100);
+    if (n > 0 && Number.isSafeInteger(minor)) return minor;
+    return null;
   }
   // "30000 ကျပ်", "30,000 ks", "under 30000"
   const plain = text.match(/([\d,]{4,})\s*(ကျပ်|ks|mmk)?/i);
   if (plain) {
     const n = Number(plain[1].replace(/,/g, ''));
-    if (n >= 1000) return n * 100;
+    if (n >= 1000 && Number.isSafeInteger(n * 100)) return n * 100;
   }
   return null;
 }
@@ -102,8 +113,15 @@ const concernLabel = (c) => ({
 
 export function formatPrice(priceMinor, currencyCode = 'MMK') {
   if (priceMinor === null || priceMinor === undefined) return 'ဈေးနှုန်း မသတ်မှတ်ရသေးပါ';
-  const major = priceMinor / 100;
-  return `${major.toLocaleString('en-US')} ${currencyCode}`;
+  // Exact integer formatting (minor exponent 2); no float division.
+  const sign = priceMinor < 0 ? '-' : '';
+  const abs = Math.abs(priceMinor);
+  const whole = Math.trunc(abs / 100).toLocaleString('en-US');
+  const frac = abs % 100;
+  const fraction = frac
+    ? `.${String(frac).padStart(2, '0').replace(/0$/, '')}`
+    : '';
+  return `${sign}${whole}${fraction} ${currencyCode}`;
 }
 
 const PATCH_NOTE =
@@ -196,4 +214,40 @@ export function buildAssistantReply(message, products, currencyCode = 'MMK') {
       variantId: p.variantId ?? null,
     })),
   };
+}
+
+/**
+ * Provider-fronted assistant entry point for the routes. With no
+ * provider configured (the approved state) this is exactly
+ * buildAssistantReply. A future enabled provider receives only
+ * this shop's product rows; its output is shape-validated and any
+ * failure/timeout falls back to the deterministic reply, so the
+ * assistant never breaks or invents prices because a provider did.
+ */
+export async function buildAssistantReplyWithProvider(
+  message,
+  products,
+  currencyCode = 'MMK',
+  { provider = getAiProvider(), history = [], shopId = null, timeoutMs = 10_000 } = {},
+) {
+  if (!provider?.isEnabled?.()) {
+    return buildAssistantReply(message, products, currencyCode);
+  }
+  try {
+    const result = await Promise.race([
+      provider.generate({ message, history, products, currencyCode, shopId }),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('AI provider timeout')), timeoutMs),
+      ),
+    ]);
+    if (!result || typeof result.reply !== 'string' || !result.reply) {
+      throw new Error('AI provider returned an invalid reply');
+    }
+    return {
+      reply: result.reply,
+      products: Array.isArray(result.products) ? result.products : [],
+    };
+  } catch {
+    return buildAssistantReply(message, products, currencyCode);
+  }
 }

@@ -3,6 +3,9 @@ import { ServiceError, assertPositiveInt } from './errors.js';
 import { generateOrderNumber } from './order-number.js';
 import { applyInventoryMovement } from './inventory.js';
 import { writeAuditLog } from './audit.js';
+import { toSafeInt, toSafeMinor, mulMinor, sumMinor } from './money.js';
+import { getSubscriptionStatus } from './subscriptions.js';
+import { getSlipStorage } from '../storage/slip-storage.js';
 
 /**
  * Phase 2A public storefront.
@@ -16,6 +19,13 @@ import { writeAuditLog } from './audit.js';
  *  - prices and stock always come from the database — client-sent
  *    prices are never read;
  *  - public orders carry NULL actor ids (no internal user).
+ *
+ * Hardening (0015): payment_status is separate from fulfillment
+ * status — transfer orders are pending_verification /
+ * pending_verification with a 48h stock reservation, COD orders
+ * are confirmed / cod_pending with a 7-day reservation. Owner
+ * subscription policy: past_due / suspended / expired / none
+ * rejects NEW public orders (browsing stays allowed).
  */
 
 function paymentAccount(value) {
@@ -128,8 +138,8 @@ export async function listPublicProducts(
       description: r.description,
       howToUse: r.how_to_use,
       avoidWarnings: r.avoid_warnings,
-      priceMinor: Number(r.price_minor),
-      stock: Number(r.stock),
+      priceMinor: toSafeMinor(r.price_minor, 'priceMinor'),
+      stock: toSafeInt(r.stock, 'stock'),
     })),
     total: count.rows[0].total,
     page: safePage,
@@ -139,10 +149,14 @@ export async function listPublicProducts(
 
 /**
  * Assistant product rows for a shop (shared by owner + public
- * assistant routes). One row per product: stock summed across
- * variants; priceMinor/variantId from the cheapest IN-STOCK priced
- * variant (so add-to-cart buys what the reply quoted), falling back
- * to the cheapest priced variant when nothing is in stock.
+ * assistant routes). One row per product; priceMinor/variantId/
+ * stock all come from the SAME chosen variant — the cheapest
+ * IN-STOCK priced variant (so add-to-cart buys what the reply
+ * quoted), falling back to the cheapest priced variant when
+ * nothing is in stock. Stock is that exact variant's quantity,
+ * never summed across variants (hardening §7 P2: an aggregate
+ * would imply units of other variants are purchasable as this
+ * one). No priced variant -> variantId null, stock 0.
  * Assumes a tenant-context transaction.
  */
 export async function fetchAssistantProducts(client, shopId) {
@@ -172,8 +186,9 @@ export async function fetchAssistantProducts(client, shopId) {
   );
   const byId = new Map();
   for (const r of rows) {
-    const priceMinor = r.price_minor === null ? null : Number(r.price_minor);
-    const stock = Number(r.stock);
+    const priceMinor =
+      r.price_minor === null ? null : toSafeMinor(r.price_minor, 'priceMinor');
+    const stock = toSafeInt(r.stock, 'stock');
     let product = byId.get(r.id);
     if (!product) {
       product = {
@@ -186,7 +201,6 @@ export async function fetchAssistantProducts(client, shopId) {
       };
       byId.set(r.id, product);
     }
-    product.stock += stock;
     if (priceMinor === null || !r.variant_id) continue;
     const inStock = stock > 0;
     const better =
@@ -196,23 +210,50 @@ export async function fetchAssistantProducts(client, shopId) {
     if (better) {
       product.priceMinor = priceMinor;
       product.variantId = r.variant_id;
+      product.stock = stock;
       product._chosenInStock = inStock;
     }
   }
   return [...byId.values()].map(({ _chosenInStock, ...product }) => product);
 }
 
+export const TRANSFER_RESERVATION_MS = 48 * 60 * 60 * 1000;
+export const COD_RESERVATION_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Owner subscription policy for public checkout: only trialing /
+ * active shops accept NEW public orders. past_due, suspended,
+ * expired, cancelled, or no subscription rejects the order;
+ * browsing (resolvePublicShop / listPublicProducts / assistant)
+ * is unaffected. The public message does not disclose billing
+ * state. Assumes a tenant-context transaction for the shop.
+ */
+export async function assertShopAcceptsPublicOrders(client, shopId) {
+  const { effectiveStatus } = await getSubscriptionStatus(client, { shopId });
+  if (!['trialing', 'active'].includes(effectiveStatus)) {
+    throw new ServiceError(
+      'SUBSCRIPTION_READ_ONLY',
+      'this shop is not accepting orders right now',
+    );
+  }
+  return effectiveStatus;
+}
+
 /**
  * Place a public storefront order. Assumes a tenant-context
  * transaction for shop.id. Stock is deducted immediately (sale
- * movements, NULL actor); the order waits in pending_verification
- * for the owner to check the payment slip. Prices come from the DB.
+ * movements, NULL actor) and held as a reservation until
+ * reserved_until: transfer orders wait in pending_verification
+ * (fulfillment + payment) for the owner to check the slip (48h);
+ * COD orders are fulfillment 'confirmed', payment 'cod_pending'
+ * (7 days). Prices come from the DB.
  *
  * body: { customerName, customerPhone, shippingAddress,
  *         customerNote?, paymentMethod, paymentSlip?, items }
  * items: [{ variantId, quantity }] (duplicates aggregated).
+ * options: { now?, slipStorage? } — injectable for tests.
  */
-export async function placePublicOrder(client, { shop, body }) {
+export async function placePublicOrder(client, { shop, body, now = new Date(), slipStorage = getSlipStorage() }) {
   const shopId = shop.id;
   const currencyCode = shop.currency_code ?? shop.currencyCode;
   const {
@@ -227,6 +268,41 @@ export async function placePublicOrder(client, { shop, body }) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new ServiceError('VALIDATION', 'order needs at least one item');
   }
+  if (!['kbzpay', 'wavepay', 'cod'].includes(paymentMethod)) {
+    throw new ServiceError('VALIDATION', `unknown paymentMethod ${paymentMethod}`);
+  }
+
+  // Subscription policy gate before any stock/customer writes.
+  await assertShopAcceptsPublicOrders(client, shopId);
+
+  // Slip goes through the storage adapter (magic-byte + size
+  // validation; base64 inline until R2 is configured — see
+  // src/storage/slip-storage.js). COD never carries a slip.
+  let slipStorageKey = null;
+  let slipInline = null;
+  if (paymentMethod === 'cod') {
+    if (paymentSlip) {
+      // Validate even though it is not stored, so junk is rejected
+      // consistently; the value itself is discarded for COD.
+      await slipStorage.store({ shopId, dataUrl: paymentSlip });
+    }
+  } else {
+    if (!paymentSlip) {
+      throw new ServiceError(
+        'VALIDATION',
+        `paymentSlip is required for ${paymentMethod}`,
+      );
+    }
+    const stored = await slipStorage.store({ shopId, dataUrl: paymentSlip });
+    slipStorageKey = stored.storageKey;
+    slipInline = stored.inlineDataUrl;
+  }
+  const isCod = paymentMethod === 'cod';
+  const fulfillmentStatus = isCod ? 'confirmed' : 'pending_verification';
+  const paymentStatus = isCod ? 'cod_pending' : 'pending_verification';
+  const reservedUntil = new Date(
+    now.getTime() + (isCod ? COD_RESERVATION_MS : TRANSFER_RESERVATION_MS),
+  );
 
   // Aggregate duplicates; sorted variant order keeps balance-row
   // locking deterministic across concurrent orders.
@@ -288,7 +364,7 @@ export async function placePublicOrder(client, { shop, body }) {
         FOR UPDATE`,
       [shopId, variantId],
     );
-    const onHand = Number(balance.rows[0].quantity_on_hand);
+    const onHand = toSafeInt(balance.rows[0].quantity_on_hand, 'quantityOnHand');
     const quantity = perVariant.get(variantId);
     if (onHand < quantity) {
       throw new ServiceError(
@@ -296,7 +372,7 @@ export async function placePublicOrder(client, { shop, body }) {
         `${productName} is out of stock (available ${onHand}, requested ${quantity})`,
       );
     }
-    const unitPriceMinor = Number(r.amount_minor);
+    const unitPriceMinor = toSafeMinor(r.amount_minor, 'unitPriceMinor');
     lines.push({
       variantId,
       productName,
@@ -304,10 +380,10 @@ export async function placePublicOrder(client, { shop, body }) {
       sku: r.shop_sku ?? r.central_sku,
       quantity,
       unitPriceMinor,
-      lineTotalMinor: quantity * unitPriceMinor,
+      lineTotalMinor: mulMinor(quantity, unitPriceMinor),
     });
   }
-  const subtotal = lines.reduce((s, l) => s + l.lineTotalMinor, 0);
+  const subtotal = sumMinor(lines.map((l) => l.lineTotalMinor), 'subtotalMinor');
 
   // Find-or-create the shop customer by phone. Advisory lock keeps
   // concurrent first orders from the same phone from duplicating.
@@ -343,18 +419,23 @@ export async function placePublicOrder(client, { shop, body }) {
     try {
       const inserted = await client.query(
         `INSERT INTO orders
-           (shop_id, order_number, customer_id, status, currency_code,
+           (shop_id, order_number, customer_id, status, payment_status,
+            reserved_until, confirmed_at, currency_code,
             subtotal_minor, discount_minor, total_minor, notes,
             customer_name, customer_phone, shipping_address,
             customer_note, payment_method, payment_slip_url,
-            created_by_user_id)
-         VALUES ($1, $2, $3, 'pending_verification', $4,
-                 $5, 0, $5, $6, $7, $8, $9, $6, $10, $11, NULL)
+            payment_slip_storage_key, created_by_user_id)
+         VALUES ($1, $2, $3, $4, $5, $6,
+                 CASE WHEN $4 = 'confirmed' THEN now() ELSE NULL END,
+                 $7, $8, 0, $8, $9, $10, $11, $12, $9, $13, $14, $15, NULL)
          RETURNING id, order_number`,
         [
           shopId,
           orderNumber,
           customerId,
+          fulfillmentStatus,
+          paymentStatus,
+          reservedUntil.toISOString(),
           currencyCode,
           subtotal,
           customerNote,
@@ -362,7 +443,8 @@ export async function placePublicOrder(client, { shop, body }) {
           customerPhone,
           shippingAddress,
           paymentMethod,
-          paymentSlip,
+          slipInline,
+          slipStorageKey,
         ],
       );
       await client.query('RELEASE SAVEPOINT order_number_attempt');
@@ -408,9 +490,8 @@ export async function placePublicOrder(client, { shop, body }) {
   await client.query(
     `INSERT INTO order_status_history
        (shop_id, order_id, from_status, to_status, changed_by_user_id, reason)
-     VALUES ($1, $2, NULL, 'pending_verification', NULL,
-             'public storefront order')`,
-    [shopId, order.id],
+     VALUES ($1, $2, NULL, $3, NULL, 'public storefront order')`,
+    [shopId, order.id, fulfillmentStatus],
   );
   // audit_logs.actor_user_id is nullable; never log slip/phone/address.
   await writeAuditLog(client, {
@@ -423,13 +504,16 @@ export async function placePublicOrder(client, { shop, body }) {
       orderNumber: order.order_number,
       totalMinor: subtotal,
       paymentMethod,
+      paymentStatus,
     },
   });
 
   return {
     orderId: order.id,
     orderNumber: order.order_number,
-    status: 'pending_verification',
+    status: fulfillmentStatus,
+    paymentStatus,
+    reservedUntil: reservedUntil.toISOString(),
     subtotalMinor: subtotal,
     totalMinor: subtotal,
     currencyCode,

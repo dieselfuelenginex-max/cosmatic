@@ -4,13 +4,14 @@ import { api } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { formatMinor, parseMajorToMinor } from '../lib/money.js';
 import {
-  ErrorBox, Field, KpiCard, Loading, PageHeader, SubmitFeedback,
+  Empty, ErrorBox, Field, KpiCard, Loading, PageHeader, SubmitFeedback,
   btnCls, btnGhostCls, cardCls, chipCls, inputCls, sectionTitleCls,
   useLoad, useSubmit,
 } from '../components/ui.jsx';
 import {
-  IconMoney, IconPlus, IconReceipt, IconTag, IconWallet,
+  IconChart, IconMoney, IconPlus, IconReceipt, IconTag, IconWallet,
 } from '../components/icons.jsx';
+import { asList, pick, pickMinor } from '../lib/shape.js';
 
 function SectionHeading({ icon, children }) {
   return (
@@ -20,6 +21,91 @@ function SectionHeading({ icon, children }) {
       </span>
       {children}
     </h2>
+  );
+}
+
+
+function monthRange() {
+  const now = new Date();
+  const from = new Date(now.getFullYear(), now.getMonth(), 1);
+  const to = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  const iso = (d) => d.toISOString().slice(0, 10);
+  return { from: iso(from), to: iso(to) };
+}
+
+/** GET /shops/:id/finance/report?from&to — server totals by category. */
+function FinanceReport({ shopId, currency }) {
+  const { t } = useI18n();
+  const [range, setRange] = useState(monthRange);
+  const [applied, setApplied] = useState(monthRange);
+  const { loading, data, error, reload } = useLoad(
+    () => api.get(`/shops/${shopId}/finance/report?from=${applied.from}&to=${applied.to}`),
+    [shopId, applied.from, applied.to]);
+  const report = data?.report ?? data;
+  const incomeMinor = pickMinor(report, 'incomeMinor', 'income_minor', 'totalIncomeMinor', 'total_income_minor');
+  const expenseMinor = pickMinor(report, 'expenseMinor', 'expense_minor', 'totalExpenseMinor', 'total_expense_minor');
+  const netMinor = pickMinor(report, 'netMinor', 'net_minor', 'balanceMinor', 'balance_minor')
+    ?? (incomeMinor != null && expenseMinor != null ? incomeMinor - expenseMinor : undefined);
+  const byCategory = asList(report, 'byCategory', 'by_category', 'categories');
+
+  return (
+    <section className={`${cardCls} sm:p-5`}>
+      <SectionHeading icon={<IconChart className="h-[18px] w-[18px]" />}>
+        {t('ငွေစာရင်း အစီရင်ခံစာ')}
+      </SectionHeading>
+      <form
+        className="mb-3 flex flex-wrap items-end gap-2"
+        onSubmit={(e) => { e.preventDefault(); setApplied(range); }}
+      >
+        <Field label={t('စတင်ရက်')}>
+          <input className={inputCls} type="date" required value={range.from}
+            onChange={(e) => setRange({ ...range, from: e.target.value })} />
+        </Field>
+        <Field label={t('ပြီးဆုံးရက်')}>
+          <input className={inputCls} type="date" required value={range.to}
+            onChange={(e) => setRange({ ...range, to: e.target.value })} />
+        </Field>
+        <button className={btnGhostCls}>{t('ကြည့်မယ်')}</button>
+      </form>
+      {loading && <Loading />}
+      {error && <ErrorBox error={error} onRetry={reload} />}
+      {data && incomeMinor == null && expenseMinor == null && byCategory.length === 0 && (
+        <Empty text={t('ဒီကာလအတွက် အချက်အလက် မရှိသေးပါ')} />
+      )}
+      {data && (incomeMinor != null || expenseMinor != null) && (
+        <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-3">
+          <KpiCard label={t('ဝင်ငွေ')} value={incomeMinor != null ? formatMinor(incomeMinor, currency) : '—'}
+            sub={t('ဝင်ငွေ စုစုပေါင်း')} icon={<IconMoney className="h-5 w-5" />} />
+          <KpiCard label={t('ထွက်ငွေ')} value={expenseMinor != null ? formatMinor(expenseMinor, currency) : '—'}
+            sub={t('ထွက်ငွေ စုစုပေါင်း')} icon={<IconReceipt className="h-5 w-5" />} />
+          <KpiCard label={t('လက်ကျန်ငွေ')} value={netMinor != null ? formatMinor(netMinor, currency) : '—'}
+            sub={t('ဝင်ငွေ − ထွက်ငွေ')} icon={<IconWallet className="h-5 w-5" />} />
+        </div>
+      )}
+      {byCategory.length > 0 && (
+        <ul className="mt-3 divide-y divide-line text-sm">
+          {byCategory.map((row, i) => {
+            const total = pickMinor(row, 'totalMinor', 'total_minor', 'amountMinor', 'amount_minor');
+            return (
+              <li key={row.id || row.categoryId || i} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="min-w-0 truncate text-ink">
+                  {pick(row, 'categoryName', 'category_name', 'name') || '—'}
+                  <span className="text-muted">
+                    {' '}· {row.direction === 'income' ? t('ဝင်ငွေ') : row.direction === 'expense' ? t('ထွက်ငွေ') : ''}
+                  </span>
+                </span>
+                <span className="shrink-0 font-medium text-ink">
+                  {total != null ? formatMinor(total, currency) : '—'}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="mt-3 text-xs text-muted">
+        {t('ကိုယ်တိုင် မှတ်ထားတဲ့ ဝင်ငွေ/ထွက်ငွေသာ ဖြစ်ပြီး အော်ဒါ ငွေပေးချေမှုနဲ့ မရောပါ။')}
+      </p>
+    </section>
   );
 }
 
@@ -59,6 +145,7 @@ export default function Finance() {
             sub={t('ဝင်ငွေ − ထွက်ငွေ')} icon={<IconWallet className="h-5 w-5" />} />
         </div>
       )}
+      <FinanceReport shopId={shopId} currency={cur} />
       <section className={`${cardCls} sm:p-5`}>
         <SectionHeading icon={<IconReceipt className="h-[18px] w-[18px]" />}>
           {t('မှတ်တမ်းများ')}

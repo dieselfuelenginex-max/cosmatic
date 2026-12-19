@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
+import { useAuth } from '../lib/auth.jsx';
+import { asList, fmtDate, pick, pickMinor } from '../lib/shape.js';
 import { LangToggle, useI18n } from '../lib/i18n.jsx';
 import { formatMinor } from '../lib/money.js';
 import {
   IconAlert, IconBag, IconBox, IconChart, IconChevronRight, IconCrown,
   IconHome, IconLayers, IconMoney, IconMore, IconPlus, IconReceipt,
-  IconSettings, IconSparkles, IconStore, IconUsers, IconWallet,
+  IconSettings, IconShield, IconSparkles, IconStore, IconUser, IconUsers, IconWallet,
 } from '../components/icons.jsx';
 import {
-  ErrorBox, KpiCard, Loading, PageHeader, SubmitFeedback,
+  Empty, ErrorBox, KpiCard, Loading, PageHeader, SubmitFeedback,
   btnCls, cardCls, chipCls, eyebrowCls, sectionTitleCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
 
@@ -21,7 +23,7 @@ const NAV = [
   ['assistant', 'AI အကူ', IconSparkles],
   ['more', 'နောက်ထပ်', IconMore],
 ];
-const MORE_PATHS = ['more', 'inventory', 'customers', 'finance', 'subscription', 'storefront-settings'];
+const MORE_PATHS = ['more', 'inventory', 'customers', 'finance', 'subscription', 'storefront-settings', 'members'];
 const SIDE_WORKSPACE = [
   ['', 'ပင်မ', IconHome], ['products', 'ပစ္စည်း', IconBox],
   ['inventory', 'လက်ကျန်', IconLayers], ['orders', 'အော်ဒါ', IconBag],
@@ -29,6 +31,7 @@ const SIDE_WORKSPACE = [
 ];
 const SIDE_MANAGE = [
   ['more', 'ဆိုင် setting', IconSettings],
+  ['members', 'ဆိုင်အဖွဲ့ဝင်များ', IconUsers],
   ['storefront-settings', 'ဆိုင် လင့်ခ် နဲ့ ငွေလွှဲ', IconStore],
   ['subscription', 'Subscription', IconCrown],
 ];
@@ -45,6 +48,7 @@ function SectionHeading({ icon: Icon, children }) {
 }
 
 export default function ShopLayout() {
+  const { isPlatformAdmin } = useAuth();
   const { shopId } = useParams();
   const { pathname } = useLocation();
   const { t } = useI18n();
@@ -96,6 +100,24 @@ export default function ShopLayout() {
         <nav className="space-y-1">{SIDE_WORKSPACE.map(sideLink)}</nav>
         <p className={`${eyebrowCls} mb-2 mt-6 px-3`}>Manage</p>
         <nav className="space-y-1">{SIDE_MANAGE.map(sideLink)}</nav>
+        <nav className="mt-6 space-y-1">
+          <NavLink to="/account"
+            className={({ isActive }) =>
+              `flex h-11 items-center gap-3 rounded-[10px] px-3 text-sm ${
+                isActive ? 'bg-tint font-semibold text-primary' : 'text-ink hover:bg-background'}`}>
+            <IconUser className="h-5 w-5 shrink-0" />
+            <span className="truncate">{t('အကောင့်')}</span>
+          </NavLink>
+          {isPlatformAdmin && (
+            <NavLink to="/platform"
+              className={({ isActive }) =>
+                `flex h-11 items-center gap-3 rounded-[10px] px-3 text-sm ${
+                  isActive ? 'bg-tint font-semibold text-primary' : 'text-ink hover:bg-background'}`}>
+              <IconShield className="h-5 w-5 shrink-0" />
+              <span className="truncate">{t('Platform စီမံခန့်ခွဲမှု')}</span>
+            </NavLink>
+          )}
+        </nav>
         <div className="mt-auto rounded-[16px] bg-primary p-5 text-white">
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-lime text-primary">
             <IconCrown className="h-5 w-5" />
@@ -201,6 +223,7 @@ export function DemoSeedButton({ shopId, readOnly, onSeeded }) {
 export function MorePage() {
   const { shopId } = useParams();
   const { t } = useI18n();
+  const { isPlatformAdmin } = useAuth();
   const links = [
     ['customers', 'ဝယ်သူများ', 'ဝယ်သူ စာရင်း ကြည့်ရန် / ထည့်ရန်', IconUsers],
     ['inventory', 'လက်ကျန်', 'ပစ္စည်း လက်ကျန် နဲ့ အဝင်/အထွက်', IconLayers],
@@ -208,14 +231,22 @@ export function MorePage() {
     ['subscription', 'Subscription', 'Plan နဲ့ limit အသုံးပြုမှု', IconCrown],
     ['storefront-settings', 'ဆိုင် လင့်ခ် နဲ့ ငွေလွှဲ',
       'အများပြည်သူ ဆိုင်စာမျက်နှာနဲ့ KBZPay/WavePay', IconStore],
+    ['members', 'ဆိုင်အဖွဲ့ဝင်များ', 'အဖွဲ့ဝင်များ နဲ့ ခွင့်ပြုချက်များ', IconUsers],
+  ];
+  const accountLinks = [
+    ['/account', 'အကောင့်', 'ကိုယ်ရေးအချက်အလက်၊ password နဲ့ စက်များ', IconUser],
+    ...(isPlatformAdmin
+      ? [['/platform', 'Platform စီမံခန့်ခွဲမှု', 'ဆိုင်များ၊ catalog၊ plan နဲ့ invoice များ', IconShield]]
+      : []),
   ];
   return (
     <div className="space-y-3">
       <div className="pb-1">
         <PageHeader title={t('နောက်ထပ်')} />
       </div>
-      {links.map(([path, label, desc, Icon]) => (
-        <Link key={path} to={`/shops/${shopId}/${path}`}
+      {[...links.map(([path, label, desc, Icon]) => [`/shops/${shopId}/${path}`, label, desc, Icon]),
+        ...accountLinks].map(([path, label, desc, Icon]) => (
+        <Link key={path} to={path}
           className={`${cardCls} flex min-h-12 items-center gap-3 hover:border-brand/40`}>
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-tint text-primary">
             <Icon className="h-5 w-5" />
@@ -489,6 +520,61 @@ export function Dashboard() {
   );
 }
 
+function SubscriptionInvoices({ shopId }) {
+  const { t, lang } = useI18n();
+  const { loading, data, error, reload } = useLoad(
+    () => api.get(`/shops/${shopId}/subscription/invoices`), [shopId]);
+  const invoices = asList(data, 'invoices');
+  return (
+    <section className={cardCls}>
+      <h2 className={`mb-3 ${sectionTitleCls}`}>{t('Invoice များ')}</h2>
+      {loading && <Loading />}
+      {error && <ErrorBox error={error} onRetry={reload} />}
+      {data && invoices.length === 0 && <Empty text={t('Invoice မရှိသေးပါ')} />}
+      <ul className="divide-y divide-line text-sm">
+        {invoices.map((inv) => {
+          const amountMinor = pickMinor(inv, 'amountMinor', 'amount_minor', 'totalMinor', 'total_minor');
+          const currency = pick(inv, 'currencyCode', 'currency_code') || 'MMK';
+          const payments = asList(inv, 'payments');
+          return (
+            <li key={inv.id} className="py-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium text-ink">
+                    {pick(inv, 'invoiceNumber', 'invoice_number', 'number') || inv.id}
+                  </span>
+                  <span className="block truncate text-muted">
+                    {fmtDate(pick(inv, 'dueAt', 'due_at', 'createdAt', 'created_at'), lang)}
+                  </span>
+                </span>
+                <span className="font-semibold text-ink">
+                  {amountMinor != null ? formatMinor(amountMinor, currency) : '—'}
+                </span>
+                <span className={`${chipCls} ${inv.status === 'paid'
+                  ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning'}`}>
+                  {inv.status || '—'}
+                </span>
+              </div>
+              {payments.length > 0 && (
+                <ul className="mt-2 space-y-1 pl-3 text-[13px] text-muted">
+                  {payments.map((pay) => (
+                    <li key={pay.id}>
+                      {pick(pay, 'method', 'paymentMethod', 'payment_method') || '—'} ·{' '}
+                      {pickMinor(pay, 'amountMinor', 'amount_minor') != null
+                        ? formatMinor(pickMinor(pay, 'amountMinor', 'amount_minor'), currency) : '—'} ·{' '}
+                      {fmtDate(pick(pay, 'paidAt', 'paid_at', 'createdAt', 'created_at'), lang)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 export function SubscriptionPage() {
   const { shopId } = useParams();
   const { t } = useI18n();
@@ -557,6 +643,7 @@ export function SubscriptionPage() {
           {t('Plan ပြောင်းရန် ဆိုင်ပိုင်ရှင်က KBZPay/WavePay ဖြင့် ပေးချေပြီး အတည်ပြုပေးပါမည်။ Trial ၁၄ ရက် အခမဲ့ · Basic 15,000 MMK/လ · Pro 30,000 MMK/လ။')}
         </p>
       </section>
+      <SubscriptionInvoices shopId={shopId} />
     </div>
   );
 }

@@ -1,34 +1,42 @@
 import express from 'express';
 import { getPool } from './db/client.js';
-import { createFirebaseVerifier } from './auth/verifier.js';
+import { createAuthService } from './auth/auth-service.js';
+import { createEmailService } from './auth/email-service.js';
 import { createContext } from './api/context.js';
+import { registerAuthRoutes } from './api/auth-routes.js';
 import { registerRoutes } from './api/routes.js';
+import { registerMembersRoutes } from './api/members-routes.js';
+import { registerPlatformRoutes } from './api/platform-routes.js';
+import { registerShopExtrasRoutes } from './api/shop-extras-routes.js';
 import { sendError } from './api/http.js';
 import { createCorsMiddleware, parseCorsOrigins } from './api/cors.js';
 
 /**
  * Express app factory.
  * Dependencies are injectable for tests:
- * { pool, verifier, corsAllowedOrigins }.
- * Defaults: lazy pg pool from DATABASE_URL, the Firebase Admin
- * verifier (fails closed when credentials are absent), and CORS
- * origins from CORS_ALLOWED_ORIGINS (dev default localhost:5173).
+ * { pool, corsAllowedOrigins, auth? } where auth may carry
+ * { nodeEnv, emailService, cookie: { secure, sameSite }, now }.
+ * There is no verifier/Bearer path anymore (first-party cookie
+ * sessions, migration 0014).
+ *
+ * Defaults: lazy pg pool from DATABASE_URL, CORS origins from
+ * CORS_ALLOWED_ORIGINS (dev default localhost:5173), nodeEnv from
+ * NODE_ENV. Production cookie: SameSite=None; Secure (cross-site
+ * frontend/API). Dev/test cookie: SameSite=Lax.
  */
 export function createApp(deps = {}) {
   const app = express();
   app.disable('x-powered-by');
   // One proxy hop (Render): req.ip then reflects the real client
-  // via X-Forwarded-For, which the public rate limiter keys on.
+  // via X-Forwarded-For, which the rate limiters key on.
   app.set('trust proxy', 1);
-  // CORS first: preflight carries no Authorization header and must
-  // be answered before auth.
-  app.use(
-    createCorsMiddleware(
-      parseCorsOrigins(
-        deps.corsAllowedOrigins ?? process.env.CORS_ALLOWED_ORIGINS,
-      ),
-    ),
+
+  const allowedOrigins = parseCorsOrigins(
+    deps.corsAllowedOrigins ?? process.env.CORS_ALLOWED_ORIGINS,
   );
+  // CORS first: preflight carries no cookie and must be answered
+  // before auth.
+  app.use(createCorsMiddleware(allowedOrigins));
   // 4mb: public storefront orders carry a payment-slip data URL
   // (validated to <= 2MB decoded in the route).
   app.use(express.json({ limit: '4mb' }));
@@ -38,8 +46,23 @@ export function createApp(deps = {}) {
   });
 
   const pool = deps.pool ?? { connect: () => getPool().connect() };
-  const verifier = deps.verifier ?? createFirebaseVerifier();
-  registerRoutes(app, createContext({ pool, verifier }));
+  const auth = deps.auth ?? {};
+  const nodeEnv = auth.nodeEnv ?? process.env.NODE_ENV ?? 'development';
+  const emailService =
+    auth.emailService ?? createEmailService({ nodeEnv });
+  const authService = createAuthService({
+    pool,
+    emailService,
+    ...(auth.now ? { now: auth.now } : {}),
+  });
+  const cookieConfig = { nodeEnv, ...(auth.cookie ?? {}) };
+
+  registerAuthRoutes(app, { pool, authService, allowedOrigins, cookieConfig });
+  const ctx = createContext({ pool, allowedOrigins, nodeEnv });
+  registerRoutes(app, ctx);
+  registerMembersRoutes(app, ctx);
+  registerPlatformRoutes(app, ctx);
+  registerShopExtrasRoutes(app, ctx);
 
   app.use((req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'route not found' } });
