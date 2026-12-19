@@ -322,3 +322,43 @@ unnecessary PII sent to the provider, provider secrets server-side
 only, usage metrics without sensitive prompt logging. Until then the
 API/UI must clearly present the deterministic assistant, not pretend
 an LLM is answering.
+
+## Catalog images + visibility (migration 0017)
+
+- Discovery: `GET /products?search=&brandId=&categoryId=&shopId=&limit=&offset=`
+  (active central only; `shopId` requires membership, adds
+  `alreadyAdded`/`shopProductId`; each row has `brand`, `category`,
+  `primaryImage`, `imageUrl`, `variants`; response adds `total`).
+  `GET /products/:id?shopId=` detail (variants, published images,
+  brand, category, ingredients; 404 draft/archived).
+- Duplicate select: `POST /shops/:shopId/products` with an
+  already-added `centralProductId` -> `409 {error:{code:"ALREADY_ADDED"}}`.
+  Create accepts optional `isPublished`.
+- Listing edit: `PATCH /shops/:shopId/products/:id`
+  `{isPublished,status,displayNameOverride,descriptionOverride,customName,customDescription,category,imageUrl,skinTypes,targetConcerns,keyIngredients,howToUse,avoidWarnings}`
+  -> `{product}` (camelCase, incl. `source:"platform"|"custom"`).
+  `DELETE` same path archives (`status:"archived"`, `isPublished:false`).
+  `GET /shops/:shopId/products?status=active|inactive|archived|all`
+  (default active; rows add `is_published`/`isPublished`, `source`,
+  `brandName`, `categoryName`, `images`).
+- Images (max 8/product, one primary, first auto-primary, delete
+  primary promotes next; cross-tenant 404):
+  shop `GET|POST /shops/:shopId/products/:id/images`,
+  `POST .../images/upload`, `POST .../images/reorder {order:[ids]}`,
+  `PATCH|DELETE .../images/:imageId`;
+  platform equivalents under `/platform/products/:id/images`
+  (platform-admin only). URL add body `{url,altText?,isPrimary?,displayOrder?,status?}`.
+  Upload body `{contentType:"image/jpeg|png|webp",dataBase64,altText?,...}`
+  (<=5MB, magic-byte + dimension validated; invalid -> 400; R2
+  unconfigured -> `503 STORAGE_NOT_CONFIGURED`). Image object:
+  `{id,url,altText,displayOrder,isPrimary,width,height,contentType,byteSize,status,objectKey}`.
+  9th image -> `409 IMAGE_LIMIT_EXCEEDED`.
+- Storefront: `GET /public/shops/:slug` now requires
+  `is_published`, includes sold-out priced variants
+  (`availability:"in_stock"|"sold_out"`, `stock`), and adds
+  `images[]`, `brand`/`brandName`, `categoryName` per row.
+  `GET /public/shops/:slug/products/:id` detail (gallery, variants
+  with price/stock/availability, brand/category, description,
+  howToUse; 404 unpublished/other-shop/unpriced; no private fields).
+  Image resolution: shop published gallery -> central published
+  gallery -> legacy `image_url`.

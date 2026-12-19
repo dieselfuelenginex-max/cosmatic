@@ -1,5 +1,7 @@
 import {
   bigint,
+  boolean,
+  integer,
   char,
   check,
   foreignKey,
@@ -47,6 +49,8 @@ export const shopProducts = pgTable(
     howToUse: text('how_to_use'),
     avoidWarnings: text('avoid_warnings'),
     status: text('status').notNull().default('active'),
+    // Storefront visibility, separate from status (0017).
+    isPublished: boolean('is_published').notNull().default(true),
     createdByUserId: uuid('created_by_user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
@@ -59,6 +63,9 @@ export const shopProducts = pgTable(
       .on(t.shopId, t.centralProductId)
       .where(sql`${t.centralProductId} IS NOT NULL`),
     index('shop_products_shop_status_idx').on(t.shopId, t.status),
+    index('shop_products_shop_published_idx').on(t.shopId, t.isPublished),
+    // shop_products_custom_name_trgm_idx (0017): GIN pg_trgm,
+    // migration SQL only.
     check(
       'shop_products_xor_check',
       sql`(${t.centralProductId} IS NOT NULL AND ${t.customName} IS NULL)
@@ -180,6 +187,61 @@ export const priceHistory = pgTable(
     check(
       'price_history_old_amount_check',
       sql`${t.oldAmountMinor} IS NULL OR ${t.oldAmountMinor} >= 0`,
+    ),
+  ],
+);
+
+// Shop-owned product gallery (0017). URL-added rows have
+// object_key NULL; uploads store the R2 key + public url.
+// RLS: TENANT (tenant_isolation, readonly excluded).
+export const shopProductImages = pgTable(
+  'shop_product_images',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: uuid('shop_id').notNull(),
+    shopProductId: uuid('shop_product_id').notNull(),
+    objectKey: text('object_key').unique(),
+    url: text('url').notNull(),
+    altText: text('alt_text'),
+    displayOrder: integer('display_order').notNull().default(0),
+    isPrimary: boolean('is_primary').notNull().default(false),
+    width: integer('width'),
+    height: integer('height'),
+    contentType: text('content_type'),
+    byteSize: bigint('byte_size', { mode: 'number' }),
+    status: text('status').notNull().default('published'),
+    createdAt: ts('created_at'),
+    updatedAt: ts('updated_at'),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.shopId, t.shopProductId],
+      foreignColumns: [shopProducts.shopId, shopProducts.id],
+      name: 'shop_product_images_product_fk',
+    }).onDelete('restrict'),
+    uniqueIndex('shop_product_images_one_primary')
+      .on(t.shopId, t.shopProductId)
+      .where(sql`${t.isPrimary}`),
+    index('shop_product_images_product_idx').on(
+      t.shopId,
+      t.shopProductId,
+      t.displayOrder,
+    ),
+    check(
+      'shop_product_images_status_check',
+      sql`${t.status} IN ('draft', 'published')`,
+    ),
+    check(
+      'shop_product_images_width_check',
+      sql`${t.width} IS NULL OR ${t.width} > 0`,
+    ),
+    check(
+      'shop_product_images_height_check',
+      sql`${t.height} IS NULL OR ${t.height} > 0`,
+    ),
+    check(
+      'shop_product_images_byte_size_check',
+      sql`${t.byteSize} IS NULL OR ${t.byteSize} >= 0`,
     ),
   ],
 );

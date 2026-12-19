@@ -55,3 +55,9 @@ export const IconShield = (p) => base({ ...p, children: (<><path d="M12 22s8-3.6
 export const IconKey = (p) => base({ ...p, children: (<><circle cx="7.5" cy="15.5" r="4.5" /><path d="m11 12 9.5-9.5" /><path d="M16 5l3 3" /></>) });
 export const IconMapPin = (p) => base({ ...p, children: (<><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z" /><circle cx="12" cy="10" r="2.5" /></>) });
 export const IconMail = (p) => base({ ...p, children: (<><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-10 6L2 7" /></>) });
+export const IconEye = (p) => base({ ...p, children: (<><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></>) });
+export const IconEyeOff = (p) => base({ ...p, children: (<><path d="M9.9 4.24A9.5 9.5 0 0 1 12 4c6.5 0 10 8 10 8a13.2 13.2 0 0 1-1.67 2.68" /><path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3.5 8 10 8a9.7 9.7 0 0 0 5.39-1.61" /><path d="m2 2 20 20" /><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" /></>) });
+export const IconUpload = (p) => base({ ...p, children: (<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m17 8-5-5-5 5" /><path d="M12 3v12" /></>) });
+export const IconStar = (p) => base({ ...p, children: (<path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01Z" />) });
+export const IconChevronUp = (p) => base({ ...p, children: (<path d="m18 15-6-6-6 6" />) });
+export const IconChevronDown = (p) => base({ ...p, children: (<path d="m6 9 6 6 6-6" />) });

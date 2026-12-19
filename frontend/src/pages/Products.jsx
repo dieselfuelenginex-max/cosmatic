@@ -2,15 +2,21 @@ import { useState } from 'react';
 import { useOutletContext, useParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
-import { formatMinor, minorToMajorInput, parseMajorToMinor } from '../lib/money.js';
+import { parseMajorToMinor } from '../lib/money.js';
 import {
   Empty, ErrorBox, Field, KpiCard, Loading, PageHeader, SubmitFeedback,
-  btnCls, btnGhostCls, cardCls, chipCls, inputCls, sectionTitleCls,
+  btnCls, cardCls, chipCls, inputCls, sectionTitleCls,
   useLoad, useSubmit,
 } from '../components/ui.jsx';
 import {
   IconAlert, IconBox, IconLayers, IconPlus, IconReceipt, IconSearch, IconTag,
 } from '../components/icons.jsx';
+import {
+  brandName, categoryEnum, categoryName, filterOptions, productDisplayName,
+  productStock, productsFromResponse,
+} from '../lib/catalog.js';
+import { AddCentral } from './CentralCatalog.jsx';
+import { ShopProductItem } from './ShopProductItem.jsx';
 import { DemoSeedButton } from './ShopLayout.jsx';
 
 export const CATEGORIES = [
@@ -75,93 +81,11 @@ function CheckGroup({ label, options, value, onChange, disabled }) {
 }
 
 export function productName(p, t = (s) => s) {
-  return p.display_name_override || p.custom_name || p.central_name || t('(အမည်မရှိ)');
+  return productDisplayName(p) || t('(အမည်မရှိ)');
 }
 export function variantName(v) {
-  return v.customVariantName || v.sku || 'Variant';
-}
-
-function PriceEditor({ shopId, variant, currency, readOnly, onSaved }) {
-  const { t } = useI18n();
-  const [value, setValue] = useState(minorToMajorInput(variant.priceMinor, currency));
-  const { busy, error, done, run } = useSubmit();
-  return (
-    <form
-      className="mt-1 flex flex-wrap items-center gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const amountMinor = parseMajorToMinor(value, currency);
-        if (amountMinor === null) { run(async () => { throw new Error(t('ဈေးနှုန်း မမှန်ပါ')); }); return; }
-        run(async () => {
-          await api.put(`/shops/${shopId}/variants/${variant.id}/price`, { amountMinor });
-          onSaved();
-        }, t('သိမ်းပြီးပြီ'));
-      }}
-    >
-      <input className={`${inputCls} w-32`} inputMode="decimal" value={value}
-        disabled={readOnly} onChange={(e) => setValue(e.target.value)} placeholder={t('ဈေးနှုန်း')} />
-      <span className="text-sm text-muted">{currency}</span>
-      <button className={btnGhostCls} disabled={busy || readOnly}>{t('ဈေးသတ်မှတ်')}</button>
-      <SubmitFeedback error={error} done={done} />
-    </form>
-  );
-}
-
-function AddCentral({ shopId, readOnly, onAdded }) {
-  const { t } = useI18n();
-  const { loading, data, error, reload } = useLoad(() => api.get('/products?limit=100'));
-  const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState({}); // productId -> Set of variantIds (as object)
-  const { busy, error: submitError, done, run } = useSubmit();
-
-  if (loading) return <Loading />;
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
-  const products = (data.products || []).filter((p) =>
-    `${p.name} ${p.name_my || ''}`.toLowerCase().includes(search.toLowerCase()));
-
-  return (
-    <div className="space-y-3">
-      <SearchInput placeholder={t('ပစ္စည်း ရှာမယ်…')} value={search}
-        onChange={(e) => setSearch(e.target.value)} />
-      {products.length === 0 && <Empty text={t('ရှာတွေ့တဲ့ ပစ္စည်း မရှိသေးပါ — အောက်က ကိုယ်ပိုင်ပစ္စည်း ထည့်နိုင်ပါတယ်')} />}
-      <div className="divide-y divide-line">
-        {products.map((p) => (
-          <div key={p.id} className="py-3 first:pt-1 last:pb-1">
-            <p className="font-medium text-ink">{p.name_my || p.name}</p>
-            {(p.variants || []).map((v) => (
-              <label key={v.id} className="mt-1 flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  disabled={readOnly}
-                  checked={Boolean(selected[p.id]?.[v.id])}
-                  onChange={(e) => setSelected((s) => ({
-                    ...s, [p.id]: { ...s[p.id], [v.id]: e.target.checked },
-                  }))}
-                />
-                {v.name}{v.sku ? ` (${v.sku})` : ''}
-              </label>
-            ))}
-            <button
-              className={`${btnCls} mt-2 gap-1.5`}
-              disabled={busy || readOnly || !Object.values(selected[p.id] || {}).some(Boolean)}
-              onClick={() => run(async () => {
-                const variantIds = Object.entries(selected[p.id]).filter(([, on]) => on).map(([id]) => id);
-                await api.post(`/shops/${shopId}/products`, {
-                  centralProductId: p.id,
-                  variants: variantIds.map((centralVariantId) => ({ centralVariantId })),
-                });
-                onAdded();
-              }, t('ထည့်ပြီးပြီ'))}
-            >
-              <IconPlus className="h-4 w-4" />
-              {t('ဆိုင်ထဲ ထည့်မယ်')}
-            </button>
-          </div>
-        ))}
-      </div>
-      <SubmitFeedback error={submitError} done={done} />
-    </div>
-  );
+  return v.customVariantName || v.custom_variant_name || v.variantName
+    || v.name_my || v.name || v.sku || 'Variant';
 }
 
 function AddCustom({ shopId, currency, readOnly, onAdded }) {
@@ -285,12 +209,22 @@ export default function Products() {
     () => api.get(`/shops/${shopId}/products?limit=100`), [shopId]);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
-  const all = data?.products || [];
+  const all = productsFromResponse(data);
+  const needle = search.trim().toLowerCase();
   const visible = all.filter((p) =>
-    productName(p).toLowerCase().includes(search.trim().toLowerCase())
-    && (!category || p.category === category));
-  const lowCount = all.filter((p) => (p.stockQuantity ?? 0) > 0 && p.stockQuantity <= 5).length;
-  const customCount = all.filter((p) => !p.central_product_id).length;
+    `${productName(p)} ${brandName(p)} ${categoryName(p)}`.toLowerCase().includes(needle)
+    && (!category || categoryEnum(p) === category
+      || (category.startsWith('name:') && categoryName(p) === category.slice(5))));
+  // Central-catalog categories (names, not the legacy enum) join the
+  // filter once products carrying them are in the shop list.
+  const extraCategories = filterOptions(all, 'category')
+    .filter((o) => !CATEGORIES.some(([v, label]) => v === o.label || label === o.label));
+  const lowCount = all.filter((p) => {
+    const stock = productStock(p) ?? 0;
+    return stock > 0 && stock <= 5;
+  }).length;
+  const customCount = all.filter((p) =>
+    !(p.central_product_id || p.centralProductId)).length;
 
   return (
     <div className="space-y-4">
@@ -299,7 +233,7 @@ export default function Products() {
         <KpiCard label={t('စုစုပေါင်း')} value={all.length} sub={t('ပစ္စည်း စုစုပေါင်း')}
           icon={<IconBox className="h-5 w-5" />} />
         <KpiCard label={t('ရောင်းချနေ')}
-          value={all.filter((p) => (p.stockQuantity ?? 0) > 0).length}
+          value={all.filter((p) => (productStock(p) ?? 0) > 0).length}
           sub={t('stock ရှိတဲ့ ပစ္စည်း')} icon={<IconTag className="h-5 w-5" />} />
         <KpiCard label={t('Stock နည်း')} value={lowCount} sub={t('stock ၁–၅ ခု')}
           icon={<IconAlert className="h-5 w-5" />} />
@@ -315,6 +249,9 @@ export default function Products() {
               onChange={(e) => setCategory(e.target.value)} aria-label={t('အမျိုးအစား')}>
               <option value="">{t('အမျိုးအစား အားလုံး')}</option>
               {CATEGORIES.map(([v, label]) => <option key={v} value={v}>{t(label)}</option>)}
+              {extraCategories.map((o) => (
+                <option key={o.value} value={`name:${o.label}`}>{o.label}</option>
+              ))}
             </select>
             <a href="#add-custom" className={`${btnCls} gap-1.5`}>
               <IconPlus className="h-4 w-4" />
@@ -324,7 +261,7 @@ export default function Products() {
         </div>
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
-        {data?.products.length === 0 && (
+        {data && all.length === 0 && (
           <div className="py-6 text-center">
             <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-tint text-primary">
               <IconBox className="h-6 w-6" />
@@ -333,56 +270,15 @@ export default function Products() {
             <DemoSeedButton shopId={shopId} readOnly={readOnly} onSeeded={reload} />
           </div>
         )}
-        {data && data.products.length > 0 && visible.length === 0 && (
+        {data && all.length > 0 && visible.length === 0 && (
           <Empty text={t('ရှာတွေ့တဲ့ ပစ္စည်း မရှိပါ')} />
         )}
         <div className="divide-y divide-line">
           {visible.map((p) => (
-            <div key={p.id} className="py-4 first:pt-2 last:pb-1">
-              <div className="flex items-start gap-3">
-                {p.image_url ? (
-                  <img src={p.image_url} alt="" loading="lazy"
-                    className="h-16 w-16 shrink-0 rounded-control object-cover" />
-                ) : (
-                  <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-control bg-tint text-primary">
-                    <IconBox className="h-7 w-7" />
-                  </span>
-                )}
-                <div className="min-w-0">
-                  <p className="font-medium text-ink">{productName(p, t)}</p>
-                  <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    {p.category && (
-                      <span className={`${chipCls} bg-tint text-primary`}>
-                        {t(categoryLabel(p.category))}
-                      </span>
-                    )}
-                    {(p.stockQuantity ?? 0) <= 0 ? (
-                      <span className={`${chipCls} bg-danger-soft text-danger`}>{t('Stock ကုန်')}</span>
-                    ) : p.stockQuantity <= 5 ? (
-                      <span className={`${chipCls} bg-warning-soft text-warning`}>{t('Stock နည်း')}</span>
-                    ) : (
-                      <span className={`${chipCls} bg-success-soft text-success`}>{t('ရောင်းချနေ')}</span>
-                    )}
-                  </p>
-                  <p className="mt-1.5 text-sm">
-                    <span className="font-semibold text-ink">
-                      {formatMinor(p.priceMinor, shop.currency_code)}
-                    </span>
-                    <span className="text-muted">{' · '}Stock: {p.stockQuantity ?? 0}</span>
-                  </p>
-                </div>
-              </div>
-              {(p.variants || []).map((v) => (
-                <div key={v.id} className="mt-2 border-t border-line pt-2 text-sm">
-                  <p>
-                    {variantName(v)} · {t('ဈေးနှုန်း')}: {formatMinor(v.priceMinor, shop.currency_code)} ·
-                    Stock: {v.quantityOnHand}
-                  </p>
-                  <PriceEditor shopId={shopId} variant={v} currency={shop.currency_code}
-                    readOnly={readOnly} onSaved={reload} />
-                </div>
-              ))}
-            </div>
+            <ShopProductItem key={p.id} shopId={shopId} product={p}
+              currency={shop.currency_code} readOnly={readOnly}
+              categoryText={categoryEnum(p) ? t(categoryLabel(categoryEnum(p))) : ''}
+              onChanged={reload} />
           ))}
         </div>
       </section>
@@ -421,8 +317,15 @@ export function Inventory() {
   const [quantity, setQuantity] = useState('');
   const { busy, error: submitError, done, run } = useSubmit();
 
-  const variants = (data?.products || []).flatMap((p) =>
-    (p.variants || []).map((v) => ({ ...v, label: `${productName(p, t)} — ${variantName(v)} (stock ${v.quantityOnHand})` })));
+  const variants = productsFromResponse(data).flatMap((p) =>
+    (p.variants || []).map((v) => {
+      const quantityOnHand = v.quantityOnHand ?? v.quantity_on_hand
+        ?? v.stockQuantity ?? v.stock ?? 0;
+      return {
+        ...v, quantityOnHand,
+        label: `${productName(p, t)} — ${variantName(v)} (stock ${quantityOnHand})`,
+      };
+    }));
 
   return (
     <div className="space-y-4">

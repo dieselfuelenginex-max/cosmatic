@@ -8,6 +8,7 @@ import { registerRoutes } from './api/routes.js';
 import { registerMembersRoutes } from './api/members-routes.js';
 import { registerPlatformRoutes } from './api/platform-routes.js';
 import { registerShopExtrasRoutes } from './api/shop-extras-routes.js';
+import { registerCatalogRoutes } from './api/catalog-routes.js';
 import { sendError } from './api/http.js';
 import { createCorsMiddleware, parseCorsOrigins } from './api/cors.js';
 
@@ -37,9 +38,10 @@ export function createApp(deps = {}) {
   // CORS first: preflight carries no cookie and must be answered
   // before auth.
   app.use(createCorsMiddleware(allowedOrigins));
-  // 4mb: public storefront orders carry a payment-slip data URL
-  // (validated to <= 2MB decoded in the route).
-  app.use(express.json({ limit: '4mb' }));
+  // 8mb: public orders carry a payment-slip data URL (<=2MB
+  // decoded) and product-image uploads carry base64 (<=5MB
+  // decoded, ~6.7MB encoded; validated in the route).
+  app.use(express.json({ limit: '8mb' }));
 
   app.get('/health', (req, res) => {
     res.json({ status: 'ok', service: 'cosmatic', slice: 'DB-01..DB-09+API' });
@@ -63,6 +65,7 @@ export function createApp(deps = {}) {
   registerMembersRoutes(app, ctx);
   registerPlatformRoutes(app, ctx);
   registerShopExtrasRoutes(app, ctx);
+  registerCatalogRoutes(app, ctx);
 
   app.use((req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'route not found' } });

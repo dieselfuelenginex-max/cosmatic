@@ -6,6 +6,7 @@ import { writeAuditLog } from './audit.js';
 import { toSafeInt, toSafeMinor, mulMinor, sumMinor } from './money.js';
 import { getSubscriptionStatus } from './subscriptions.js';
 import { getSlipStorage } from '../storage/slip-storage.js';
+import { resolveProductImages, primaryImageUrl } from './catalog-images.js';
 
 /**
  * Phase 2A public storefront.
@@ -65,10 +66,50 @@ function escapeLike(term) {
 }
 
 /**
- * Public catalog: one row per VARIANT, in-stock + priced + active
- * product/variant only. Assumes a tenant-context transaction for
- * shopId. Returns { products, total, page, limit }.
+ * Public catalog: one row per VARIANT. Visible = shop product
+ * active AND is_published (0017) AND variant active AND priced.
+ * Sold-out priced variants ARE included with
+ * availability 'sold_out' (stock 0); unpriced variants are not.
+ * Images resolve shop gallery -> central published -> image_url.
+ * Assumes a tenant-context transaction for shopId.
+ * Returns { products, total, page, limit }.
  */
+const PUBLIC_IMAGE_LATERALS = `
+      LEFT JOIN LATERAL (
+        SELECT COALESCE(json_agg(
+                 json_build_object(
+                   'id', spi.id, 'url', spi.url, 'altText', spi.alt_text,
+                   'displayOrder', spi.display_order,
+                   'isPrimary', spi.is_primary,
+                   'width', spi.width, 'height', spi.height)
+                 ORDER BY spi.display_order, spi.created_at), '[]') AS images
+          FROM shop_product_images spi
+         WHERE spi.shop_id = sp.shop_id AND spi.shop_product_id = sp.id
+           AND spi.status = 'published'
+      ) shop_img ON true
+      LEFT JOIN LATERAL (
+        SELECT COALESCE(json_agg(
+                 json_build_object(
+                   'id', pi.id, 'url', pi.url, 'altText', pi.alt_text,
+                   'displayOrder', pi.display_order,
+                   'isPrimary', pi.is_primary,
+                   'width', pi.width, 'height', pi.height)
+                 ORDER BY pi.display_order, pi.created_at), '[]') AS images
+          FROM product_images pi
+         WHERE pi.product_id = sp.central_product_id
+           AND pi.status = 'published' AND pi.url IS NOT NULL
+      ) central_img ON true`;
+
+function publicBrandCategory(r) {
+  return {
+    brand: r.brand_id
+      ? { id: r.brand_id, name: r.brand_name, slug: r.brand_slug }
+      : null,
+    brandName: r.brand_name ?? null,
+    categoryName: r.central_category_name ?? r.category ?? null,
+  };
+}
+
 export async function listPublicProducts(
   client,
   { shopId, search = null, category = null, page = 1, limit = 50 },
@@ -78,15 +119,16 @@ export async function listPublicProducts(
   const pattern = search ? `%${escapeLike(search)}%` : null;
 
   const where = `
-    WHERE sp.shop_id = $1 AND sp.status = 'active'
+    WHERE sp.shop_id = $1 AND sp.status = 'active' AND sp.is_published
       AND spv.status = 'active'
-      AND ib.quantity_on_hand > 0
-      AND ($2::text IS NULL OR sp.category = $2)
+      AND ($2::text IS NULL OR sp.category = $2
+           OR cat.slug = $2 OR cat.name = $2)
       AND ($3::text IS NULL
            OR COALESCE(sp.display_name_override, sp.custom_name, cp.name)
                 ILIKE $3 ESCAPE '\\'
            OR sp.custom_name ILIKE $3 ESCAPE '\\'
            OR cp.name ILIKE $3 ESCAPE '\\'
+           OR b.name ILIKE $3 ESCAPE '\\'
            OR COALESCE(spv.sku, cv.sku) ILIKE $3 ESCAPE '\\')`;
   const joins = `
       FROM shop_products sp
@@ -95,11 +137,13 @@ export async function listPublicProducts(
       JOIN product_prices pp
         ON pp.shop_id = spv.shop_id
        AND pp.shop_product_variant_id = spv.id
-      JOIN inventory_balances ib
+      LEFT JOIN inventory_balances ib
         ON ib.shop_id = spv.shop_id
        AND ib.shop_product_variant_id = spv.id
       LEFT JOIN products cp ON cp.id = sp.central_product_id
-      LEFT JOIN product_variants cv ON cv.id = spv.central_variant_id`;
+      LEFT JOIN product_variants cv ON cv.id = spv.central_variant_id
+      LEFT JOIN brands b ON b.id = cp.brand_id
+      LEFT JOIN categories cat ON cat.id = cp.category_id`;
 
   const count = await client.query(
     `SELECT count(*)::int AS total ${joins} ${where}`,
@@ -115,35 +159,139 @@ export async function listPublicProducts(
             COALESCE(sp.description_override, sp.custom_description,
                      cp.description) AS description,
             sp.how_to_use, sp.avoid_warnings,
+            b.id AS brand_id, b.name AS brand_name, b.slug AS brand_slug,
+            cat.name AS central_category_name,
+            shop_img.images AS shop_images,
+            central_img.images AS central_images,
             pp.amount_minor::bigint AS price_minor,
-            ib.quantity_on_hand::bigint AS stock
-       ${joins} ${where}
+            COALESCE(ib.quantity_on_hand, 0)::bigint AS stock
+       ${joins} ${PUBLIC_IMAGE_LATERALS} ${where}
       ORDER BY name, variant_name NULLS LAST, spv.created_at
       LIMIT $4 OFFSET $5`,
     [shopId, category, pattern, safeLimit, (safePage - 1) * safeLimit],
   );
 
   return {
-    products: rows.map((r) => ({
-      id: r.product_id,
-      variantId: r.variant_id,
-      name: r.name,
-      variantName: r.variant_name,
-      sku: r.sku,
-      category: r.category,
-      imageUrl: r.image_url,
-      skinTypes: r.skin_types ?? [],
-      targetConcerns: r.target_concerns ?? [],
-      keyIngredients: r.key_ingredients ?? [],
-      description: r.description,
-      howToUse: r.how_to_use,
-      avoidWarnings: r.avoid_warnings,
-      priceMinor: toSafeMinor(r.price_minor, 'priceMinor'),
-      stock: toSafeInt(r.stock, 'stock'),
-    })),
+    products: rows.map((r) => {
+      const stock = toSafeInt(r.stock, 'stock');
+      const images = resolveProductImages({
+        shopImages: r.shop_images,
+        centralImages: r.central_images,
+        legacyImageUrl: r.image_url,
+      });
+      return {
+        id: r.product_id,
+        variantId: r.variant_id,
+        name: r.name,
+        variantName: r.variant_name,
+        sku: r.sku,
+        category: r.category,
+        ...publicBrandCategory(r),
+        imageUrl: primaryImageUrl(images),
+        images,
+        skinTypes: r.skin_types ?? [],
+        targetConcerns: r.target_concerns ?? [],
+        keyIngredients: r.key_ingredients ?? [],
+        description: r.description,
+        howToUse: r.how_to_use,
+        avoidWarnings: r.avoid_warnings,
+        priceMinor: toSafeMinor(r.price_minor, 'priceMinor'),
+        stock,
+        availability: stock > 0 ? 'in_stock' : 'sold_out',
+      };
+    }),
     total: count.rows[0].total,
     page: safePage,
     limit: safeLimit,
+  };
+}
+
+/**
+ * Public product detail for one shop listing. Returns null when the
+ * product is unknown, belongs to another shop, is not
+ * active+published, or has no priced active variant (route maps
+ * null to 404). No private fields: no shop/tenant ids beyond the
+ * product id, no created_by, no object keys, no draft images.
+ * Assumes a tenant-context transaction for shopId.
+ */
+export async function getPublicProductDetail(client, { shopId, productId }) {
+  const { rows } = await client.query(
+    `SELECT sp.id,
+            COALESCE(sp.display_name_override, sp.custom_name, cp.name) AS name,
+            sp.category, sp.image_url, sp.skin_types,
+            sp.target_concerns, sp.key_ingredients,
+            COALESCE(sp.description_override, sp.custom_description,
+                     cp.description) AS description,
+            sp.how_to_use, sp.avoid_warnings,
+            b.id AS brand_id, b.name AS brand_name, b.slug AS brand_slug,
+            cat.name AS central_category_name,
+            shop_img.images AS shop_images,
+            central_img.images AS central_images
+       FROM shop_products sp
+       LEFT JOIN products cp ON cp.id = sp.central_product_id
+       LEFT JOIN brands b ON b.id = cp.brand_id
+       LEFT JOIN categories cat ON cat.id = cp.category_id
+       ${PUBLIC_IMAGE_LATERALS}
+      WHERE sp.shop_id = $1 AND sp.id = $2
+        AND sp.status = 'active' AND sp.is_published`,
+    [shopId, productId],
+  );
+  if (rows.length === 0) return null;
+  const r = rows[0];
+  const variants = await client.query(
+    `SELECT spv.id AS variant_id,
+            COALESCE(spv.custom_variant_name, cv.name) AS variant_name,
+            COALESCE(spv.sku, cv.sku) AS sku,
+            pp.amount_minor::bigint AS price_minor,
+            COALESCE(ib.quantity_on_hand, 0)::bigint AS stock
+       FROM shop_product_variants spv
+       JOIN product_prices pp
+         ON pp.shop_id = spv.shop_id
+        AND pp.shop_product_variant_id = spv.id
+       LEFT JOIN inventory_balances ib
+         ON ib.shop_id = spv.shop_id
+        AND ib.shop_product_variant_id = spv.id
+       LEFT JOIN product_variants cv ON cv.id = spv.central_variant_id
+      WHERE spv.shop_id = $1 AND spv.shop_product_id = $2
+        AND spv.status = 'active'
+      ORDER BY spv.created_at`,
+    [shopId, productId],
+  );
+  if (variants.rows.length === 0) return null;
+  const images = resolveProductImages({
+    shopImages: r.shop_images,
+    centralImages: r.central_images,
+    legacyImageUrl: r.image_url,
+  });
+  const variantList = variants.rows.map((v) => {
+    const stock = toSafeInt(v.stock, 'stock');
+    return {
+      variantId: v.variant_id,
+      variantName: v.variant_name,
+      sku: v.sku,
+      priceMinor: toSafeMinor(v.price_minor, 'priceMinor'),
+      stock,
+      availability: stock > 0 ? 'in_stock' : 'sold_out',
+    };
+  });
+  const totalStock = variantList.reduce((n, v) => n + v.stock, 0);
+  return {
+    id: r.id,
+    name: r.name,
+    category: r.category,
+    ...publicBrandCategory(r),
+    imageUrl: primaryImageUrl(images),
+    images,
+    skinTypes: r.skin_types ?? [],
+    targetConcerns: r.target_concerns ?? [],
+    keyIngredients: r.key_ingredients ?? [],
+    description: r.description,
+    howToUse: r.how_to_use,
+    avoidWarnings: r.avoid_warnings,
+    priceMinor: Math.min(...variantList.map((v) => v.priceMinor)),
+    stock: totalStock,
+    availability: totalStock > 0 ? 'in_stock' : 'sold_out',
+    variants: variantList,
   };
 }
 
@@ -159,7 +307,7 @@ export async function listPublicProducts(
  * one). No priced variant -> variantId null, stock 0.
  * Assumes a tenant-context transaction.
  */
-export async function fetchAssistantProducts(client, shopId) {
+export async function fetchAssistantProducts(client, shopId, { publishedOnly = false } = {}) {
   const { rows } = await client.query(
     `SELECT sp.id,
             COALESCE(sp.display_name_override, sp.custom_name, cp.name) AS name,
@@ -180,9 +328,10 @@ export async function fetchAssistantProducts(client, shopId) {
          ON ib.shop_id = spv.shop_id
         AND ib.shop_product_variant_id = spv.id
       WHERE sp.shop_id = $1 AND sp.status = 'active'
+        AND ($2::boolean IS NOT TRUE OR sp.is_published)
       ORDER BY sp.created_at, spv.created_at
       LIMIT 200`,
-    [shopId],
+    [shopId, publishedOnly],
   );
   const byId = new Map();
   for (const r of rows) {
@@ -335,7 +484,8 @@ export async function placePublicOrder(client, { shop, body, now = new Date(), s
            ON pp.shop_id = spv.shop_id
           AND pp.shop_product_variant_id = spv.id
         WHERE spv.shop_id = $1 AND spv.id = $2
-          AND spv.status = 'active' AND sp.status = 'active'`,
+          AND spv.status = 'active' AND sp.status = 'active'
+          AND sp.is_published`,
       [shopId, variantId],
     );
     if (rows.length === 0) {

@@ -22,5 +22,6 @@
 | 14 | `0014_first_party_auth.sql` | 5374 | `daffa2fb053eaa34b1189eb3bc3234172f63df6e6bff277801090a12b695a5fc` |
 | 15 | `0015_hardening.sql` | 5847 | `47839014493375aaf31fa12b46dbd635439cc380c9a0ba800ef892939bcd4be0` |
 | 16 | `0016_members_platform.sql` | 5110 | `66ea456302237f29ac05038c4001684f560a81e2d4079523f4ae2400997c2eb2` |
+| 17 | `0017_catalog_images_visibility.sql` | 5359 | `157e9fae4e919a12988d8a83a5be92fab48953c6e182c74eb8a524e825501b4f` |
 
-Total: 16 migrations.
+Total: 17 migrations.

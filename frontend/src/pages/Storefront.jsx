@@ -17,6 +17,15 @@ import {
   IconCart, IconCheck, IconChevronRight, IconCopy, IconImage, IconMinus,
   IconPlus, IconSearch, IconSend, IconSparkles, IconStore, IconTrash, IconX,
 } from '../components/icons.jsx';
+import {
+  BrandCategoryChips, ImageGallery, Modal, SoldOutBadge,
+} from '../components/catalog-ui.jsx';
+import {
+  categoryEnum, categoryName, explicitSoldOut, isSoldOut, primaryImageUrl, productDescription,
+  productDisplayName, productFromResponse, productHowToUse, productImages,
+  productIngredients, productPriceMinor, productStock, productVariants,
+  productWarnings, productsFromResponse,
+} from '../lib/catalog.js';
 
 export { addToCart, cartCount, cartSubtotal, removeFromCart, setCartQuantity };
 
@@ -123,14 +132,60 @@ function fileToSlipDataUrl(file) {
 }
 
 function ProductImage({ product, className }) {
-  if (product.imageUrl) {
-    return <img src={product.imageUrl} alt="" loading="lazy" className={className} />;
+  const image = primaryImageUrl(product);
+  if (image) {
+    return <img src={image} alt="" loading="lazy" className={className} />;
   }
   return (
     <span className={`flex items-center justify-center bg-tint text-primary ${className}`}>
       <IconImage className="h-8 w-8" />
     </span>
   );
+}
+
+/**
+ * Selectable variants for a storefront product. List rows may be
+ * variant-level (variantId/variantName/priceMinor/stock on the row)
+ * or product-level with a variants array — normalize both, keeping
+ * the list row's variant first so its id stays addable to the cart.
+ */
+export function storefrontVariants(product) {
+  const variants = productVariants(product).filter((v) => v.id);
+  const rowVariantId = product?.variantId || product?.variant_id || null;
+  if (rowVariantId && !variants.some((v) => v.id === rowVariantId)) {
+    variants.unshift({
+      raw: product,
+      id: rowVariantId,
+      name: product.variantName || product.variant_name || '',
+      sku: product.sku || '',
+      priceMinor: productPriceMinor(product),
+      stock: productStock(product),
+      soldOut: isSoldOut(product),
+    });
+  }
+  return variants;
+}
+
+/** Cart-shaped product for a chosen variant (or the row itself). */
+export function toCartProduct(product, variant) {
+  const chosen = variant || storefrontVariants(product)[0] || null;
+  return {
+    id: product?.productId || product?.shopProductId || product?.id || null,
+    variantId: chosen?.id || product?.variantId || product?.variant_id || null,
+    name: productDisplayName(product),
+    variantName: chosen?.name || product?.variantName || product?.variant_name || '',
+    priceMinor: chosen?.priceMinor ?? productPriceMinor(product) ?? 0,
+    stock: chosen ? chosen.stock : productStock(product),
+    imageUrl: primaryImageUrl(product),
+  };
+}
+
+function categoryText(product, t) {
+  const named = categoryName(product);
+  if (named) return named;
+  const value = categoryEnum(product);
+  const label = CATEGORIES.find(([v]) => v === value)?.[1];
+  return label ? t(label) : '';
 }
 
 export default function Storefront() {
@@ -164,12 +219,36 @@ export default function Storefront() {
       items: fn(prev.slug === slug ? prev.items : loadCart(slug)),
     }));
   }, [slug]);
-  const add = useCallback((product) => updateCart((c) => addToCart(c, product)), [updateCart]);
+  const add = useCallback(
+    (product, quantity = 1) => updateCart((c) => addToCart(c, product, quantity)),
+    [updateCart]);
 
   const [view, setView] = useState('shop'); // shop | checkout | confirmed
   const [cartOpen, setCartOpen] = useState(false);
   const [advisorOpen, setAdvisorOpen] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
+  const [detail, setDetail] = useState(null); // {product, loading, error}
+
+  async function openDetail(product) {
+    setDetail({ product, loading: true, error: null });
+    const id = product.productId || product.shopProductId || product.id;
+    if (!id) {
+      setDetail({ product, loading: false, error: null });
+      return;
+    }
+    try {
+      const res = await api.get(
+        `/public/shops/${encodeURIComponent(slug)}/products/${encodeURIComponent(id)}`);
+      const full = productFromResponse(res);
+      setDetail((d) => (d && (d.product.id === product.id)
+        ? { product: { ...product, ...full }, loading: false, error: null }
+        : d));
+    } catch (err) {
+      setDetail((d) => (d && d.product.id === product.id
+        ? { ...d, loading: false, error: err }
+        : d));
+    }
+  }
 
   // Debounce search -> refetch page 1.
   useEffect(() => {
@@ -187,8 +266,8 @@ export default function Storefront() {
       .then((res) => {
         if (cancelled) return;
         setShop(res.shop);
-        setProducts(res.products || []);
-        setTotal(res.total ?? (res.products || []).length);
+        setProducts(productsFromResponse(res));
+        setTotal(res.total ?? productsFromResponse(res).length);
         setError(null);
       })
       .catch((err) => { if (!cancelled) setError(err); })
@@ -306,17 +385,38 @@ export default function Storefront() {
             {products.length > 0 && (
               <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
                 {products.map((p) => {
-                  const inCart = cartQuantityOf(cart, p.variantId);
-                  const atCap = p.stock != null && inCart >= p.stock;
-                  const tags = [...(p.skinTypes || []), ...(p.targetConcerns || [])].slice(0, 4);
+                  const cartProduct = toCartProduct(p);
+                  const inCart = cartProduct.variantId
+                    ? cartQuantityOf(cart, cartProduct.variantId) : 0;
+                  const stock = productStock(p);
+                  const soldOut = isSoldOut(p);
+                  const atCap = stock != null && inCart >= stock;
+                  const tags = [...(p.skinTypes || p.skin_types || []),
+                    ...(p.targetConcerns || p.target_concerns || [])].slice(0, 4);
+                  const name = productDisplayName(p);
                   return (
-                    <article key={p.variantId || p.id} className={`${cardCls} flex flex-col p-3`}>
-                      <ProductImage product={p}
-                        className="aspect-square w-full rounded-control object-cover" />
-                      <h2 className="mt-3 line-clamp-2 text-sm font-medium text-ink">{p.name}</h2>
-                      {p.variantName && (
-                        <p className="mt-0.5 truncate text-[13px] text-muted">{p.variantName}</p>
+                    <article key={cartProduct.variantId || p.id}
+                      className={`${cardCls} flex flex-col p-3`}>
+                      <button type="button" className="relative block w-full text-left"
+                        onClick={() => openDetail(p)}
+                        aria-label={`${t('အသေးစိတ် ကြည့်မယ်')} — ${name}`}>
+                        <ProductImage product={p}
+                          className="aspect-square w-full rounded-control object-cover" />
+                        {soldOut && (
+                          <SoldOutBadge className="absolute left-2 top-2 shadow-sm" />
+                        )}
+                        <span className="mt-3 line-clamp-2 block text-sm font-medium text-ink">
+                          {name}
+                        </span>
+                      </button>
+                      {cartProduct.variantName && (
+                        <p className="mt-0.5 truncate text-[13px] text-muted">
+                          {cartProduct.variantName}
+                        </p>
                       )}
+                      <div className="mt-1.5">
+                        <BrandCategoryChips product={p} categoryLabel={categoryText(p, t)} />
+                      </div>
                       {tags.length > 0 && (
                         <span className="mt-2 flex flex-wrap gap-1">
                           {tags.map((tag) => (
@@ -327,21 +427,29 @@ export default function Storefront() {
                         </span>
                       )}
                       <p className="mt-2 text-sm font-semibold text-ink">
-                        {formatMinor(p.priceMinor, currency)}
+                        {formatMinor(productPriceMinor(p), currency)}
                       </p>
                       <p className="text-[13px] text-muted">
-                        {t('လက်ကျန်')} {p.stock}
+                        {soldOut ? t('ကုန်သွားပြီ') : `${t('လက်ကျန်')} ${stock ?? '—'}`}
                         {inCart > 0 && ` · ${t('ခြင်းထဲမှာ')} ${inCart}`}
                       </p>
-                      <button
-                        type="button"
-                        className={`${btnCls} mt-3 w-full`}
-                        disabled={atCap || !p.variantId}
-                        onClick={() => add(p)}
-                      >
-                        <IconCart className="h-4 w-4" />
-                        {t('ခြင်းထဲ ထည့်မယ်')}
-                      </button>
+                      <div className="mt-3 flex gap-2">
+                        <button
+                          type="button"
+                          className={`${btnCls} min-w-0 flex-1`}
+                          disabled={soldOut || atCap || !cartProduct.variantId}
+                          onClick={() => add(cartProduct)}
+                        >
+                          <IconCart className="h-4 w-4 shrink-0" />
+                          <span className="truncate">
+                            {soldOut ? t('ကုန်သွားပြီ') : t('ခြင်းထဲ ထည့်မယ်')}
+                          </span>
+                        </button>
+                        <button type="button" className={`${btnGhostCls} shrink-0 px-3`}
+                          onClick={() => openDetail(p)}>
+                          {t('အသေးစိတ်')}
+                        </button>
+                      </div>
                     </article>
                   );
                 })}
@@ -368,6 +476,19 @@ export default function Storefront() {
           </>
         )}
       </main>
+
+      {detail && (
+        <ProductDetail
+          key={detail.product.id || detail.product.productId}
+          product={detail.product}
+          loading={detail.loading}
+          error={detail.error}
+          currency={currency}
+          cart={cart}
+          onAdd={add}
+          onClose={() => setDetail(null)}
+        />
+      )}
 
       {cartOpen && (
         <CartDrawer
@@ -399,6 +520,132 @@ export default function Storefront() {
         />
       )}
     </div>
+  );
+}
+
+function DetailSection({ title, children }) {
+  if (!children) return null;
+  return (
+    <div className="mt-4">
+      <h3 className="text-sm font-semibold text-ink">{title}</h3>
+      <div className="mt-1 whitespace-pre-line text-sm text-muted">{children}</div>
+    </div>
+  );
+}
+
+function ProductDetail({ product, loading, error, currency, cart, onAdd, onClose }) {
+  const { t } = useI18n();
+  const variants = storefrontVariants(product);
+  const [variantId, setVariantId] = useState(null);
+  const [quantity, setQuantity] = useState(1);
+  const [added, setAdded] = useState(false);
+  const selected = variants.find((v) => v.id === variantId)
+    || variants.find((v) => !v.soldOut)
+    || variants[0]
+    || null;
+  const name = productDisplayName(product, t('ပစ္စည်း အသေးစိတ်'));
+  const soldOut = explicitSoldOut(product) ?? (selected ? selected.soldOut : isSoldOut(product));
+  const stock = selected ? selected.stock : productStock(product);
+  const inCart = selected ? cartQuantityOf(cart, selected.id) : 0;
+  const remaining = stock == null ? null : Math.max(0, stock - inCart);
+  const tags = [...(product.skinTypes || product.skin_types || []),
+    ...(product.targetConcerns || product.target_concerns || [])];
+
+  function chooseVariant(variant) {
+    setVariantId(variant.id);
+    setQuantity(1);
+    setAdded(false);
+  }
+
+  return (
+    <Modal title={name} onClose={onClose}>
+      <div className="relative">
+        <ImageGallery images={productImages(product)} name={name} />
+        {soldOut && <SoldOutBadge className="absolute left-3 top-3 shadow-sm" />}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <BrandCategoryChips product={product} categoryLabel={categoryText(product, t)} />
+        {tags.map((tag) => (
+          <span key={tag} className={`${chipCls} bg-tint text-primary`}>
+            {tagLabel(t, tag)}
+          </span>
+        ))}
+      </div>
+      {loading && <Loading />}
+      {error && (
+        <p className="mt-3 text-sm text-warning">
+          {t('အသေးစိတ် ဖတ်လို့မရပါ — အခြေခံအချက်အလက်ပဲ ပြထားပါတယ်')}
+        </p>
+      )}
+      <DetailSection title={t('ဖော်ပြချက်')}>{productDescription(product)}</DetailSection>
+      <DetailSection title={t('အဓိကပါဝင်ပစ္စည်း')}>
+        {productIngredients(product).join(', ')}
+      </DetailSection>
+      <DetailSection title={t('အသုံးပြုနည်း')}>{productHowToUse(product)}</DetailSection>
+      <DetailSection title={t('သတိပြုရန်')}>{productWarnings(product)}</DetailSection>
+
+      <div className="mt-5 border-t border-line pt-4">
+        {variants.length > 1 && (
+          <>
+            <p className="text-sm font-semibold text-ink">{t('Variant ရွေးပါ')}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {variants.map((v) => (
+                <button key={v.id} type="button" disabled={v.soldOut}
+                  aria-pressed={selected?.id === v.id}
+                  onClick={() => chooseVariant(v)}
+                  className={`min-h-11 rounded-control border px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40 ${
+                    selected?.id === v.id
+                      ? 'border-brand bg-tint font-medium text-primary'
+                      : 'border-line bg-surface text-ink'}`}>
+                  {v.name || 'Variant'}
+                  {v.priceMinor !== null && ` · ${formatMinor(v.priceMinor, currency)}`}
+                  {v.soldOut && ` · ${t('ကုန်သွားပြီ')}`}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-lg font-semibold text-ink">
+              {formatMinor(selected?.priceMinor ?? productPriceMinor(product), currency)}
+            </p>
+            <p className="text-[13px] text-muted">
+              {soldOut ? t('ကုန်သွားပြီ') : `${t('လက်ကျန်')} ${stock ?? '—'}`}
+              {inCart > 0 && ` · ${t('ခြင်းထဲမှာ')} ${inCart}`}
+            </p>
+          </div>
+          <div className="flex items-center gap-2" aria-label={t('အရေအတွက်')}>
+            <button type="button" aria-label="-" className={`${btnGhostCls} h-10 w-10 px-0`}
+              disabled={soldOut || quantity <= 1}
+              onClick={() => { setQuantity((q) => Math.max(1, q - 1)); setAdded(false); }}>
+              <IconMinus className="h-4 w-4" />
+            </button>
+            <span className="min-w-8 text-center text-sm font-medium">{quantity}</span>
+            <button type="button" aria-label="+" className={`${btnGhostCls} h-10 w-10 px-0`}
+              disabled={soldOut || (remaining !== null && quantity >= remaining)}
+              onClick={() => { setQuantity((q) => q + 1); setAdded(false); }}>
+              <IconPlus className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+        <button type="button" className={`${btnCls} mt-4 w-full`}
+          disabled={soldOut || !selected || (remaining !== null && remaining <= 0)}
+          onClick={() => {
+            onAdd(toCartProduct(product, selected), quantity);
+            setAdded(true);
+          }}>
+          <IconCart className="h-4 w-4" />
+          {soldOut ? t('ကုန်သွားပြီ') : t('ခြင်းထဲ ထည့်မယ်')}
+        </button>
+        {added && (
+          <p className="mt-2 flex items-center gap-1.5 text-sm text-success">
+            <IconCheck className="h-4 w-4" />
+            {t('ခြင်းထဲ ထည့်ပြီးပြီ')}
+          </p>
+        )}
+      </div>
+    </Modal>
   );
 }
 
@@ -760,30 +1007,36 @@ function Advisor({ slug, currency, cart, onAdd, onClose }) {
                 {m.products?.length > 0 && (
                   <div className="mt-3 space-y-2">
                     {m.products.map((p) => {
-                      const inCart = p.variantId ? cartQuantityOf(cart, p.variantId) : 0;
-                      const atCap = p.stock != null && inCart >= p.stock;
+                      const cartProduct = toCartProduct(p);
+                      const stock = productStock(p);
+                      const soldOut = isSoldOut(p);
+                      const inCart = cartProduct.variantId
+                        ? cartQuantityOf(cart, cartProduct.variantId) : 0;
+                      const atCap = stock != null && inCart >= stock;
                       return (
-                        <div key={p.variantId || p.id}
+                        <div key={cartProduct.variantId || p.id}
                           className="flex items-center gap-3 rounded-card border border-line bg-surface p-2.5">
                           <ProductImage product={p}
                             className="h-14 w-14 shrink-0 rounded-control object-cover" />
                           <div className="min-w-0 flex-1">
-                            <p className="truncate font-medium text-ink">{p.name}</p>
+                            <p className="truncate font-medium text-ink">
+                              {productDisplayName(p)}
+                            </p>
                             <p className="font-semibold text-ink">
-                              {formatMinor(p.priceMinor, currency)}
-                              {p.stock != null && (
-                                <span className="font-normal text-muted">
-                                  {' '}· {t('လက်ကျန်')} {p.stock}
-                                </span>
-                              )}
+                              {formatMinor(productPriceMinor(p), currency)}
+                              <span className="font-normal text-muted">
+                                {' '}· {soldOut
+                                  ? t('ကုန်သွားပြီ')
+                                  : stock != null ? `${t('လက်ကျန်')} ${stock}` : ''}
+                              </span>
                             </p>
                           </div>
-                          {p.variantId && (
-                            <button type="button" disabled={atCap}
+                          {cartProduct.variantId && (
+                            <button type="button" disabled={soldOut || atCap}
                               className={`${btnCls} h-9 min-h-9 shrink-0 px-3 text-[13px]`}
-                              onClick={() => onAdd(p)}>
+                              onClick={() => onAdd(cartProduct)}>
                               <IconCart className="h-4 w-4" />
-                              {t('ခြင်းထဲ ထည့်မယ်')}
+                              {soldOut ? t('ကုန်သွားပြီ') : t('ခြင်းထဲ ထည့်မယ်')}
                             </button>
                           )}
                         </div>

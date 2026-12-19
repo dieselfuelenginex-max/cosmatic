@@ -25,6 +25,7 @@ import { validateSlipDataUrl } from '../storage/slip-storage.js';
 import {
   resolvePublicShop,
   listPublicProducts,
+  getPublicProductDetail,
   placePublicOrder,
   fetchAssistantProducts,
   normalizePaymentInfo,
@@ -98,6 +99,7 @@ const shopProductBody = z
     keyIngredients: stringList,
     howToUse: z.string().max(2000).optional(),
     avoidWarnings: z.string().max(2000).optional(),
+    isPublished: z.boolean().optional(),
     variants: z
       .array(
         z
@@ -361,6 +363,27 @@ export function registerRoutes(app, ctx) {
     }),
   );
 
+  app.get(
+    '/public/shops/:slug/products/:id',
+    handler(async (req) => {
+      const shop = await publicShopOr404(req.params.slug);
+      if (!uuid.safeParse(req.params.id).success) {
+        throw new HttpError('NOT_FOUND', 'product not found');
+      }
+      const product = await withTenantContext(
+        pool,
+        { shopId: shop.id },
+        (client) =>
+          getPublicProductDetail(client, {
+            shopId: shop.id,
+            productId: req.params.id,
+          }),
+      );
+      if (!product) throw new HttpError('NOT_FOUND', 'product not found');
+      return { shop: publicShopView(shop), product };
+    }),
+  );
+
   app.post(
     '/public/shops/:slug/orders',
     handler(async (req) => {
@@ -440,7 +463,7 @@ export function registerRoutes(app, ctx) {
       const products = await withTenantContext(
         pool,
         { shopId: shop.id },
-        (client) => fetchAssistantProducts(client, shop.id),
+        (client) => fetchAssistantProducts(client, shop.id, { publishedOnly: true }),
       );
       // No AI provider configured: deterministic rule-based reply.
       return buildAssistantReplyWithProvider(
@@ -482,23 +505,101 @@ export function registerRoutes(app, ctx) {
   app.get(
     '/products',
     userRoute(async (client, { req }) => {
-      const { limit, offset } = parse(pagination, req.query);
+      const { limit, offset, search, brandId, categoryId, shopId } = parse(
+        pagination.extend({
+          search: z.string().min(1).max(100).optional(),
+          brandId: uuid.optional(),
+          categoryId: uuid.optional(),
+          shopId: uuid.optional(),
+        }),
+        req.query,
+      );
+      if (shopId) {
+        // alreadyAdded needs tenant context for that shop (RLS);
+        // membership is validated first, non-member -> 404.
+        await client.query(`SELECT set_config('app.shop_id', $1, true)`, [shopId]);
+        const member = await client.query(
+          `SELECT role FROM shop_members
+            WHERE shop_id = $1 AND user_id = $2 AND status = 'active'`,
+          [shopId, req.user.id],
+        );
+        if (member.rows.length === 0) {
+          throw new HttpError('NOT_FOUND', 'shop not found');
+        }
+      }
+      const pattern = search
+        ? `%${search.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`
+        : null;
+      const where = `
+          WHERE p.status = 'active'
+            AND ($1::uuid IS NULL OR p.brand_id = $1)
+            AND ($2::uuid IS NULL OR p.category_id = $2)
+            AND ($3::text IS NULL
+                 OR p.name ILIKE $3 ESCAPE '\\'
+                 OR p.name_my ILIKE $3 ESCAPE '\\'
+                 OR b.name ILIKE $3 ESCAPE '\\')`;
+      const count = await client.query(
+        `SELECT count(*)::int AS total
+           FROM products p
+           LEFT JOIN brands b ON b.id = p.brand_id
+           ${where}`,
+        [brandId ?? null, categoryId ?? null, pattern],
+      );
       const { rows } = await client.query(
         `SELECT p.id, p.name, p.name_my, p.description, p.status,
                 p.category_id, p.brand_id,
+                CASE WHEN b.id IS NULL THEN NULL ELSE
+                  json_build_object('id', b.id, 'name', b.name, 'slug', b.slug)
+                END AS brand,
+                CASE WHEN cat.id IS NULL THEN NULL ELSE
+                  json_build_object('id', cat.id, 'name', cat.name, 'slug', cat.slug)
+                END AS category,
+                ($4::uuid IS NOT NULL AND EXISTS (
+                  SELECT 1 FROM shop_products sp
+                   WHERE sp.shop_id = $4 AND sp.central_product_id = p.id
+                )) AS already_added,
+                (SELECT sp.id FROM shop_products sp
+                  WHERE $4::uuid IS NOT NULL
+                    AND sp.shop_id = $4 AND sp.central_product_id = p.id
+                  LIMIT 1) AS shop_product_id,
+                COALESCE((
+                  SELECT json_build_object(
+                           'id', pi.id, 'url', pi.url,
+                           'altText', pi.alt_text,
+                           'displayOrder', pi.display_order,
+                           'isPrimary', pi.is_primary)
+                    FROM product_images pi
+                   WHERE pi.product_id = p.id
+                     AND pi.status = 'published' AND pi.url IS NOT NULL
+                   ORDER BY pi.is_primary DESC, pi.display_order, pi.created_at
+                   LIMIT 1
+                ), NULL) AS primary_image,
                 COALESCE(json_agg(
                   json_build_object('id', v.id, 'name', v.name, 'sku', v.sku)
                   ORDER BY v.name
                 ) FILTER (WHERE v.id IS NOT NULL), '[]') AS variants
            FROM products p
+           LEFT JOIN brands b ON b.id = p.brand_id
+           LEFT JOIN categories cat ON cat.id = p.category_id
            LEFT JOIN product_variants v
              ON v.product_id = p.id AND v.status = 'active'
-          WHERE p.status = 'active'
-          GROUP BY p.id
-          ORDER BY p.name LIMIT $1 OFFSET $2`,
-        [limit, offset],
+          ${where}
+          GROUP BY p.id, b.id, cat.id
+          ORDER BY p.name LIMIT $5 OFFSET $6`,
+        [brandId ?? null, categoryId ?? null, pattern, shopId ?? null, limit, offset],
       );
-      return { products: rows };
+      return {
+        products: rows.map((r) => ({
+          ...r,
+          alreadyAdded: r.already_added,
+          shopProductId: r.shop_product_id,
+          primaryImage: r.primary_image,
+          imageUrl: r.primary_image?.url ?? null,
+        })),
+        total: count.rows[0].total,
+        limit,
+        offset,
+      };
     }),
   );
 
@@ -511,6 +612,19 @@ export function registerRoutes(app, ctx) {
         assertWithinLimit(c.subscription, 'products');
 
         if (body.centralProductId) {
+          const existing = await client.query(
+            `SELECT id, status FROM shop_products
+              WHERE shop_id = $1 AND central_product_id = $2`,
+            [c.shopId, body.centralProductId],
+          );
+          if (existing.rows.length > 0) {
+            throw new HttpError(
+              'ALREADY_ADDED',
+              existing.rows[0].status === 'archived'
+                ? 'this product was already added to your shop and archived; restore it instead of adding it again'
+                : 'this product is already added to your shop',
+            );
+          }
           const product = await client.query(
             `SELECT id FROM products WHERE id = $1 AND status = 'active'`,
             [body.centralProductId],
@@ -544,7 +658,9 @@ export function registerRoutes(app, ctx) {
           );
         }
 
-        const { product, variants } = await createShopProduct(client, {
+        let createdProduct;
+        try {
+          createdProduct = await createShopProduct(client, {
           shopId: c.shopId,
           userId: c.userId,
           centralProductId: body.centralProductId ?? null,
@@ -557,9 +673,24 @@ export function registerRoutes(app, ctx) {
           targetConcerns: body.targetConcerns ?? null,
           keyIngredients: body.keyIngredients ?? null,
           howToUse: body.howToUse ?? null,
-          avoidWarnings: body.avoidWarnings ?? null,
-          variants: body.variants,
-        });
+            avoidWarnings: body.avoidWarnings ?? null,
+            isPublished: body.isPublished ?? true,
+            variants: body.variants,
+          });
+        } catch (err) {
+          // Race with a concurrent duplicate select.
+          if (
+            err?.code === '23505' &&
+            String(err.constraint ?? '').includes('central')
+          ) {
+            throw new HttpError(
+              'ALREADY_ADDED',
+              'this product is already added to your shop',
+            );
+          }
+          throw err;
+        }
+        const { product, variants } = createdProduct;
         await audit(client, c, 'shop_product.create', 'shop_product', product.id, {
           centralProductId: body.centralProductId ?? null,
           customName: body.customName ?? null,
@@ -573,14 +704,34 @@ export function registerRoutes(app, ctx) {
   app.get(
     '/shops/:shopId/products',
     shopRoute(async (client, c) => {
-      const { limit, offset } = parse(pagination, c.req.query);
+      const { limit, offset, status } = parse(
+        pagination.extend({
+          status: z.enum(['active', 'inactive', 'archived', 'all']).optional(),
+        }),
+        c.req.query,
+      );
       const { rows } = await client.query(
         `SELECT sp.id, sp.central_product_id, sp.custom_name,
-                sp.custom_description, sp.display_name_override, sp.status,
+                sp.custom_description, sp.display_name_override,
+                sp.description_override, sp.status, sp.is_published,
                 sp.category, sp.image_url, sp.skin_types,
                 sp.target_concerns, sp.key_ingredients,
                 sp.how_to_use, sp.avoid_warnings,
                 cp.name AS central_name,
+                b.name AS brand_name, cat.name AS central_category_name,
+                COALESCE((
+                  SELECT json_agg(
+                           json_build_object(
+                             'id', spi.id, 'url', spi.url,
+                             'altText', spi.alt_text,
+                             'displayOrder', spi.display_order,
+                             'isPrimary', spi.is_primary,
+                             'status', spi.status)
+                           ORDER BY spi.display_order, spi.created_at)
+                    FROM shop_product_images spi
+                   WHERE spi.shop_id = sp.shop_id
+                     AND spi.shop_product_id = sp.id
+                ), '[]') AS images,
                 COALESCE(json_agg(
                   json_build_object(
                     'id', spv.id,
@@ -593,6 +744,8 @@ export function registerRoutes(app, ctx) {
                 ) FILTER (WHERE spv.id IS NOT NULL), '[]') AS variants
            FROM shop_products sp
            LEFT JOIN products cp ON cp.id = sp.central_product_id
+           LEFT JOIN brands b ON b.id = cp.brand_id
+           LEFT JOIN categories cat ON cat.id = cp.category_id
            LEFT JOIN shop_product_variants spv
              ON spv.shop_id = sp.shop_id AND spv.shop_product_id = sp.id
             AND spv.status = 'active'
@@ -602,10 +755,12 @@ export function registerRoutes(app, ctx) {
            LEFT JOIN inventory_balances ib
              ON ib.shop_id = spv.shop_id
             AND ib.shop_product_variant_id = spv.id
-          WHERE sp.shop_id = $1 AND sp.status = 'active'
-          GROUP BY sp.id, cp.name
+          WHERE sp.shop_id = $1
+            AND ($4::text IS NULL OR $4 = 'all' OR sp.status = $4)
+            AND ($4::text IS NOT NULL OR sp.status = 'active')
+          GROUP BY sp.id, cp.name, b.name, cat.name
           ORDER BY sp.created_at LIMIT $2 OFFSET $3`,
-        [c.shopId, limit, offset],
+        [c.shopId, limit, offset, status ?? null],
       );
       const products = rows.map((r) => {
         const variants = r.variants.map((v) => ({
@@ -615,6 +770,10 @@ export function registerRoutes(app, ctx) {
         }));
         return {
           ...r,
+          isPublished: r.is_published,
+          source: r.central_product_id ? 'platform' : 'custom',
+          brandName: r.brand_name,
+          categoryName: r.central_category_name ?? r.category,
           variants,
           // Convenience for list/assistant UIs: first variant price,
           // total stock across variants.

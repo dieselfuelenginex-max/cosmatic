@@ -13,7 +13,7 @@ export async function createShopProduct(client, input) {
     customDescription = null, displayNameOverride = null,
     category = null, imageUrl = null, skinTypes = null,
     targetConcerns = null, keyIngredients = null, howToUse = null,
-    avoidWarnings = null, variants,
+    avoidWarnings = null, isPublished = true, variants,
   } = input;
 
   const product = await client.query(
@@ -21,15 +21,15 @@ export async function createShopProduct(client, input) {
        (shop_id, central_product_id, display_name_override,
         custom_name, custom_description, created_by_user_id,
         category, image_url, skin_types, target_concerns,
-        key_ingredients, how_to_use, avoid_warnings)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+        key_ingredients, how_to_use, avoid_warnings, is_published)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
      RETURNING id, central_product_id, custom_name, status,
                category, image_url, skin_types, target_concerns,
-               key_ingredients, how_to_use, avoid_warnings`,
+               key_ingredients, how_to_use, avoid_warnings, is_published`,
     [
       shopId, centralProductId, displayNameOverride, customName,
       customDescription, userId, category, imageUrl, skinTypes,
-      targetConcerns, keyIngredients, howToUse, avoidWarnings,
+      targetConcerns, keyIngredients, howToUse, avoidWarnings, isPublished,
     ],
   );
   const productId = product.rows[0].id;

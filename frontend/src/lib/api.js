@@ -48,6 +48,9 @@ const CODE_MESSAGES_MY = {
   EMAIL_NOT_VERIFIED: 'Email အတည်ပြုရန် လိုအပ်ပါတယ်',
   TOKEN_EXPIRED: 'လင့်ခ် သက်တမ်းကုန်သွားပြီ၊ အသစ် တောင်းပေးပါ',
   TOKEN_INVALID: 'လင့်ခ် မမှန်ပါ သို့မဟုတ် သုံးပြီးသားဖြစ်နေတယ်',
+  ALREADY_ADDED: 'ဒီပစ္စည်းကို ဆိုင်ထဲ ထည့်ပြီးသားပါ',
+  STORAGE_NOT_CONFIGURED: 'ပုံ upload စနစ် မသတ်မှတ်ရသေးပါ — ပုံ URL ဖြင့် ထည့်ပါ',
+  IMAGE_LIMIT_EXCEEDED: 'ပုံ အများဆုံး ၈ ပုံသာ ထည့်နိုင်ပါတယ်',
 };
 
 /** Pure: backend error body + status -> Burmese-first readable message. */

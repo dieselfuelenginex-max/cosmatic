@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   check,
   foreignKey,
@@ -81,6 +82,10 @@ export const products = pgTable(
   (t) => [
     index('products_category_idx').on(t.categoryId),
     index('products_brand_idx').on(t.brandId),
+    index('products_brand_status_idx').on(t.brandId, t.status),
+    index('products_category_status_idx').on(t.categoryId, t.status),
+    // products_name_trgm_idx (0017) is a GIN pg_trgm index created
+    // by migration SQL only; Drizzle schema does not model it.
     index('products_status_idx').on(t.status),
     check('products_status_check', sql`${t.status} IN ('draft', 'active', 'archived')`),
   ],
@@ -153,11 +158,19 @@ export const productImages = pgTable(
       .notNull()
       .references(() => products.id, { onDelete: 'restrict' }),
     productVariantId: uuid('product_variant_id'),
-    objectKey: text('object_key').notNull().unique(),
+    // NULL for URL-added images (0017); unique when present.
+    objectKey: text('object_key').unique(),
+    url: text('url'),
     altText: text('alt_text'),
     displayOrder: integer('display_order').notNull().default(0),
     isPrimary: boolean('is_primary').notNull().default(false),
+    width: integer('width'),
+    height: integer('height'),
+    contentType: text('content_type'),
+    byteSize: bigint('byte_size', { mode: 'number' }),
+    status: text('status').notNull().default('published'),
     createdAt: ts('created_at'),
+    updatedAt: ts('updated_at'),
   },
   (t) => [
     foreignKey({
@@ -169,5 +182,15 @@ export const productImages = pgTable(
       .on(t.productId)
       .where(sql`${t.isPrimary}`),
     index('product_images_product_idx').on(t.productId),
+    check(
+      'product_images_status_check',
+      sql`${t.status} IN ('draft', 'published')`,
+    ),
+    check('product_images_width_check', sql`${t.width} IS NULL OR ${t.width} > 0`),
+    check('product_images_height_check', sql`${t.height} IS NULL OR ${t.height} > 0`),
+    check(
+      'product_images_byte_size_check',
+      sql`${t.byteSize} IS NULL OR ${t.byteSize} >= 0`,
+    ),
   ],
 );
