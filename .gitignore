@@ -2,6 +2,15 @@ node_modules/
 .env
 .env.*
 !.env.example
+.envrc
 coverage/
 *.log
 dist/
+.vite/
+.DS_Store
+# Local database dumps / backups must never be committed
+# (migrations/*.sql are source and stay tracked).
+*.dump
+*.sql.gz
+backups/
+.staging-credentials.txt
