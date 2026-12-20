@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+/** DEPRECATED (BE-11): prefer scripts/migrate-ledger.js — this
+ *  script has no ledger/checksum/incremental apply. Kept for
+ *  fresh-empty-database bootstrap reference only. */
 /** Apply migrations/*.sql in order via DATABASE_MIGRATION_URL (direct).
  *  Idempotent guard: refuses if public tables already exist (use --force
  *  only for a known-empty database). Never prints the connection string. */

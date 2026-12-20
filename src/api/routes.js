@@ -75,7 +75,7 @@ import { buildAssistantReplyWithProvider } from '../services/assistant.js';
 const uuid = z.string().uuid();
 const pagination = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
-  offset: z.coerce.number().int().min(0).default(0),
+  offset: z.coerce.number().int().min(0).max(10000).default(0),
 });
 const slug = z
   .string()
@@ -100,7 +100,7 @@ const shopProductBody = z
     category: z
       .enum(['cleanser', 'serum', 'moisturizer', 'sunscreen', 'makeup', 'other'])
       .optional(),
-    imageUrl: z.string().url().max(2000).optional(),
+    imageUrl: z.string().url().max(2000).refine((u) => /^https?:\/\//i.test(u), 'imageUrl must be http(s)').optional(),
     skinTypes: stringList,
     targetConcerns: stringList,
     keyIngredients: stringList,
@@ -1473,7 +1473,7 @@ export function registerRoutes(app, ctx) {
     shopRoute(async (client, c) => {
       const { rows } = await client.query(
         `SELECT id, name, direction, status FROM financial_categories
-          WHERE shop_id = $1 AND status = 'active' ORDER BY name`,
+          WHERE shop_id = $1 AND status = 'active' ORDER BY name LIMIT 500`,
         [c.shopId],
       );
       return { categories: rows };

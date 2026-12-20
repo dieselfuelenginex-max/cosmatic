@@ -11,6 +11,7 @@ import { registerShopExtrasRoutes } from './api/shop-extras-routes.js';
 import { registerCatalogRoutes } from './api/catalog-routes.js';
 import { sendError } from './api/http.js';
 import { createCorsMiddleware, parseCorsOrigins } from './api/cors.js';
+import { createSecurityHeaders } from './api/security-headers.js';
 
 /**
  * Express app factory.
@@ -37,6 +38,7 @@ export function createApp(deps = {}) {
   );
   // CORS first: preflight carries no cookie and must be answered
   // before auth.
+  app.use(createSecurityHeaders({ nodeEnv: deps.auth?.nodeEnv ?? process.env.NODE_ENV ?? 'development' }));
   app.use(createCorsMiddleware(allowedOrigins));
   // 8mb: public orders carry a payment-slip data URL (<=2MB
   // decoded) and product-image uploads carry base64 (<=5MB

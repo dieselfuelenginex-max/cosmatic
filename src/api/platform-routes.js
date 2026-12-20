@@ -28,7 +28,7 @@ export { PLATFORM_PERMISSION_MATRIX } from '../services/platform-admin.js';
 const uuid = z.string().uuid();
 const pagination = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
-  offset: z.coerce.number().int().min(0).default(0),
+  offset: z.coerce.number().int().min(0).max(10000).default(0),
 });
 const slug = z
   .string()

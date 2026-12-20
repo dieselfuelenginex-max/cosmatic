@@ -181,7 +181,7 @@ export async function listMembers(client, { shopId, actorRole }) {
       `SELECT id, email, role, status, expires_at, created_at
          FROM shop_invites
         WHERE shop_id = $1 AND status = 'pending' AND expires_at > now()
-        ORDER BY created_at`,
+        ORDER BY created_at LIMIT 200`,
       [shopId],
     );
     invites = result.rows;

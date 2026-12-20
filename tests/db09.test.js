@@ -30,6 +30,7 @@ const ALL_MIGRATIONS = [
   '0016_members_platform.sql',
   '0017_catalog_images_visibility.sql',
   '0018_mfa_lockout_recovery.sql',
+  '0019_migration_ledger.sql',
 ];
 const SLICE12 = ALL_MIGRATIONS.slice(0, 8);
 const SLICE3 = ALL_MIGRATIONS.slice(8);
@@ -76,18 +77,18 @@ async function asApp(db, context, fn) {
 }
 
 describe('DB-09 clean install', () => {
-  it('fresh database + all migrations = exactly 44 tables, RLS forced on all', async () => {
+  it('fresh database + all migrations = exactly 45 tables (44 app + migration ledger), RLS forced on all', async () => {
     const db = new PGlite();
     await applyMigrations(db, ALL_MIGRATIONS);
     const tables = await tableNames(db);
-    expect(tables).toHaveLength(44);
+    expect(tables).toHaveLength(45);
     const { rows } = await db.query(
       `SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
          FROM pg_class c
          JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = 'public' AND c.relkind = 'r'`,
     );
-    expect(rows).toHaveLength(44);
+    expect(rows).toHaveLength(45);
     for (const row of rows) {
       expect(row.relrowsecurity, row.relname).toBe(true);
       expect(row.relforcerowsecurity, row.relname).toBe(true);
@@ -117,7 +118,7 @@ describe('DB-09 upgrade path', () => {
                 100000, 0, 100000, '${USER_A}');
     `);
     await applyMigrations(db, SLICE3);
-    expect(await tableNames(db)).toHaveLength(44);
+    expect(await tableNames(db)).toHaveLength(45);
     const { rows } = await db.query(
       `SELECT (SELECT count(*)::int FROM shops) AS shops,
               (SELECT count(*)::int FROM products) AS products,

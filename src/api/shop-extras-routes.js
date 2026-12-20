@@ -25,15 +25,18 @@ const audit = (client, c, action, entityType, entityId, afterData) =>
 const uuid = z.string().uuid();
 const pagination = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
-  offset: z.coerce.number().int().min(0).default(0),
+  offset: z.coerce.number().int().min(0).max(10000).default(0),
 });
 // Accept a full ISO datetime or a plain YYYY-MM-DD date.
 const dateInput = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}([T ].*)?$/, 'expected ISO date or datetime')
-  .transform((value) => {
+  .transform((value, ctx) => {
     const date = new Date(value.length === 10 ? `${value}T00:00:00Z` : value);
-    if (Number.isNaN(date.getTime())) throw new Error('invalid date');
+    if (Number.isNaN(date.getTime())) {
+      ctx.addIssue({ code: 'custom', message: 'invalid date' });
+      return z.NEVER;
+    }
     return date.toISOString();
   });
 
@@ -84,7 +87,7 @@ export function registerShopExtrasRoutes(app, ctx) {
                 address_text, is_default, created_at, updated_at
            FROM customer_addresses
           WHERE shop_id = $1 AND customer_id = $2
-          ORDER BY is_default DESC, created_at`,
+          ORDER BY is_default DESC, created_at LIMIT 100`,
         [c.shopId, customerId],
       );
       return { addresses: rows };

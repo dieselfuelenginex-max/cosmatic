@@ -823,7 +823,7 @@ export async function getProductDetail(client, { id }) {
   const { rows } = await client.query(`SELECT * FROM products WHERE id = $1`, [id]);
   if (rows.length === 0) throw new ServiceError('NOT_FOUND', 'product not found');
   const variants = await client.query(
-    `SELECT * FROM product_variants WHERE product_id = $1 ORDER BY name`,
+    `SELECT * FROM product_variants WHERE product_id = $1 ORDER BY name LIMIT 500`,
     [id],
   );
   const ingredients = await client.query(
@@ -967,7 +967,7 @@ export async function listPlans(client) {
   const { rows } = await client.query(
     `SELECT id, code, name, price_minor::bigint AS price_minor,
             currency_code, billing_period, limits, status, created_at, updated_at
-       FROM subscription_plans ORDER BY price_minor, code`,
+       FROM subscription_plans ORDER BY price_minor, code LIMIT 100`,
   );
   return { plans: rows.map(planView) };
 }

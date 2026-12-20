@@ -30,7 +30,7 @@ import {
 const uuid = z.string().uuid();
 const imageStatus = z.enum(['draft', 'published']);
 const urlImageBody = z.object({
-  url: z.string().url().max(2000),
+  url: z.string().url().max(2000).refine((u) => /^https?:\/\//i.test(u), 'url must be http(s)'),
   altText: z.string().max(500).optional(),
   isPrimary: z.boolean().optional(),
   displayOrder: z.number().int().min(0).max(1000).optional(),
@@ -72,7 +72,7 @@ const patchShopProductBody = z
       .enum(['cleanser', 'serum', 'moisturizer', 'sunscreen', 'makeup', 'other'])
       .nullable()
       .optional(),
-    imageUrl: z.string().url().max(2000).nullable().optional(),
+    imageUrl: z.string().url().max(2000).refine((u) => /^https?:\/\//i.test(u), 'imageUrl must be http(s)').nullable().optional(),
     skinTypes: stringList.nullable().optional(),
     targetConcerns: stringList.nullable().optional(),
     keyIngredients: stringList.nullable().optional(),

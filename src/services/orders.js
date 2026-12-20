@@ -470,8 +470,9 @@ export async function transitionOrderStatus(
  * reverses not-yet-reversed sale movements, so concurrent or
  * repeated calls (and a race with owner confirm/cancel) can never
  * double-release. Idempotent: a second call releases nothing.
- * No scheduler yet — invoked via the owner endpoint
- * POST /shops/:shopId/orders/release-expired. With shopId null the
+ * Invoked by the reservation-expiry scheduler
+ * (src/jobs/reservation-expiry.js, cross-shop) and the owner
+ * endpoint POST /shops/:shopId/orders/release-expired. With shopId null the
  * caller must run in platform context (cross-shop sweep); the
  * owner endpoint always passes its shopId.
  */
@@ -492,7 +493,7 @@ export async function releaseExpiredReservations(
       ORDER BY reserved_until
       LIMIT $3
       FOR UPDATE SKIP LOCKED`,
-    [now.toISOString(), shopId, limit],
+    [now.toISOString(), shopId, Math.min(500, Math.max(1, Math.floor(limit) || 100))],
   );
 
   const released = [];

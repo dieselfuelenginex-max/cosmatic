@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+/** DEPRECATED (BE-11): prefer scripts/migrate-ledger.js — this
+ *  script has no ledger/checksum/incremental apply. Kept for
+ *  fresh-empty-database bootstrap reference only. */
 /** Apply migrations to Neon over its HTTPS SQL endpoint (for networks
  *  where direct 5432 is unavailable). Each file = one batch transaction.
  *  Splits statements respecting 'strings', -- comments and $tag$ bodies.
