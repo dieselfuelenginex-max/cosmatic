@@ -305,7 +305,7 @@ export default function Storefront() {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-20 border-b border-line bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-3">
+        <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:gap-3 sm:px-5">
           <div className="min-w-0 flex-1">
             <p className={eyebrowCls}>COSMATIC</p>
             <h1 className="truncate text-lg font-semibold leading-tight text-ink">{shop.name}</h1>
@@ -327,7 +327,7 @@ export default function Storefront() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-5 pb-28 pt-5">
+      <main className="mx-auto max-w-6xl px-4 pb-32 pt-5 sm:px-5">
         {view === 'confirmed' && confirmation ? (
           <Confirmation
             order={confirmation}
@@ -358,15 +358,15 @@ export default function Storefront() {
                 onChange={(e) => setSearchInput(e.target.value)}
               />
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="-mx-4 mt-3 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
               {[['', 'အမျိုးအစား အားလုံး'], ...CATEGORIES].map(([value, label]) => (
                 <button
                   key={value || 'all'}
                   type="button"
                   onClick={() => { setCategory(value); setPage(1); }}
                   className={category === value
-                    ? 'min-h-10 whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-[13px] font-medium text-white'
-                    : 'min-h-10 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] text-muted'}
+                    ? 'min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-[13px] font-medium text-white'
+                    : 'min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] text-muted'}
                 >
                   {t(label)}
                 </button>
@@ -383,7 +383,7 @@ export default function Storefront() {
               <Empty text={t('ရှာတွေ့တဲ့ ပစ္စည်း မရှိပါ')} />
             )}
             {products.length > 0 && (
-              <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+              <div className="mt-4 grid grid-cols-2 items-stretch gap-3 md:grid-cols-3 lg:grid-cols-4">
                 {products.map((p) => {
                   const cartProduct = toCartProduct(p);
                   const inCart = cartProduct.variantId
@@ -392,11 +392,11 @@ export default function Storefront() {
                   const soldOut = isSoldOut(p);
                   const atCap = stock != null && inCart >= stock;
                   const tags = [...(p.skinTypes || p.skin_types || []),
-                    ...(p.targetConcerns || p.target_concerns || [])].slice(0, 4);
+                    ...(p.targetConcerns || p.target_concerns || [])].slice(0, 3);
                   const name = productDisplayName(p);
                   return (
                     <article key={cartProduct.variantId || p.id}
-                      className={`${cardCls} flex flex-col p-3`}>
+                      className={`${cardCls} flex h-full flex-col p-3`}>
                       <button type="button" className="relative block w-full text-left"
                         onClick={() => openDetail(p)}
                         aria-label={`${t('အသေးစိတ် ကြည့်မယ်')} — ${name}`}>
@@ -405,38 +405,34 @@ export default function Storefront() {
                         {soldOut && (
                           <SoldOutBadge className="absolute left-2 top-2 shadow-sm" />
                         )}
-                        <span className="mt-3 line-clamp-2 block text-sm font-medium text-ink">
+                        <span className="mt-3 line-clamp-2 block min-h-11 text-sm font-medium leading-snug text-ink">
                           {name}
                         </span>
                       </button>
-                      {cartProduct.variantName && (
-                        <p className="mt-0.5 truncate text-[13px] text-muted">
-                          {cartProduct.variantName}
-                        </p>
-                      )}
-                      <div className="mt-1.5">
+                      <p className="mt-0.5 h-5 truncate text-[13px] text-muted">
+                        {cartProduct.variantName || '\u00a0'}
+                      </p>
+                      <div className="mt-1.5 flex min-h-6 items-start overflow-hidden">
                         <BrandCategoryChips product={p} categoryLabel={categoryText(p, t)} />
                       </div>
-                      {tags.length > 0 && (
-                        <span className="mt-2 flex flex-wrap gap-1">
+                      <span className="mt-2 flex min-h-12 flex-wrap content-start gap-1 overflow-hidden">
                           {tags.map((tag) => (
                             <span key={tag} className={`${chipCls} bg-tint text-primary`}>
                               {tagLabel(t, tag)}
                             </span>
                           ))}
-                        </span>
-                      )}
-                      <p className="mt-2 text-sm font-semibold text-ink">
+                      </span>
+                      <p className="mt-auto pt-2 text-sm font-semibold text-ink">
                         {formatMinor(productPriceMinor(p), currency)}
                       </p>
                       <p className="text-[13px] text-muted">
                         {soldOut ? t('ကုန်သွားပြီ') : `${t('လက်ကျန်')} ${stock ?? '—'}`}
                         {inCart > 0 && ` · ${t('ခြင်းထဲမှာ')} ${inCart}`}
                       </p>
-                      <div className="mt-3 flex gap-2">
+                      <div className="mt-3 flex flex-col gap-2 min-[480px]:flex-row">
                         <button
                           type="button"
-                          className={`${btnCls} min-w-0 flex-1`}
+                          className={`${btnCls} min-w-0 flex-1 px-2 text-[13px]`}
                           disabled={soldOut || atCap || !cartProduct.variantId}
                           onClick={() => add(cartProduct)}
                         >
@@ -445,7 +441,7 @@ export default function Storefront() {
                             {soldOut ? t('ကုန်သွားပြီ') : t('ခြင်းထဲ ထည့်မယ်')}
                           </span>
                         </button>
-                        <button type="button" className={`${btnGhostCls} shrink-0 px-3`}
+                        <button type="button" className={`${btnGhostCls} shrink-0 px-3 text-[13px]`}
                           onClick={() => openDetail(p)}>
                           {t('အသေးစိတ်')}
                         </button>
@@ -504,7 +500,7 @@ export default function Storefront() {
       <button
         type="button"
         aria-label={t('AI အကြံပေး')}
-        className="fixed bottom-5 right-5 z-30 flex h-14 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-white shadow-lg"
+        className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-30 flex h-14 w-14 items-center justify-center gap-2 rounded-full bg-primary text-sm font-medium text-white shadow-lg sm:right-5 sm:w-auto sm:px-4"
         onClick={() => setAdvisorOpen(true)}
       >
         <IconSparkles className="h-5 w-5" />
@@ -616,13 +612,13 @@ function ProductDetail({ product, loading, error, currency, cart, onAdd, onClose
             </p>
           </div>
           <div className="flex items-center gap-2" aria-label={t('အရေအတွက်')}>
-            <button type="button" aria-label="-" className={`${btnGhostCls} h-10 w-10 px-0`}
+            <button type="button" aria-label="-" className={`${btnGhostCls} h-11 w-11 px-0`}
               disabled={soldOut || quantity <= 1}
               onClick={() => { setQuantity((q) => Math.max(1, q - 1)); setAdded(false); }}>
               <IconMinus className="h-4 w-4" />
             </button>
             <span className="min-w-8 text-center text-sm font-medium">{quantity}</span>
-            <button type="button" aria-label="+" className={`${btnGhostCls} h-10 w-10 px-0`}
+            <button type="button" aria-label="+" className={`${btnGhostCls} h-11 w-11 px-0`}
               disabled={soldOut || (remaining !== null && quantity >= remaining)}
               onClick={() => { setQuantity((q) => q + 1); setAdded(false); }}>
               <IconPlus className="h-4 w-4" />
@@ -658,7 +654,7 @@ function CartDrawer({ cart, currency, onClose, onQuantity, onRemove, onCheckout 
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <h2 className={sectionTitleCls}>{t('ဈေးခြင်း')}</h2>
           <button type="button" aria-label={t('ပိတ်မယ်')} onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-control text-muted hover:bg-background">
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted hover:bg-background">
             <IconX className="h-5 w-5" />
           </button>
         </div>
@@ -986,14 +982,14 @@ function Advisor({ slug, currency, cart, onAdd, onClose }) {
             {t('AI အကြံပေး')}
           </h2>
           <button type="button" aria-label={t('ပိတ်မယ်')} onClick={onClose}
-            className="flex h-10 w-10 items-center justify-center rounded-control text-muted hover:bg-background">
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted hover:bg-background">
             <IconX className="h-5 w-5" />
           </button>
         </div>
         <div className="flex gap-2 overflow-x-auto px-4 pt-3">
           {QUICK_PROMPTS.map((q) => (
             <button key={q} type="button" disabled={busy} onClick={() => send(q)}
-              className="min-h-10 shrink-0 whitespace-nowrap rounded-full bg-tint px-3.5 py-2 text-[13px] font-medium text-primary disabled:opacity-40">
+              className="min-h-11 shrink-0 whitespace-nowrap rounded-full bg-tint px-3.5 py-2 text-[13px] font-medium text-primary disabled:opacity-40">
               {t(q)}
             </button>
           ))}

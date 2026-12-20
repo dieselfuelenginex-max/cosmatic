@@ -9,7 +9,7 @@ import { Field, Loading, SubmitFeedback, btnCls, btnGhostCls, inputCls, useSubmi
 function AuthShell({ title, children }) {
   const { t } = useI18n();
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-5 py-8">
+    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4 sm:px-5 py-8">
       <div className="mb-8 flex justify-end">
         <LangToggle />
       </div>

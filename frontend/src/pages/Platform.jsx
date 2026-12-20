@@ -119,7 +119,7 @@ export default function PlatformLayout() {
   const { loading, data, error, reload } = useLoad(() => api.get('/platform/overview'));
 
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-6xl px-5 pb-16 pt-5 lg:px-10 lg:pt-8">
+    <div className="mx-auto min-h-dvh w-full max-w-6xl px-4 pb-16 sm:px-5 pt-5 lg:px-10 lg:pt-8">
       <MfaChallengeModal />
       <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -146,15 +146,15 @@ export default function PlatformLayout() {
       )}
       {data && (
         <>
-          <nav className="mb-5 flex flex-wrap gap-2" aria-label={t('Platform စီမံခန့်ခွဲမှု')}>
+          <nav className="-mx-1 mb-5 flex snap-x gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible" aria-label={t('Platform စီမံခန့်ခွဲမှု')}>
             {TABS.map(([path, label, Icon]) => (
               <NavLink
                 key={path || 'overview'}
                 to={path ? `/platform/${path}` : '/platform'}
                 end={path === ''}
                 className={({ isActive }) => (isActive
-                  ? 'inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-[13px] font-medium text-white'
-                  : 'inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] text-muted')}
+                  ? 'inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-[13px] font-medium text-white'
+                  : 'inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] text-muted')}
               >
                 <Icon className="h-4 w-4" />
                 {t(label)}
@@ -194,7 +194,7 @@ export function PlatformOverview() {
       <PageHeader title={t('အကျဉ်း')} subtitle={t('Platform အခြေအနေ')} />
       {entries.length === 0 && <Empty text={t('အချက်အလက် မရှိသေးပါ')} />}
       {known.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 items-stretch gap-3 lg:grid-cols-4">
           {known.map(([key, label]) => (
             <KpiCard key={key} label={label} value={(data.overview ?? data)[key]} icon={IconChart} />
           ))}
@@ -542,8 +542,8 @@ export function PlatformCatalog() {
         {CATALOG_KINDS.map(([value, label]) => (
           <button key={value} type="button" onClick={() => setKind(value)}
             className={kind === value
-              ? 'min-h-10 whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-[13px] font-medium text-white'
-              : 'min-h-10 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] text-muted'}>
+              ? 'min-h-11 whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-[13px] font-medium text-white'
+              : 'min-h-11 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] text-muted'}>
             {t(label)}
           </button>
         ))}

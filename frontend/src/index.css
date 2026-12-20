@@ -32,3 +32,9 @@
 body {
   @apply bg-background text-ink antialiased;
 }
+
+/* Responsive safety: no page-level horizontal scroll at 390px,
+   media never exceeds its card, long words/URLs wrap. */
+html, body { overflow-x: clip; }
+img, video, svg { max-width: 100%; }
+input, select, textarea { min-width: 0; max-width: 100%; }

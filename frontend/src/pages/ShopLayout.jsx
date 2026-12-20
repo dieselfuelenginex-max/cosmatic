@@ -62,7 +62,7 @@ export default function ShopLayout() {
   }, [shopId]);
 
   if (loading) return <Loading />;
-  if (error) return <main className="mx-auto max-w-2xl px-5 py-6"><ErrorBox error={error} onRetry={reload} /></main>;
+  if (error) return <main className="mx-auto max-w-2xl px-4 sm:px-5 py-6"><ErrorBox error={error} onRetry={reload} /></main>;
 
   const { shop, role, subscription } = data;
   const readOnly = subscription.readOnly;
@@ -134,7 +134,7 @@ export default function ShopLayout() {
         </div>
       </aside>
 
-      <div className="mx-auto w-full max-w-6xl flex-1 px-5 pb-28 pt-5 lg:px-10 lg:pb-10 lg:pt-8">
+      <div className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 pb-28 pt-5 sm:px-5 lg:px-10 lg:pb-10 lg:pt-8">
         {/* Mobile top bar / desktop identity header */}
         <header className="mb-5 flex items-center justify-between gap-3">
           <Link to="/shops" className="lg:hidden" aria-label={t('ဆိုင်များ')}>
@@ -352,7 +352,7 @@ export function Dashboard() {
         subtitle={t('ယနေ့ ဆိုင်အခြေအနေကို တစ်ချက်ကြည့်ပါ')}
       />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 items-stretch gap-3 lg:grid-cols-4">
         <KpiCard
           label={lang === 'en' ? 'Total sales' : t('စုစုပေါင်း အရောင်း')}
           value={compactMinor(totalSales, cur)}

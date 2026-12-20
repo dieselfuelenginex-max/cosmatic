@@ -29,7 +29,7 @@ export function ErrorBox({ error, onRetry }) {
       <p>{error?.message || t('အမှားဖြစ်သွားတယ်')}</p>
       {onRetry && (
         <button onClick={onRetry}
-          className="mt-2 inline-flex h-10 items-center rounded-control bg-primary px-4 text-sm font-medium text-white">
+          className="mt-2 inline-flex h-11 items-center rounded-control bg-primary px-4 text-sm font-medium text-white">
           {t('ပြန်ကြိုးစားမယ်')}
         </button>
       )}
@@ -55,10 +55,10 @@ export const inputCls =
   'h-11 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none disabled:bg-background';
 export const labelCls = 'mb-1 block text-[13px] font-medium text-ink';
 export const btnCls =
-  'inline-flex h-10 min-h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-brand active:bg-brand disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-11 min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-brand active:bg-brand disabled:cursor-not-allowed disabled:opacity-40';
 export const btnGhostCls =
-  'inline-flex h-10 min-h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-40';
-export const cardCls = 'rounded-card border border-line bg-surface p-4';
+  'inline-flex h-11 min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-40';
+export const cardCls = 'min-w-0 rounded-card border border-line bg-surface p-4';
 
 export function Field({ label, children }) {
   return (
@@ -101,19 +101,19 @@ export function SubmitFeedback({ error, done }) {
 
 /** Design-system helpers (Figma: COSMATIC — Shop Management Dashboard). */
 export const eyebrowCls = 'text-[11px] font-medium uppercase tracking-[0.08em] text-muted';
-export const pageTitleCls = 'text-[28px] font-semibold leading-tight tracking-tight text-ink';
+export const pageTitleCls = 'text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-[28px]';
 export const sectionTitleCls = 'text-[17px] font-semibold text-ink';
 export const chipCls =
-  'inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium';
+  'inline-flex max-w-full items-center truncate whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium';
 
 export function PageHeader({ title, subtitle, action }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h2 className={pageTitleCls}>{title}</h2>
-        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+      <div className="min-w-0 flex-1">
+        <h2 className={`${pageTitleCls} break-words`}>{title}</h2>
+        {subtitle && <p className="mt-1 break-words text-sm text-muted">{subtitle}</p>}
       </div>
-      {action}
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }
@@ -124,16 +124,16 @@ export function KpiCard({ label, value, sub, icon }) {
   // as a component type crashes the whole page (blank screen).
   const Icon = typeof icon === 'function' ? icon : null;
   return (
-    <div className="rounded-card border border-line bg-surface p-5">
-      <div className="flex items-center justify-between gap-2">
-        <p className={eyebrowCls}>{label}</p>
+    <div className="flex h-full min-w-0 flex-col rounded-card border border-line bg-surface p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-2">
+        <p className={`${eyebrowCls} min-w-0 break-words`}>{label}</p>
         {icon && (
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint text-primary">
             {Icon ? <Icon className="h-4 w-4" /> : isValidElement(icon) ? icon : null}
           </span>
         )}
       </div>
-      <p className="mt-2 truncate text-[26px] font-semibold leading-tight text-ink">{value}</p>
+      <p className="mt-auto truncate pt-2 text-[22px] font-semibold leading-tight text-ink sm:text-[26px]">{value}</p>
       {sub && <p className="mt-1 truncate text-[13px] text-muted">{sub}</p>}
     </div>
   );
@@ -157,7 +157,7 @@ export class ErrorBoundary extends Component {
           {en ? 'Please reload the page.' : 'Page ကို ပြန် load လုပ်ပေးပါ။'}
         </p>
         <button
-          className="mt-4 inline-flex h-10 items-center rounded-control bg-primary px-4 text-sm font-medium text-white"
+          className="mt-4 inline-flex h-11 items-center rounded-control bg-primary px-4 text-sm font-medium text-white"
           onClick={() => window.location.reload()}
         >
           {en ? 'Reload' : 'ပြန် load မယ်'}

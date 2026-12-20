@@ -148,7 +148,7 @@ function AddCustom({ shopId, currency, readOnly, onAdded }) {
         <input className={inputCls} required maxLength={200} value={form.customName}
           disabled={readOnly} onChange={set('customName')} />
       </Field>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2">
         <Field label={t('အရွယ်အစား / Variant (ဥပမာ 50ml)')}>
           <input className={inputCls} required maxLength={200} value={form.variant}
             disabled={readOnly} onChange={set('variant')} />
@@ -229,7 +229,7 @@ export default function Products() {
   return (
     <div className="space-y-4">
       <PageHeader title={t('ပစ္စည်းများ')} subtitle={t('ဆိုင်ပစ္စည်း စာရင်းနဲ့ stock')} />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 items-stretch gap-3 lg:grid-cols-4">
         <KpiCard label={t('စုစုပေါင်း')} value={all.length} sub={t('ပစ္စည်း စုစုပေါင်း')}
           icon={<IconBox className="h-5 w-5" />} />
         <KpiCard label={t('ရောင်းချနေ')}
@@ -330,7 +330,7 @@ export function Inventory() {
   return (
     <div className="space-y-4">
       <PageHeader title="Stock" subtitle={t('ပစ္စည်း လက်ကျန်နဲ့ အဝင်/အထွက်')} />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 items-stretch gap-3 lg:grid-cols-4">
         <KpiCard label="Variants" value={variants.length} sub={t('variant စုစုပေါင်း')}
           icon={<IconLayers className="h-5 w-5" />} />
         <KpiCard label={t('stock ရှိတဲ့ ပစ္စည်း')}
@@ -353,7 +353,7 @@ export function Inventory() {
         <ul className="divide-y divide-line text-sm">
           {variants.map((v) => (
             <li key={v.id} className="flex items-center justify-between gap-3 py-3">
-              <span className="min-w-0">{v.label}</span>
+              <span className="min-w-0 break-words">{v.label}</span>
               <span className={`${chipCls} shrink-0 ${v.quantityOnHand <= 0
                 ? 'bg-danger-soft text-danger'
                 : v.quantityOnHand <= 5

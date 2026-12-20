@@ -26,11 +26,11 @@ export function Modal({ title, onClose, children }) {
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
           <h2 className={`${sectionTitleCls} min-w-0 truncate`}>{title}</h2>
           <button type="button" aria-label={t('ပိတ်မယ်')} onClick={onClose} autoFocus
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-muted hover:bg-background">
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted hover:bg-background">
             <IconX className="h-5 w-5" />
           </button>
         </div>
-        <div className="min-h-0 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="min-h-0 overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
       </section>
     </div>
   );

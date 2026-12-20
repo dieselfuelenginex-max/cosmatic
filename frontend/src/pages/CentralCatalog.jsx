@@ -196,7 +196,7 @@ export function AddCentral({ shopId, readOnly, onAdded }) {
           : t('ရှာတွေ့တဲ့ ပစ္စည်း မရှိသေးပါ — အောက်က ကိုယ်ပိုင်ပစ္စည်း ထည့်နိုင်ပါတယ်')} />
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2">
         {products.map((p) => {
           const image = primaryImageUrl(p);
           const name = productDisplayName(p, t('(အမည်မရှိ)'));

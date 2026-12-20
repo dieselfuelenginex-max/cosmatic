@@ -24,7 +24,7 @@ export default function Shops() {
   const [currencyCode, setCurrencyCode] = useState('MMK');
 
   return (
-    <main className="mx-auto max-w-2xl px-5 py-6 lg:px-10">
+    <main className="mx-auto max-w-2xl px-4 sm:px-5 py-6 lg:px-10">
       <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-lg font-bold tracking-wide text-primary">COSMATIC</p>

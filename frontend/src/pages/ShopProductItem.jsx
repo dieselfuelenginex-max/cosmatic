@@ -249,7 +249,7 @@ function ImageManager({ shopId, product, readOnly, onChanged }) {
             <li key={image.id || `${image.url}-${index}`}
               className="flex flex-wrap items-center gap-3 rounded-control border border-line bg-surface p-2">
               <img src={image.url} alt={image.altText || ''} loading="lazy"
-                className="h-16 w-16 shrink-0 rounded-control object-cover" />
+                className="aspect-square h-16 w-16 shrink-0 rounded-control object-cover" />
               <div className="min-w-0 flex-1">
                 {image.isPrimary && (
                   <span className={`${chipCls} bg-tint text-primary`}>{t('အဓိကပုံ')}</span>
@@ -385,14 +385,14 @@ export function ShopProductItem({
       <div className="flex items-start gap-3">
         {image ? (
           <img src={image} alt="" loading="lazy"
-            className="h-16 w-16 shrink-0 rounded-control object-cover" />
+            className="aspect-square h-16 w-16 shrink-0 rounded-control object-cover" />
         ) : (
           <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-control bg-tint text-primary">
             <IconBox className="h-7 w-7" />
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <p className="font-medium text-ink">{name}</p>
+          <p className="line-clamp-2 break-words font-medium text-ink">{name}</p>
           <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
             <BrandCategoryChips product={product}
               categoryLabel={categoryName(product)

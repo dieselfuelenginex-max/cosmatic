@@ -154,7 +154,7 @@ function CustomerAddresses({ shopId, customer, readOnly }) {
             <input className={inputCls} maxLength={20} value={form.postalCode} disabled={readOnly} onChange={set('postalCode')} />
           </Field>
         </div>
-        <label className="flex min-h-10 items-center gap-2 text-sm text-ink">
+        <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
           <input type="checkbox" checked={form.isDefault} disabled={readOnly} onChange={set('isDefault')} />
           {t('ပုံသေ လိပ်စာ အဖြစ် သတ်မှတ်မယ်')}
         </label>

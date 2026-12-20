@@ -73,7 +73,7 @@ function FinanceReport({ shopId, currency }) {
         <Empty text={t('ဒီကာလအတွက် အချက်အလက် မရှိသေးပါ')} />
       )}
       {data && (incomeMinor != null || expenseMinor != null) && (
-        <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-3">
+        <div className="grid grid-cols-2 items-stretch gap-3 [&>*:last-child]:col-span-2 min-[560px]:grid-cols-3 min-[560px]:[&>*:last-child]:col-span-1">
           <KpiCard label={t('ဝင်ငွေ')} value={incomeMinor != null ? formatMinor(incomeMinor, currency) : '—'}
             sub={t('ဝင်ငွေ စုစုပေါင်း')} icon={<IconMoney className="h-5 w-5" />} />
           <KpiCard label={t('ထွက်ငွေ')} value={expenseMinor != null ? formatMinor(expenseMinor, currency) : '—'}
@@ -135,7 +135,7 @@ export default function Finance() {
     <div className="space-y-4">
       <PageHeader title={t('ငွေစာရင်း')} subtitle={t('ဝင်ငွေ / ထွက်ငွေ မှတ်တမ်း')} />
       {data && (
-        <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-3">
+        <div className="grid grid-cols-2 items-stretch gap-3 [&>*:last-child]:col-span-2 min-[560px]:grid-cols-3 min-[560px]:[&>*:last-child]:col-span-1">
           <KpiCard label={t('ဝင်ငွေ')} value={formatMinor(totals.income, cur)}
             sub={t('ဝင်ငွေ စုစုပေါင်း')} icon={<IconMoney className="h-5 w-5" />} />
           <KpiCard label={t('ထွက်ငွေ')} value={formatMinor(totals.expense, cur)}

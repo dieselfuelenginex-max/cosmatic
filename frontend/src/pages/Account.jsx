@@ -45,7 +45,7 @@ export default function Account() {
   if (!ready) return <Loading />;
   if (!user) {
     return (
-      <main className="mx-auto max-w-2xl px-5 py-6">
+      <main className="mx-auto max-w-2xl px-4 sm:px-5 py-6">
         <p className="text-sm text-muted">{t('ဝင်ရောက်မှု သက်တမ်းကုန်သွားပြီ၊ ပြန်ဝင်ပေးပါ')}</p>
         <Link to="/login" className={`${btnCls} mt-3`}>{t('ဝင်မယ်')}</Link>
       </main>
@@ -55,7 +55,7 @@ export default function Account() {
   const sessionList = asList(sessions.data, 'sessions');
 
   return (
-    <main className="mx-auto max-w-2xl space-y-4 px-5 py-6 lg:px-10">
+    <main className="mx-auto max-w-2xl space-y-4 px-4 sm:px-5 py-6 lg:px-10">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link to="/shops" className="inline-flex items-center gap-1 text-sm font-medium text-brand">

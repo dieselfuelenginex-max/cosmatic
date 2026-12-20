@@ -85,7 +85,7 @@ function AiSettings({ shopId, readOnly }) {
         </dl>
       )}
       {data && (
-        <label className="mt-3 flex min-h-10 items-center gap-2 text-sm text-ink">
+        <label className="mt-3 flex min-h-11 items-center gap-2 text-sm text-ink">
           <input
             type="checkbox"
             checked={enabled}

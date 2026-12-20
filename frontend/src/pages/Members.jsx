@@ -222,7 +222,7 @@ export function AcceptInvite() {
   }, [ready, user, token, shopId, navigate]);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-5 py-8">
+    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4 sm:px-5 py-8">
       <div className="mb-8 flex justify-end"><LangToggle /></div>
       <div className="rounded-card border border-line bg-surface p-5">
         <h1 className="mb-4 text-lg font-semibold text-ink">{t('ဖိတ်ခေါ်မှု လက်ခံမယ်')}</h1>

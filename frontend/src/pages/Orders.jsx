@@ -158,7 +158,7 @@ function OrderList({ shopId, shop }) {
         <SearchInput placeholder={t('Order နံပါတ် / ဝယ်သူ / ဖုန်း ရှာမယ်…')}
           value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
-      <div className="mb-1 flex flex-wrap gap-2">
+      <div className="-mx-1 mb-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
         {STATUS_TABS.map(([value, label]) => (
           <button
             key={value || 'all'}
@@ -166,8 +166,8 @@ function OrderList({ shopId, shop }) {
             onClick={() => setStatus(value)}
             className={
               status === value
-                ? 'min-h-10 whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-[13px] font-medium text-white'
-                : 'min-h-10 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] text-muted'
+                ? 'min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-[13px] font-medium text-white'
+                : 'min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] text-muted'
             }
           >
             {t(label)}
@@ -186,9 +186,9 @@ function OrderList({ shopId, shop }) {
               <li key={o.id}>
                 <Link
                   to={`/shops/${shopId}/orders/${o.id}`}
-                  className="flex items-center gap-3 py-3.5"
+                  className="flex min-h-11 items-center gap-2.5 py-3.5 sm:gap-3"
                 >
-                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-tint text-primary">
+                  <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-control bg-tint text-primary min-[420px]:inline-flex">
                     <IconBag className="h-5 w-5" />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -223,11 +223,11 @@ function OrderList({ shopId, shop }) {
                     </span>
                   </span>
                   <span className="shrink-0 text-right">
-                    <span className="block text-sm font-semibold text-ink">
+                    <span className="block whitespace-nowrap text-sm font-semibold text-ink">
                       {formatMinor(o.total_minor, o.currency_code || shop.currency_code)}
                     </span>
                   </span>
-                  <IconChevronRight className="h-4 w-4 shrink-0 text-muted" />
+                  <IconChevronRight className="hidden h-4 w-4 shrink-0 text-muted sm:block" />
                 </Link>
               </li>
             ))}
@@ -283,7 +283,7 @@ export function Orders() {
   return (
     <div className="space-y-4">
       <PageHeader title={t('အော်ဒါများ')} subtitle={t('အော်ဒါ စာရင်းနဲ့ ငွေပေးချေမှု')} />
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 items-stretch gap-3 [&>*:last-child]:col-span-2 min-[560px]:grid-cols-3 min-[560px]:[&>*:last-child]:col-span-1">
         <KpiCard label={t('ငွေလွှဲ စစ်ဆေးဆဲ')}
           value={allOrders.filter((o) => o.status === 'pending_verification' && o.payment_method !== 'cod').length}
           sub={t('အော်ဒါ')}
@@ -354,7 +354,7 @@ export function Orders() {
               </select>
             </Field>
             {items.map((item, idx) => (
-              <div key={idx} className="flex gap-2">
+              <div key={idx} className="flex flex-col gap-2 min-[480px]:flex-row">
                 <select
                   className={inputCls} required value={item.variantId} disabled={readOnly}
                   onChange={(e) => setItems((arr) => arr.map((it, i) => i === idx ? { ...it, variantId: e.target.value } : it))}
@@ -363,7 +363,7 @@ export function Orders() {
                   {variants.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
                 </select>
                 <input
-                  className={`${inputCls} w-24 shrink-0`} type="number" min="1" required
+                  className={`${inputCls} shrink-0 min-[480px]:w-24`} type="number" min="1" required
                   value={item.quantity} disabled={readOnly}
                   onChange={(e) => setItems((arr) => arr.map((it, i) => i === idx ? { ...it, quantity: e.target.value } : it))}
                 />
@@ -619,7 +619,7 @@ export function OrderDetail() {
             <div className="mb-3 flex items-center justify-between">
               <h3 className={sectionTitleCls}>{t('ငွေလွှဲ slip')}</h3>
               <button type="button" aria-label={t('ပိတ်မယ်')} onClick={() => setShowSlip(false)}
-                className="flex h-10 w-10 items-center justify-center rounded-control text-muted hover:bg-background">
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted hover:bg-background">
                 <IconX className="h-5 w-5" />
               </button>
             </div>
