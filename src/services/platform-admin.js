@@ -1,4 +1,9 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from 'node:crypto';
 import { ServiceError } from './errors.js';
 import { writeAuditLog } from './audit.js';
 import {
@@ -13,6 +18,7 @@ import {
   otpauthUrl,
   verifyTotp,
 } from './totp.js';
+import { withTenantContext } from '../db/tenant-context.js';
 
 /**
  * Platform administration (spec §5.2, §5.10, §5.11, §3.4).
@@ -28,6 +34,36 @@ import {
  * missing read/update/archive + variants/ingredients surface.
  */
 
+/**
+ * Platform permission matrix (P0-2 / audit BE-02). Enforced
+ * server-side on EVERY platform route: platformRoute(fn,
+ * permission) in src/api/context.js looks the caller's role up in
+ * platform_admins (active rows only — a role claimed by the
+ * client, in a header or body, is never read) and default-denies
+ * when the permission is missing, unknown, or not granted to the
+ * role. super_admin holds '*'; every other permission below is
+ * granted explicitly per role, so shops.write / billing.write /
+ * subscriptions.write / admins.* are super_admin-only by
+ * construction. `mfa.self` lets every active admin manage their
+ * own MFA enrollment/challenge/recovery codes.
+ */
+export const PLATFORM_PERMISSIONS = Object.freeze([
+  'overview.read',
+  'shops.read',
+  'shops.write',
+  'catalog.read',
+  'catalog.write',
+  'subscriptions.read',
+  'subscriptions.write',
+  'billing.read',
+  'billing.write',
+  'admins.read',
+  'admins.write',
+  'audit.read',
+  'events.read',
+  'mfa.self',
+]);
+
 export const PLATFORM_PERMISSION_MATRIX = Object.freeze({
   super_admin: Object.freeze(['*']),
   catalog_admin: Object.freeze([
@@ -37,6 +73,7 @@ export const PLATFORM_PERMISSION_MATRIX = Object.freeze({
     'catalog.write',
     'audit.read',
     'events.read',
+    'mfa.self',
   ]),
   support: Object.freeze([
     'overview.read',
@@ -45,8 +82,17 @@ export const PLATFORM_PERMISSION_MATRIX = Object.freeze({
     'subscriptions.read',
     'audit.read',
     'events.read',
+    'mfa.self',
   ]),
 });
+
+/** Default-deny permission check; unknown role/permission = false. */
+export function hasPlatformPermission(role, permission) {
+  if (!permission || !PLATFORM_PERMISSIONS.includes(permission)) return false;
+  const granted = PLATFORM_PERMISSION_MATRIX[role];
+  if (!granted) return false;
+  return granted.includes('*') || granted.includes(permission);
+}
 
 const escapeLike = (text) => text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 const num = (value) => (value === null || value === undefined ? null : Number(value));
@@ -63,14 +109,50 @@ async function auditPlatform(client, actorUserId, action, entityType, entityId, 
 }
 
 // ---------------------------------------------------------------- MFA
+//
+// P0-5 / audit BE-04 hardening:
+//  - Persisted failed-attempt lockout (migration 0018):
+//    MFA_MAX_FAILED_ATTEMPTS consecutive failures lock MFA
+//    verification for MFA_LOCKOUT_MS. State lives on the
+//    platform_admins row, so recreating a session (or using a
+//    second session) does not reset it; only a successful
+//    verification, lock expiry, recovery-code use, or a
+//    super_admin reset clears it.
+//  - Rate limit: every code/recovery attempt (enroll-verify,
+//    challenge, recovery regenerate, x-mfa-code header) first
+//    passes the shared Postgres limiter, scope 'mfaVerify',
+//    keyed by user + IP (src/auth/rate-limit.js).
+//  - One-time recovery codes: issued once at enrollment
+//    verification (and on regenerate), stored only as SHA-256
+//    hashes, single-use, accepted at POST /platform/mfa/challenge
+//    in place of a TOTP code. If codes are also lost, another
+//    super_admin can reset the admin's MFA
+//    (POST /platform/admins/:userId/mfa/reset, admins.write +
+//    actor MFA gate, audited) — there is no self-service bypass.
+//  - Failure/success/lockout/recovery/reset are audited. A failed
+//    verification throws a tagged error (err.mfaFailureReason);
+//    platformRoute catches it AFTER the request transaction has
+//    rolled back and records the failure in its own committed
+//    transaction (recordMfaFailure). Recording inside the
+//    caller's transaction would roll back with the rejected
+//    request — exactly how the old code lost every failure
+//    signal — and nesting a second pool transaction inside the
+//    first would deadlock on row locks / single-connection pools.
+//  - Challenge cookie matches the session cookie: production
+//    SameSite=None; Secure (cross-site frontend), dev SameSite=Lax.
 
-async function getAdminRow(client, userId) {
+export const MFA_MAX_FAILED_ATTEMPTS = 5;
+export const MFA_LOCKOUT_MS = 15 * 60 * 1000;
+export const MFA_RECOVERY_CODE_COUNT = 8;
+
+async function getAdminRow(client, userId, { forUpdate = false } = {}) {
   const { rows } = await client.query(
     `SELECT id, user_id, role, status, mfa_secret_encrypted,
-            mfa_enabled, mfa_enabled_at, mfa_last_counter
+            mfa_enabled, mfa_enabled_at, mfa_last_counter,
+            mfa_failed_attempts, mfa_locked_until
        FROM platform_admins
       WHERE user_id = $1 AND status = 'active'
-      FOR UPDATE`,
+      ${forUpdate ? 'FOR UPDATE' : ''}`,
     [userId],
   );
   if (rows.length === 0) {
@@ -79,19 +161,226 @@ async function getAdminRow(client, userId) {
   return rows[0];
 }
 
+function assertMfaNotLocked(admin, now = new Date()) {
+  if (admin.mfa_locked_until && new Date(admin.mfa_locked_until) > now) {
+    throw new ServiceError(
+      'RATE_LIMITED',
+      'MFA is temporarily locked after repeated failures; try again later',
+    );
+  }
+}
+
+/**
+ * Record one failed MFA attempt in its own committed platform
+ * transaction and audit it. Engages the lockout at the threshold.
+ * Called by platformRoute after the failed request's transaction
+ * rolled back. The increment is one atomic UPDATE (no read-modify
+ * -write race); an expired lock resets the count first. Never
+ * throws: bookkeeping failure must not mask the original 403,
+ * but it is logged loudly.
+ */
+export async function recordMfaFailure(pool, userId, reason) {
+  if (!pool) return;
+  try {
+    await withTenantContext(
+      pool,
+      { userId, isPlatformAdmin: true },
+      async (client) => {
+        const { rows } = await client.query(
+          `UPDATE platform_admins
+              SET mfa_failed_attempts =
+                    (CASE WHEN mfa_locked_until IS NOT NULL
+                           AND mfa_locked_until <= now()
+                          THEN 0 ELSE mfa_failed_attempts END) + 1,
+                  mfa_locked_until =
+                    CASE WHEN (CASE WHEN mfa_locked_until IS NOT NULL
+                                     AND mfa_locked_until <= now()
+                                    THEN 0 ELSE mfa_failed_attempts END) + 1
+                              >= $2
+                         THEN now() + ($3::int * interval '1 millisecond')
+                         ELSE NULL END
+            WHERE user_id = $1 AND status = 'active'
+            RETURNING id, mfa_failed_attempts, mfa_locked_until`,
+          [userId, MFA_MAX_FAILED_ATTEMPTS, MFA_LOCKOUT_MS],
+        );
+        if (rows.length === 0) return;
+        const admin = rows[0];
+        await auditPlatform(
+          client, userId,
+          admin.mfa_locked_until ? 'platform.mfa_lockout' : 'platform.mfa_failure',
+          'platform_admin', admin.id,
+          { reason, failedAttempts: Number(admin.mfa_failed_attempts) },
+        );
+      },
+    );
+  } catch (err) {
+    console.error('MFA failure recording failed', err?.message);
+  }
+}
+
+function mfaFailureError(message, reason) {
+  const err = new ServiceError('FORBIDDEN', message);
+  err.mfaFailureReason = reason;
+  return err;
+}
+
+/** Clear failure state after a successful verification. */
+async function clearMfaFailures(client, adminId) {
+  await client.query(
+    `UPDATE platform_admins
+        SET mfa_failed_attempts = 0, mfa_locked_until = NULL
+      WHERE id = $1`,
+    [adminId],
+  );
+}
+
+/**
+ * Verify a TOTP code against the admin row (already read inside
+ * `client`'s transaction). On success: advances the replay
+ * counter (conditionally, so a concurrent use of the same code
+ * loses) and clears failure state, in the caller's transaction.
+ * On failure: throws a tagged error; platformRoute records the
+ * failure after rollback (see recordMfaFailure).
+ */
+async function verifyAdminCode(client, admin, code) {
+  assertMfaNotLocked(admin);
+  if (!admin.mfa_secret_encrypted) {
+    throw new ServiceError('FORBIDDEN', 'MFA is not enrolled');
+  }
+  const secret = decryptTotpSecret(admin.mfa_secret_encrypted);
+  const counter = verifyTotp(secret, code);
+  if (counter === null) {
+    throw mfaFailureError('invalid MFA code', 'invalid_code');
+  }
+  if (
+    admin.mfa_last_counter !== null &&
+    counter <= Number(admin.mfa_last_counter)
+  ) {
+    throw mfaFailureError('MFA code already used', 'replayed_code');
+  }
+  // RETURNING + rows.length, not rowCount: the PGlite test
+  // adapter does not populate rowCount.
+  const { rows: updated } = await client.query(
+    `UPDATE platform_admins
+        SET mfa_last_counter = $2, mfa_failed_attempts = 0,
+            mfa_locked_until = NULL
+      WHERE id = $1
+        AND (mfa_last_counter IS NULL OR mfa_last_counter < $2)
+      RETURNING id`,
+    [admin.id, counter],
+  );
+  if (updated.length === 0) {
+    throw mfaFailureError('MFA code already used', 'replayed_code');
+  }
+  return counter;
+}
+
+// ------------------------------------------------------- recovery codes
+
+const RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function generateRecoveryCode() {
+  const bytes = randomBytes(12);
+  const chars = [...bytes].map((b) => RECOVERY_ALPHABET[b % RECOVERY_ALPHABET.length]);
+  return `${chars.slice(0, 4).join('')}-${chars.slice(4, 8).join('')}-${chars.slice(8, 12).join('')}`;
+}
+
+function normalizeRecoveryCode(code) {
+  return String(code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function recoveryCodeHash(code) {
+  return createHash('sha256').update(normalizeRecoveryCode(code)).digest('hex');
+}
+
+function isRecoveryCodeShape(code) {
+  const normalized = normalizeRecoveryCode(code);
+  return normalized.length === 12 && !/^\d{6}$/.test(String(code ?? '').trim());
+}
+
+/**
+ * Replace all recovery codes with a fresh set; returns the
+ * plaintext codes ONCE (only hashes are stored). Caller audits.
+ */
+async function issueRecoveryCodes(client, adminId) {
+  await client.query(
+    'DELETE FROM platform_admin_mfa_recovery_codes WHERE platform_admin_id = $1',
+    [adminId],
+  );
+  const codes = [];
+  for (let i = 0; i < MFA_RECOVERY_CODE_COUNT; i += 1) {
+    const code = generateRecoveryCode();
+    codes.push(code);
+    await client.query(
+      `INSERT INTO platform_admin_mfa_recovery_codes
+         (platform_admin_id, code_hash) VALUES ($1, $2)`,
+      [adminId, recoveryCodeHash(code)],
+    );
+  }
+  return codes;
+}
+
+/**
+ * Consume a recovery code (single-use). Returns true when a live
+ * code matched; the used_at stamp and failure-state clear commit
+ * with the caller's transaction.
+ */
+async function consumeRecoveryCode(client, admin, code) {
+  const { rows: consumedRows } = await client.query(
+    `UPDATE platform_admin_mfa_recovery_codes
+        SET used_at = now()
+      WHERE platform_admin_id = $1 AND code_hash = $2 AND used_at IS NULL
+      RETURNING id`,
+    [admin.id, recoveryCodeHash(code)],
+  );
+  if (consumedRows.length === 0) return false;
+  await clearMfaFailures(client, admin.id);
+  return true;
+}
+
+/**
+ * Verify either a TOTP code or a recovery code for challenge /
+ * regenerate flows. Recovery use is audited by the caller via the
+ * returned method.
+ */
+async function verifyAdminProof(client, admin, code) {
+  assertMfaNotLocked(admin);
+  if (isRecoveryCodeShape(code)) {
+    if (!admin.mfa_enabled) {
+      throw new ServiceError('FORBIDDEN', 'MFA is not enabled for this admin');
+    }
+    const consumed = await consumeRecoveryCode(client, admin, code);
+    if (!consumed) {
+      throw mfaFailureError('invalid MFA code', 'invalid_recovery_code');
+    }
+    return 'recovery_code';
+  }
+  await verifyAdminCode(client, admin, code);
+  return 'totp';
+}
+
 export async function enrollMfa(client, { userId, account, currentCode }) {
   const admin = await getAdminRow(client, userId);
   if (admin.mfa_enabled) {
-    // Rotating an enabled secret requires proving the current one.
-    await verifyAdminCode(client, admin, currentCode);
+    // Rotating an enabled secret requires proving the current one
+    // (TOTP or recovery code); lockout applies here too, so enroll
+    // is not a lockout bypass.
+    await verifyAdminProof(client, admin, currentCode);
   }
   const secret = generateTotpSecret();
   await client.query(
     `UPDATE platform_admins
         SET mfa_secret_encrypted = $2, mfa_enabled = false,
-            mfa_enabled_at = NULL, mfa_last_counter = NULL
+            mfa_enabled_at = NULL, mfa_last_counter = NULL,
+            mfa_failed_attempts = 0, mfa_locked_until = NULL
       WHERE id = $1`,
     [admin.id, encryptTotpSecret(secret)],
+  );
+  // Old recovery codes belong to the old secret; drop them. A
+  // fresh set is issued when the new enrollment is verified.
+  await client.query(
+    'DELETE FROM platform_admin_mfa_recovery_codes WHERE platform_admin_id = $1',
+    [admin.id],
   );
   await auditPlatform(client, userId, 'platform.mfa_enroll', 'platform_admin', admin.id, {
     mfaEnabled: false,
@@ -100,28 +389,6 @@ export async function enrollMfa(client, { userId, account, currentCode }) {
     secret,
     otpauthUrl: otpauthUrl({ secret, account: account ?? userId }),
   };
-}
-
-async function verifyAdminCode(client, admin, code) {
-  if (!admin.mfa_secret_encrypted) {
-    throw new ServiceError('FORBIDDEN', 'MFA is not enrolled');
-  }
-  const secret = decryptTotpSecret(admin.mfa_secret_encrypted);
-  const counter = verifyTotp(secret, code);
-  if (counter === null) {
-    throw new ServiceError('FORBIDDEN', 'invalid MFA code');
-  }
-  if (
-    admin.mfa_last_counter !== null &&
-    counter <= Number(admin.mfa_last_counter)
-  ) {
-    throw new ServiceError('FORBIDDEN', 'MFA code already used');
-  }
-  await client.query(
-    `UPDATE platform_admins SET mfa_last_counter = $2 WHERE id = $1`,
-    [admin.id, counter],
-  );
-  return counter;
 }
 
 export async function verifyMfaEnrollment(client, { userId, code }) {
@@ -136,10 +403,13 @@ export async function verifyMfaEnrollment(client, { userId, code }) {
       WHERE id = $1`,
     [admin.id],
   );
+  const recoveryCodes = await issueRecoveryCodes(client, admin.id);
   await auditPlatform(client, userId, 'platform.mfa_enable', 'platform_admin', admin.id, {
     mfaEnabled: true,
+    recoveryCodesIssued: recoveryCodes.length,
   });
-  return { mfaEnabled: true };
+  // Plaintext recovery codes are returned exactly once, here.
+  return { mfaEnabled: true, recoveryCodes };
 }
 
 const MFA_COOKIE_NAME = 'cosmatic_mfa';
@@ -168,27 +438,104 @@ function hasValidMfaCookie(req, admin) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+function setMfaCookie(req, admin) {
+  const expiresAt = Date.now() + MFA_COOKIE_TTL_MS;
+  const value = signMfaCookie(admin, expiresAt);
+  // Match the session cookie (src/auth/session.js): production is
+  // cross-site, so SameSite=None; Secure or the browser will not
+  // send the cookie on cross-site POSTs; dev stays Lax.
+  const production = process.env.NODE_ENV === 'production';
+  const attrs = production ? 'SameSite=None; Secure' : 'SameSite=Lax';
+  req?.res?.setHeader?.(
+    'Set-Cookie',
+    `${MFA_COOKIE_NAME}=${encodeURIComponent(value)}; Path=/platform; HttpOnly; ${attrs}; Max-Age=${MFA_COOKIE_TTL_MS / 1000}`,
+  );
+  return expiresAt;
+}
+
 /** POST /platform/mfa/challenge — sets the signed MFA cookie. */
 export async function challengeMfa(client, { userId, code, req }) {
   const admin = await getAdminRow(client, userId);
   if (!admin.mfa_enabled) {
     throw new ServiceError('FORBIDDEN', 'MFA is not enabled for this admin');
   }
-  await verifyAdminCode(client, admin, code);
-  const expiresAt = Date.now() + MFA_COOKIE_TTL_MS;
-  const value = signMfaCookie(admin, expiresAt);
-  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  req?.res?.setHeader?.(
-    'Set-Cookie',
-    `${MFA_COOKIE_NAME}=${encodeURIComponent(value)}; Path=/platform; HttpOnly; SameSite=Lax; Max-Age=${MFA_COOKIE_TTL_MS / 1000}${secure}`,
+  const method = await verifyAdminProof(client, admin, code);
+  await auditPlatform(
+    client, userId,
+    method === 'recovery_code'
+      ? 'platform.mfa_recovery_used'
+      : 'platform.mfa_challenge',
+    'platform_admin', admin.id, { method },
   );
-  return { verified: true, verifiedUntil: new Date(expiresAt).toISOString() };
+  const expiresAt = setMfaCookie(req, admin);
+  return { verified: true, verifiedUntil: new Date(expiresAt).toISOString(), method };
+}
+
+/**
+ * POST /platform/mfa/recovery-codes — replace the recovery set.
+ * Requires a fresh TOTP or recovery-code proof; returns the new
+ * plaintext codes once and invalidates every previous code.
+ */
+export async function regenerateRecoveryCodes(client, { userId, code }) {
+  const admin = await getAdminRow(client, userId);
+  if (!admin.mfa_enabled) {
+    throw new ServiceError('FORBIDDEN', 'MFA is not enabled for this admin');
+  }
+  const method = await verifyAdminProof(client, admin, code);
+  const recoveryCodes = await issueRecoveryCodes(client, admin.id);
+  await auditPlatform(client, userId, 'platform.mfa_recovery_regenerate', 'platform_admin', admin.id, {
+    method,
+    recoveryCodesIssued: recoveryCodes.length,
+  });
+  return { recoveryCodes };
+}
+
+/**
+ * Super-admin MFA reset for another admin who lost both their
+ * authenticator and recovery codes. Caller must already hold
+ * admins.write (route permission) and pass the actor MFA gate;
+ * self-reset is refused (use enroll with a code/recovery code).
+ */
+export async function resetAdminMfa(client, { actorUserId, targetUserId }) {
+  if (targetUserId === actorUserId) {
+    throw new ServiceError(
+      'FORBIDDEN',
+      'you cannot reset your own MFA; use a recovery code or ask another super_admin',
+    );
+  }
+  const { rows } = await client.query(
+    `SELECT id FROM platform_admins
+      WHERE user_id = $1 AND status = 'active'
+      FOR UPDATE`,
+    [targetUserId],
+  );
+  if (rows.length === 0) throw new ServiceError('NOT_FOUND', 'platform admin not found');
+  const target = rows[0];
+  await client.query(
+    `UPDATE platform_admins
+        SET mfa_secret_encrypted = NULL, mfa_enabled = false,
+            mfa_enabled_at = NULL, mfa_last_counter = NULL,
+            mfa_failed_attempts = 0, mfa_locked_until = NULL
+      WHERE id = $1`,
+    [target.id],
+  );
+  await client.query(
+    'DELETE FROM platform_admin_mfa_recovery_codes WHERE platform_admin_id = $1',
+    [target.id],
+  );
+  await auditPlatform(client, actorUserId, 'platform.mfa_reset_by_admin', 'platform_admin', target.id, {
+    targetUserId,
+  });
+  return { reset: true, userId: targetUserId };
 }
 
 /**
  * Gate for destructive platform actions. No-op until the admin
  * enables MFA; afterwards requires the challenge cookie or a
- * fresh x-mfa-code header (each code is single-use).
+ * fresh x-mfa-code header (each code is single-use). Header-code
+ * attempts are rate-limited by route middleware and
+ * failure-recorded like challenge attempts; a valid challenge
+ * cookie is not an attempt.
  */
 export async function requireMfaIfEnabled(client, { userId, req }) {
   const admin = await getAdminRow(client, userId);
@@ -201,15 +548,25 @@ export async function requireMfaIfEnabled(client, { userId, req }) {
       'MFA verification required: POST /platform/mfa/challenge or send x-mfa-code',
     );
   }
-  await verifyAdminCode(client, admin, code);
+  await verifyAdminProof(client, admin, code);
 }
 
 export async function getMfaStatus(client, { userId }) {
   const admin = await getAdminRow(client, userId);
+  const { rows } = await client.query(
+    `SELECT count(*)::int AS n FROM platform_admin_mfa_recovery_codes
+      WHERE platform_admin_id = $1 AND used_at IS NULL`,
+    [admin.id],
+  );
   return {
     mfaEnabled: admin.mfa_enabled,
     mfaEnabledAt: admin.mfa_enabled_at,
     enrolled: Boolean(admin.mfa_secret_encrypted),
+    recoveryCodesRemaining: rows[0].n,
+    lockedUntil:
+      admin.mfa_locked_until && new Date(admin.mfa_locked_until) > new Date()
+        ? new Date(admin.mfa_locked_until).toISOString()
+        : null,
   };
 }
 
@@ -1105,8 +1462,15 @@ export async function revokeAdmin(client, { actorUserId, actorRole, targetUserId
   }
   await client.query(
     `UPDATE platform_admins
-        SET status = 'revoked', mfa_enabled = false
+        SET status = 'revoked', mfa_enabled = false,
+            mfa_secret_encrypted = NULL, mfa_enabled_at = NULL,
+            mfa_last_counter = NULL, mfa_failed_attempts = 0,
+            mfa_locked_until = NULL
       WHERE id = $1`,
+    [target.id],
+  );
+  await client.query(
+    'DELETE FROM platform_admin_mfa_recovery_codes WHERE platform_admin_id = $1',
     [target.id],
   );
   await auditPlatform(client, actorUserId, 'platform.admin.revoke', 'platform_admin', target.id, {

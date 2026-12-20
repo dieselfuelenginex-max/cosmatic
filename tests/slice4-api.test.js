@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { PGlite } from '@electric-sql/pglite';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import { AuthError, createFirebaseVerifier } from '../src/auth/verifier.js';
+import { pglitePool, seedUserSession } from './helpers/auth.js';
 
 const MIGRATIONS = [
   '0001_db01_foundation.sql',
@@ -18,59 +18,21 @@ const MIGRATIONS = [
   '0010_db08_audit_ops.sql',
   '0011_rls_grants_slice3.sql',
   '0012_product_metadata.sql',
+  '0013_phase2a_storefront.sql',
+  '0014_first_party_auth.sql',
+  '0015_hardening.sql',
+  '0016_members_platform.sql',
+  '0017_catalog_images_visibility.sql',
 ];
-
-/**
- * PGlite is a single connection: adapt it to the pg Pool shape
- * withTenantContext expects, serializing transactions with a mutex
- * and switching to the app role inside each transaction (same
- * pattern as the service tests).
- */
-function pglitePool(db) {
-  let chain = Promise.resolve();
-  return {
-    connect() {
-      let release;
-      const acquired = new Promise((resolve) => {
-        release = resolve;
-      });
-      const wait = chain;
-      chain = chain.then(() => acquired);
-      return wait.then(() => ({
-        async query(sql, params) {
-          const result = await db.query(sql, params);
-          if (/^\s*BEGIN/i.test(sql)) {
-            await db.exec('SET LOCAL ROLE cosmatic_app');
-          }
-          return result;
-        },
-        release: () => release(),
-      }));
-    },
-  };
-}
-
-const TOKENS = {
-  'owner-token': { uid: 'firebase-owner', email: 'owner@example.com', name: 'Owner' },
-  'manager-token': { uid: 'firebase-manager', email: 'manager@example.com', name: 'Manager' },
-  'outsider-token': { uid: 'firebase-outsider', email: 'out@example.com', name: 'Outsider' },
-  'admin-token': { uid: 'firebase-admin', email: 'admin@example.com', name: 'Admin' },
-};
-const fakeVerifier = {
-  async verifyIdToken(token) {
-    const identity = TOKENS[token];
-    if (!identity) throw new AuthError('UNAUTHORIZED', 'invalid or expired token');
-    return identity;
-  },
-};
 
 let db;
 let app;
-const auth = (token) => ({ Authorization: `Bearer ${token}` });
-const OWNER = auth('owner-token');
-const MANAGER = auth('manager-token');
-const OUTSIDER = auth('outsider-token');
-const ADMIN = auth('admin-token');
+let OWNER;
+let MANAGER;
+let OUTSIDER;
+let ADMIN;
+let managerUserId;
+let adminUserId;
 
 let shopId;
 let variantId;
@@ -89,30 +51,40 @@ beforeAll(async () => {
         SET limits = limits || '{"products": 2}'::jsonb
       WHERE code = 'trial'`,
   );
-  app = createApp({ pool: pglitePool(db), verifier: fakeVerifier });
+  OWNER = (await seedUserSession(db, { email: 'owner@example.com', displayName: 'Owner' })).headers;
+  const manager = await seedUserSession(db, { email: 'manager@example.com', displayName: 'Manager' });
+  MANAGER = manager.headers;
+  managerUserId = manager.userId;
+  OUTSIDER = (await seedUserSession(db, { email: 'out@example.com', displayName: 'Outsider' })).headers;
+  const admin = await seedUserSession(db, { email: 'admin@example.com', displayName: 'Admin' });
+  ADMIN = admin.headers;
+  adminUserId = admin.userId;
+  app = createApp({ pool: pglitePool(db) });
 });
 
 describe('auth boundary', () => {
-  it('401 without token and with invalid token', async () => {
+  it('401 without session cookie and with invalid session cookie', async () => {
     await request(app).get('/shops').expect(401);
-    const res = await request(app).get('/shops').set(auth('nope')).expect(401);
+    const res = await request(app)
+      .get('/shops')
+      .set('Cookie', 'cosmatic_session=nope')
+      .expect(401);
     expect(res.body.error.code).toBe('UNAUTHORIZED');
   });
 
-  it('firebase verifier fails closed without credentials', async () => {
-    const verifier = createFirebaseVerifier({});
-    await expect(verifier.verifyIdToken('anything')).rejects.toMatchObject({
-      code: 'AUTH_NOT_CONFIGURED',
-    });
+  it('bearer tokens are not accepted anymore', async () => {
+    await request(app)
+      .get('/shops')
+      .set('Authorization', 'Bearer owner-token')
+      .expect(401);
   });
 
-  it('first login provisions internal user + identity once', async () => {
+  it('session cookie resolves the seeded internal user (no provisioning)', async () => {
     const res = await request(app).get('/shops').set(OWNER).expect(200);
     expect(res.body.shops).toEqual([]);
     await request(app).get('/shops').set(OWNER).expect(200);
     const { rows } = await db.query(
-      `SELECT count(*)::int AS n FROM user_identities
-        WHERE provider = 'firebase' AND provider_uid = 'firebase-owner'`,
+      `SELECT count(*)::int AS n FROM users WHERE email = 'owner@example.com'`,
     );
     expect(rows[0].n).toBe(1);
   });
@@ -180,13 +152,9 @@ describe('platform catalog + shop catalog', () => {
   });
 
   it('platform admin creates category/brand/product', async () => {
-    await request(app).get('/shops').set(ADMIN).expect(200); // provision
-    const { rows } = await db.query(
-      `SELECT user_id FROM user_identities WHERE provider_uid = 'firebase-admin'`,
-    );
     await db.query(
       `INSERT INTO platform_admins (user_id, role) VALUES ($1, 'catalog_admin')`,
-      [rows[0].user_id],
+      [adminUserId],
     );
 
     const cat = await request(app)
@@ -338,15 +306,11 @@ describe('orders, payments, refunds', () => {
       .expect(409);
     expect(overRefund.body.error.code).toBe('REFUND_CAP');
 
-    // Manager: provision + membership, refund is owner-only.
-    await request(app).get('/shops').set(MANAGER).expect(200);
-    const { rows } = await db.query(
-      `SELECT user_id FROM user_identities WHERE provider_uid = 'firebase-manager'`,
-    );
+    // Manager membership, refund is owner-only.
     await db.query(
       `INSERT INTO shop_members (shop_id, user_id, role, status, joined_at)
        VALUES ($1, $2, 'MANAGER', 'active', now())`,
-      [shopId, rows[0].user_id],
+      [shopId, managerUserId],
     );
     await request(app)
       .post(`/shops/${shopId}/orders/${orderId}/refunds`)

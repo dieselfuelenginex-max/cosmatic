@@ -33,6 +33,11 @@ const MIGRATIONS = [
   '0010_db08_audit_ops.sql',
   '0011_rls_grants_slice3.sql',
   '0012_product_metadata.sql',
+  '0013_phase2a_storefront.sql',
+  '0014_first_party_auth.sql',
+  '0015_hardening.sql',
+  '0016_members_platform.sql',
+  '0017_catalog_images_visibility.sql',
 ];
 
 const USER_A = '11111111-1111-1111-1111-111111111111';

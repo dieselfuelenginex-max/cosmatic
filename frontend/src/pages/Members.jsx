@@ -10,13 +10,17 @@ import {
   btnCls, btnGhostCls, cardCls, chipCls, inputCls, sectionTitleCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
 
-// Contract (assumed paths, see report):
-//   GET    /shops/:id/members            -> {members, invites?}
-//   POST   /shops/:id/members/invite     {email, role}
-//   PATCH  /shops/:id/members/:memberId  {role} | {status}
-//   DELETE /shops/:id/members/:memberId
-//   POST   /shops/:id/members/accept     {token}  (or /members/accept)
-const ROLES = ['MANAGER', 'OWNER'];
+// Contract:
+//   GET    /shops/:id/members            -> {members, invites}
+//          member: {id (membership row), userId, email, displayName,
+//                   role, status, joined_at}
+//   POST   /shops/:id/members/invite     {email, role: 'MANAGER'}
+//   PATCH  /shops/:id/members/:userId    {role} | {status}
+//   DELETE /shops/:id/members/:userId
+//   POST   /shops/:id/members/accept     {token}
+// PATCH/DELETE take the USER id (member.userId), never the
+// membership-row id. Ownership transfer is not supported by the
+// backend, so there is no OWNER invite/role option in this UI.
 
 function roleLabel(t, role) {
   if (role === 'OWNER') return t('ပိုင်ရှင်');
@@ -32,7 +36,7 @@ export default function Members() {
     () => api.get(`/shops/${shopId}/members`), [shopId]);
   const { busy, error: submitError, done, run } = useSubmit();
   const [email, setEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState('MANAGER');
+  const [inviteNotice, setInviteNotice] = useState(null);
   const isOwner = myRole === 'OWNER';
 
   const members = asList(data, 'members');
@@ -59,11 +63,11 @@ export default function Members() {
           {members.length === 0 && <Empty text={t('အဖွဲ့ဝင် မရှိသေးပါ')} />}
           <ul className="divide-y divide-line text-sm">
             {members.map((m) => {
-              const memberId = pick(m, 'id', 'memberId', 'membershipId');
+              const userId = pick(m, 'userId', 'user_id');
               const status = pick(m, 'status');
               const inactive = status && status !== 'active';
               return (
-                <li key={memberId || m.email} className="flex flex-wrap items-center gap-3 py-3">
+                <li key={m.id || userId || m.email} className="flex flex-wrap items-center gap-3 py-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime text-[13px] font-bold text-primary">
                     {(pick(m, 'displayName', 'display_name', 'name', 'email') || '?').trim().charAt(0).toUpperCase()}
                   </span>
@@ -80,27 +84,27 @@ export default function Members() {
                     ? 'bg-danger-soft text-danger' : 'bg-tint text-primary'}`}>
                     {roleLabel(t, m.role)}{inactive ? ` · ${status}` : ''}
                   </span>
-                  {isOwner && memberId && (
+                  {isOwner && userId && m.role !== 'OWNER' && (
                     <span className="flex items-center gap-2">
-                      <select
-                        aria-label={t('အခန်းကဏ္ဍ')}
-                        className={`${inputCls} h-10 w-auto`}
-                        value={m.role || 'MANAGER'}
-                        disabled={busy || readOnly}
-                        onChange={(e) => run(async () => {
-                          await api.patch(`/shops/${shopId}/members/${memberId}`, { role: e.target.value });
-                          reload();
-                        }, t('သိမ်းပြီးပြီ'))}
-                      >
-                        {ROLES.map((r) => <option key={r} value={r}>{roleLabel(t, r)}</option>)}
-                      </select>
+                      {inactive && (
+                        <button
+                          className={btnGhostCls}
+                          disabled={busy || readOnly}
+                          onClick={() => run(async () => {
+                            await api.patch(`/shops/${shopId}/members/${userId}`, { status: 'active' });
+                            reload();
+                          }, t('သိမ်းပြီးပြီ'))}
+                        >
+                          {t('ပြန်ဖွင့်မယ်')}
+                        </button>
+                      )}
                       <button
                         className={`${btnGhostCls} text-danger`}
                         disabled={busy || readOnly}
                         onClick={() => {
                           if (!window.confirm(t('ဒီအဖွဲ့ဝင်ကို ဖယ်မှာ သေချာလား?'))) return;
                           run(async () => {
-                            await api.delete(`/shops/${shopId}/members/${memberId}`);
+                            await api.delete(`/shops/${shopId}/members/${userId}`);
                             reload();
                           }, t('ဖယ်ပြီးပြီ'));
                         }}
@@ -153,28 +157,32 @@ export default function Members() {
             className="space-y-3"
             onSubmit={(e) => {
               e.preventDefault();
+              setInviteNotice(null);
               run(async () => {
-                await api.post(`/shops/${shopId}/members/invite`,
-                  { email: email.trim(), role: inviteRole });
+                const res = await api.post(`/shops/${shopId}/members/invite`,
+                  { email: email.trim(), role: 'MANAGER' });
                 setEmail('');
+                // No email provider yet: be honest that the invite
+                // email was not actually delivered.
+                if (res?.delivery === 'email-adapter-unavailable') {
+                  setInviteNotice(t('ဖိတ်ခေါ်မှု ဆောက်ပြီးပြီ — ဒါပေမဲ့ email ပို့စနစ် မရှိသေးလို့ ဖိတ်ခေါ်စာ မရောက်သေးပါ'));
+                }
                 reload();
-              }, t('ဖိတ်ခေါ်မှု ပို့ပြီးပြီ'));
+              }, t('ဖိတ်ခေါ်မှု ဆောက်ပြီးပြီ'));
             }}
           >
             <Field label="Email">
               <input className={inputCls} type="email" required value={email} disabled={readOnly}
                 onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
             </Field>
-            <Field label={t('အခန်းကဏ္ဍ')}>
-              <select className={inputCls} value={inviteRole} disabled={readOnly}
-                onChange={(e) => setInviteRole(e.target.value)}>
-                {ROLES.map((r) => <option key={r} value={r}>{roleLabel(t, r)}</option>)}
-              </select>
-            </Field>
+            <p className="text-sm text-muted">
+              {t('ဖိတ်ခေါ်ခံရသူက Manager အဖြစ် ဝင်လာပါမယ်')}
+            </p>
             <button className={btnCls} disabled={busy || readOnly}>
               <IconMail className="h-4 w-4" />
               {t('ဖိတ်ခေါ်မယ်')}
             </button>
+            {inviteNotice && <p className="text-sm text-warning">{inviteNotice}</p>}
             <SubmitFeedback error={submitError} done={done} />
           </form>
         </section>

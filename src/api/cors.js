@@ -11,7 +11,8 @@
  * - Access-Control-Allow-Credentials: true for allowlisted origins
  *   only, so the cross-site production cookie (SameSite=None;
  *   Secure) is sent on fetch(..., { credentials: 'include' }).
- * - Allowed headers include X-CSRF-Token and Idempotency-Key;
+ * - Allowed headers include X-CSRF-Token, Idempotency-Key and
+ *   X-MFA-Code (platform MFA header proof, BE-04);
  *   Authorization is gone (no Bearer tokens anymore).
  * - Preflight (OPTIONS + Access-Control-Request-Method) is answered
  *   before auth: browsers send it without cookies. Disallowed
@@ -24,7 +25,8 @@
 export const DEFAULT_CORS_ORIGINS = ['http://localhost:5173'];
 
 const ALLOWED_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
-const ALLOWED_HEADERS = 'Content-Type, Idempotency-Key, X-CSRF-Token';
+const ALLOWED_HEADERS =
+  'Content-Type, Idempotency-Key, X-CSRF-Token, X-MFA-Code';
 const MAX_AGE_SECONDS = 600;
 
 /**

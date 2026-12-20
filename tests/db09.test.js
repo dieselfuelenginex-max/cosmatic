@@ -24,6 +24,12 @@ const ALL_MIGRATIONS = [
   '0010_db08_audit_ops.sql',
   '0011_rls_grants_slice3.sql',
   '0012_product_metadata.sql',
+  '0013_phase2a_storefront.sql',
+  '0014_first_party_auth.sql',
+  '0015_hardening.sql',
+  '0016_members_platform.sql',
+  '0017_catalog_images_visibility.sql',
+  '0018_mfa_lockout_recovery.sql',
 ];
 const SLICE12 = ALL_MIGRATIONS.slice(0, 8);
 const SLICE3 = ALL_MIGRATIONS.slice(8);
@@ -70,18 +76,18 @@ async function asApp(db, context, fn) {
 }
 
 describe('DB-09 clean install', () => {
-  it('fresh database + all migrations = exactly 37 tables, RLS forced on all', async () => {
+  it('fresh database + all migrations = exactly 44 tables, RLS forced on all', async () => {
     const db = new PGlite();
     await applyMigrations(db, ALL_MIGRATIONS);
     const tables = await tableNames(db);
-    expect(tables).toHaveLength(37);
+    expect(tables).toHaveLength(44);
     const { rows } = await db.query(
       `SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
          FROM pg_class c
          JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = 'public' AND c.relkind = 'r'`,
     );
-    expect(rows).toHaveLength(37);
+    expect(rows).toHaveLength(44);
     for (const row of rows) {
       expect(row.relrowsecurity, row.relname).toBe(true);
       expect(row.relforcerowsecurity, row.relname).toBe(true);
@@ -111,7 +117,7 @@ describe('DB-09 upgrade path', () => {
                 100000, 0, 100000, '${USER_A}');
     `);
     await applyMigrations(db, SLICE3);
-    expect(await tableNames(db)).toHaveLength(37);
+    expect(await tableNames(db)).toHaveLength(44);
     const { rows } = await db.query(
       `SELECT (SELECT count(*)::int FROM shops) AS shops,
               (SELECT count(*)::int FROM products) AS products,
@@ -219,6 +225,14 @@ describe('DB-09 tenant isolation sweep', () => {
                 1500000, 'MMK', 'kbzpay', '${USER_A}');
       INSERT INTO audit_logs (shop_id, actor_user_id, action, entity_type)
         VALUES ('${SHOP_A}', '${USER_A}', 'sweep.test', 'order');
+      INSERT INTO shop_invites
+        (shop_id, email, token_hash, invited_by_user_id, expires_at)
+        VALUES ('${SHOP_A}', 'invitee@example.com', 'sweep-invite-hash',
+                '${USER_A}', now() + interval '7 days');
+      INSERT INTO shop_ai_settings (shop_id) VALUES ('${SHOP_A}');
+      INSERT INTO shop_product_images (shop_id, shop_product_id, url)
+        VALUES ('${SHOP_A}', 'dddddddd-dddd-dddd-dddd-dddddddddddd',
+                'https://example.com/sweep.jpg');
     `);
 
     const { rows: tenantTables } = await db.query(

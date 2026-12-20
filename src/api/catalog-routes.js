@@ -415,7 +415,7 @@ export function registerCatalogRoutes(app, ctx) {
     ...auth,
     platformRoute(async (client, c) => ({
       images: await listImages(client, 'platform', platformScope(c)),
-    })),
+    }), 'catalog.read'),
   );
 
   app.post(
@@ -429,7 +429,7 @@ export function registerCatalogRoutes(app, ctx) {
         imageId: image.id, source: 'url',
       });
       return created({ image });
-    }),
+    }, 'catalog.write'),
   );
 
   app.post(
@@ -443,7 +443,7 @@ export function registerCatalogRoutes(app, ctx) {
         imageId: image.id, source: 'upload', byteSize: image.byteSize,
       });
       return created({ image });
-    }),
+    }, 'catalog.write'),
   );
 
   app.post(
@@ -457,7 +457,7 @@ export function registerCatalogRoutes(app, ctx) {
         order: body.order,
       });
       return { images };
-    }),
+    }, 'catalog.write'),
   );
 
   app.patch(
@@ -472,7 +472,7 @@ export function registerCatalogRoutes(app, ctx) {
         imageId,
       });
       return { image };
-    }),
+    }, 'catalog.write'),
   );
 
   app.delete(
@@ -486,6 +486,6 @@ export function registerCatalogRoutes(app, ctx) {
         imageId,
       });
       return result;
-    }),
+    }, 'catalog.write'),
   );
 }

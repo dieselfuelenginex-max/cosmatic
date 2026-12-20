@@ -118,6 +118,10 @@ export const platformAdmins = pgTable(
     mfaEnabled: boolean('mfa_enabled').notNull().default(false),
     mfaEnabledAt: timestamp('mfa_enabled_at', { withTimezone: true }),
     mfaLastCounter: bigint('mfa_last_counter', { mode: 'number' }),
+    // Persisted MFA lockout (migration 0018): 5 consecutive
+    // failures lock verification for 15 minutes.
+    mfaFailedAttempts: integer('mfa_failed_attempts').notNull().default(0),
+    mfaLockedUntil: timestamp('mfa_locked_until', { withTimezone: true }),
     createdAt: ts('created_at'),
   },
   (t) => [
@@ -193,6 +197,28 @@ export const shopAiSettings = pgTable(
     check(
       'shop_ai_settings_limit_check',
       sql`${t.dailyMessageLimit} IS NULL OR ${t.dailyMessageLimit} >= 0`,
+    ),
+  ],
+);
+
+// RLS: PLATFORM (migration 0018). One-time MFA recovery codes,
+// SHA-256 hashes only; used_at stamps single-use consumption.
+// No cosmatic_readonly grant.
+export const platformAdminMfaRecoveryCodes = pgTable(
+  'platform_admin_mfa_recovery_codes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    platformAdminId: uuid('platform_admin_id')
+      .notNull()
+      .references(() => platformAdmins.id, { onDelete: 'cascade' }),
+    codeHash: text('code_hash').notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: ts('created_at'),
+  },
+  (t) => [
+    unique('platform_admin_mfa_recovery_codes_unique').on(
+      t.platformAdminId,
+      t.codeHash,
     ),
   ],
 );

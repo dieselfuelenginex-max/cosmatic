@@ -43,13 +43,14 @@ describe('env validation', () => {
 });
 
 describe('drizzle schema', () => {
-  it('exports exactly the 37 Slice 1+2+3 tables', () => {
+  it('exports exactly the 44 tables (37 Slice 1+2+3 + 3 auth + 2 members/platform + 1 catalog images + 1 MFA recovery codes)', () => {
     const tables = Object.values(schema)
       .filter((v) => is(v, PgTable))
       .map((t) => getTableName(t))
       .sort();
     expect(tables).toEqual([
       'audit_logs',
+      'auth_tokens',
       'brands',
       'categories',
       'currencies',
@@ -66,6 +67,7 @@ describe('drizzle schema', () => {
       'orders',
       'payment_allocations',
       'payments',
+      'platform_admin_mfa_recovery_codes',
       'platform_admins',
       'price_history',
       'product_images',
@@ -73,8 +75,12 @@ describe('drizzle schema', () => {
       'product_prices',
       'product_variants',
       'products',
+      'rate_limit_buckets',
       'refunds',
+      'shop_ai_settings',
+      'shop_invites',
       'shop_members',
+      'shop_product_images',
       'shop_product_variants',
       'shop_products',
       'shop_settings',
@@ -85,6 +91,7 @@ describe('drizzle schema', () => {
       'subscriptions',
       'system_events',
       'user_identities',
+      'user_sessions',
       'users',
     ]);
   });

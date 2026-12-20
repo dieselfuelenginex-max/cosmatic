@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { PGlite } from '@electric-sql/pglite';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import { AuthError } from '../src/auth/verifier.js';
+import { pglitePool, seedUserSession } from './helpers/auth.js';
 import { parseCorsOrigins } from '../src/api/cors.js';
 import { loadEnv } from '../src/config/env.js';
 
@@ -20,47 +20,15 @@ const MIGRATIONS = [
   '0010_db08_audit_ops.sql',
   '0011_rls_grants_slice3.sql',
   '0012_product_metadata.sql',
+  '0013_phase2a_storefront.sql',
+  '0014_first_party_auth.sql',
+  '0015_hardening.sql',
+  '0016_members_platform.sql',
+  '0017_catalog_images_visibility.sql',
 ];
 
-/** Same PGlite pool adapter pattern as tests/slice4-api.test.js. */
-function pglitePool(db) {
-  let chain = Promise.resolve();
-  return {
-    connect() {
-      let release;
-      const acquired = new Promise((resolve) => {
-        release = resolve;
-      });
-      const wait = chain;
-      chain = chain.then(() => acquired);
-      return wait.then(() => ({
-        async query(sql, params) {
-          const result = await db.query(sql, params);
-          if (/^\s*BEGIN/i.test(sql)) {
-            await db.exec('SET LOCAL ROLE cosmatic_app');
-          }
-          return result;
-        },
-        release: () => release(),
-      }));
-    },
-  };
-}
-
-const TOKENS = {
-  'owner-token': { uid: 's6-owner', email: 'owner@example.com', name: 'Owner' },
-  'outsider-token': { uid: 's6-outsider', email: 'out@example.com', name: 'Out' },
-};
-const fakeVerifier = {
-  async verifyIdToken(token) {
-    const identity = TOKENS[token];
-    if (!identity) throw new AuthError('UNAUTHORIZED', 'invalid or expired token');
-    return identity;
-  },
-};
-const auth = (token) => ({ Authorization: `Bearer ${token}` });
-const OWNER = auth('owner-token');
-const OUTSIDER = auth('outsider-token');
+let OWNER;
+let OUTSIDER;
 
 let db;
 let app;
@@ -91,9 +59,10 @@ beforeAll(async () => {
     );
     await db.exec(sql);
   }
+  OWNER = (await seedUserSession(db, { email: 'owner@example.com', displayName: 'Owner' })).headers;
+  OUTSIDER = (await seedUserSession(db, { email: 'out@example.com', displayName: 'Out' })).headers;
   app = createApp({
     pool: pglitePool(db),
-    verifier: fakeVerifier,
     corsAllowedOrigins: 'http://localhost:5173, https://shop.example.com',
   });
 
@@ -166,7 +135,7 @@ describe('CORS (Slice 6)', () => {
       .set('Access-Control-Request-Method', 'POST')
       .set(
         'Access-Control-Request-Headers',
-        'authorization, content-type, idempotency-key',
+        'content-type, idempotency-key, x-csrf-token',
       )
       .expect(204);
     expect(res.headers['access-control-allow-origin']).toBe(
@@ -177,8 +146,9 @@ describe('CORS (Slice 6)', () => {
       'Idempotency-Key',
     );
     expect(res.headers['access-control-allow-headers']).toContain(
-      'Authorization',
+      'X-CSRF-Token',
     );
+    expect(res.headers['access-control-allow-credentials']).toBe('true');
   });
 
   it('preflight from a disallowed origin gets no CORS headers', async () => {

@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { PGlite } from '@electric-sql/pglite';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import { AuthError } from '../src/auth/verifier.js';
+import { pglitePool, seedUserSession } from './helpers/auth.js';
 import {
   parseAssistantQuery, parseBudgetMinor, buildAssistantReply,
 } from '../src/services/assistant.js';
@@ -16,37 +16,13 @@ const MIGRATIONS = [
   '0007_db06_customers_orders_payments.sql', '0008_rls_grants_slice2.sql',
   '0009_db07_finance_subscription.sql', '0010_db08_audit_ops.sql',
   '0011_rls_grants_slice3.sql', '0012_product_metadata.sql',
+  '0013_phase2a_storefront.sql', '0014_first_party_auth.sql',
+  '0015_hardening.sql', '0016_members_platform.sql',
+  '0017_catalog_images_visibility.sql',
 ];
 
-function pglitePool(db) {
-  let chain = Promise.resolve();
-  return {
-    connect() {
-      let release;
-      const acquired = new Promise((resolve) => { release = resolve; });
-      const wait = chain;
-      chain = chain.then(() => acquired);
-      return wait.then(() => ({
-        async query(sql, params) {
-          const result = await db.query(sql, params);
-          if (/^\s*BEGIN/i.test(sql)) await db.exec('SET LOCAL ROLE cosmatic_app');
-          return result;
-        },
-        release: () => release(),
-      }));
-    },
-  };
-}
-
-const fakeVerifier = {
-  async verifyIdToken(token) {
-    if (token === 'owner-token') return { uid: 'fb-owner', email: 'o@x.com', name: 'O' };
-    if (token === 'outsider-token') return { uid: 'fb-out', email: 'x@x.com', name: 'X' };
-    throw new AuthError('UNAUTHORIZED', 'invalid');
-  },
-};
-const OWNER = { Authorization: 'Bearer owner-token' };
-const OUTSIDER = { Authorization: 'Bearer outsider-token' };
+let OWNER;
+let OUTSIDER;
 
 let app;
 let shopId;
@@ -56,7 +32,9 @@ beforeAll(async () => {
   for (const file of MIGRATIONS) {
     await db.exec(await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
   }
-  app = createApp({ pool: pglitePool(db), verifier: fakeVerifier });
+  OWNER = (await seedUserSession(db, { email: 'o@x.com', displayName: 'O' })).headers;
+  OUTSIDER = (await seedUserSession(db, { email: 'x@x.com', displayName: 'X' })).headers;
+  app = createApp({ pool: pglitePool(db) });
   const res = await request(app).post('/shops').set(OWNER)
     .send({ name: 'Demo Shop', slug: 'demo-shop', currencyCode: 'MMK' }).expect(201);
   shopId = res.body.shop.id;

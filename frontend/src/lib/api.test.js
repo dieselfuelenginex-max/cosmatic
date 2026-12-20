@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   api, clearCsrfToken, createAttemptKeyTracker, extractCsrfToken,
-  isCsrfError, setCsrfToken, shouldSendCsrf,
+  isCsrfError, isMfaRequiredError, setCsrfToken, setMfaChallengeHandler,
+  shouldSendCsrf,
 } from './api.js';
 
 function jsonResponse(status, body) {
@@ -16,6 +17,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   clearCsrfToken();
+  setMfaChallengeHandler(null);
 });
 
 function stubFetch(handler) {
@@ -105,6 +107,58 @@ describe('api client cookie + CSRF behaviour', () => {
     await api.get('/auth/me');
     await api.post('/auth/logout', {});
     expect(calls[1].opts.headers['x-csrf-token']).toBe('from-me');
+  });
+});
+
+describe('platform MFA challenge retry (FE-04)', () => {
+  const mfaBody = {
+    error: {
+      code: 'FORBIDDEN',
+      message: 'MFA verification required: POST /platform/mfa/challenge or send x-mfa-code',
+    },
+  };
+
+  it('recognises only the platform MFA gate', () => {
+    expect(isMfaRequiredError(403, mfaBody, '/platform/shops/1/status')).toBe(true);
+    expect(isMfaRequiredError(403, { error: { code: 'MFA_REQUIRED' } }, '/platform/plans/1')).toBe(true);
+    expect(isMfaRequiredError(403, mfaBody, '/platform/mfa/challenge')).toBe(false);
+    expect(isMfaRequiredError(403, mfaBody, '/shops/1/members')).toBe(false);
+    expect(isMfaRequiredError(403, { error: { code: 'FORBIDDEN', message: 'no' } }, '/platform/plans/1')).toBe(false);
+    expect(isMfaRequiredError(401, mfaBody, '/platform/plans/1')).toBe(false);
+  });
+
+  it('runs the challenge handler then retries the original action once', async () => {
+    setCsrfToken('tok');
+    let challenged = false;
+    setMfaChallengeHandler(async () => {
+      // The real handler POSTs /platform/mfa/challenge here.
+      challenged = true;
+      return true;
+    });
+    stubFetch(() => (challenged
+      ? jsonResponse(200, { ok: true })
+      : jsonResponse(403, mfaBody)));
+    const res = await api.patch('/platform/shops/1/status', { status: 'suspended', reason: 'r' });
+    expect(res.ok).toBe(true);
+    expect(calls).toHaveLength(2);
+    expect(calls[1].opts.body).toBe(calls[0].opts.body);
+  });
+
+  it('cancelled challenge surfaces the original MFA error, no retry', async () => {
+    setCsrfToken('tok');
+    setMfaChallengeHandler(async () => false);
+    stubFetch(() => jsonResponse(403, mfaBody));
+    await expect(api.delete('/platform/categories/1'))
+      .rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('no handler registered: MFA error surfaces directly', async () => {
+    setCsrfToken('tok');
+    stubFetch(() => jsonResponse(403, mfaBody));
+    await expect(api.delete('/platform/categories/1'))
+      .rejects.toMatchObject({ status: 403 });
+    expect(calls).toHaveLength(1);
   });
 });
 

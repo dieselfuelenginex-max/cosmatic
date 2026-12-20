@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { parse, created } from './http.js';
+import { parse, created, HttpError, sendError } from './http.js';
+import { checkRateLimit, clientIp } from '../auth/rate-limit.js';
 import * as platform from '../services/platform-admin.js';
 
 export { PLATFORM_PERMISSION_MATRIX } from '../services/platform-admin.js';
@@ -9,10 +10,15 @@ export { PLATFORM_PERMISSION_MATRIX } from '../services/platform-admin.js';
  * app.js alongside routes.js:
  *   registerPlatformRoutes(app, ctx)
  * ctx contract: { requireAuth, shopRoute, userRoute, platformRoute,
- * pool }; platformRoute already enforces an active platform_admins
- * row and provides ctx.adminRole. Destructive actions additionally
- * require MFA (x-mfa-code header or challenge cookie) when the
- * admin has MFA enabled — see services/platform-admin.js.
+ * pool }; platformRoute enforces an active platform_admins row
+ * AND the per-route permission from PLATFORM_PERMISSION_MATRIX
+ * (default-deny, P0-2) and provides ctx.adminRole. Destructive
+ * actions additionally require MFA (x-mfa-code header or
+ * challenge cookie) when the admin has MFA enabled. MFA code
+ * attempts (enroll/verify/challenge/recovery + x-mfa-code header
+ * proofs) pass the shared rate limiter before the handler runs;
+ * consecutive failures lock MFA in the database — see
+ * services/platform-admin.js (P0-5).
  *
  * NOT duplicated here (already in routes.js):
  *   POST /platform/categories, POST /platform/brands,
@@ -30,6 +36,9 @@ const slug = z
   .max(80)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug must be lowercase kebab-case');
 const dateTime = z.string().datetime({ offset: true });
+// A 6-digit TOTP code or a XXXX-XXXX-XXXX recovery code; the
+// service distinguishes and verifies (shape only here).
+const mfaProof = z.string().min(6).max(32);
 
 export function registerPlatformRoutes(app, ctx) {
   const { requireAuth, platformRoute } = ctx;
@@ -37,21 +46,51 @@ export function registerPlatformRoutes(app, ctx) {
   const mfa = (client, c) =>
     platform.requireMfaIfEnabled(client, { userId: c.userId, req: c.req });
 
+  /**
+   * Rate-limit MFA attempts per user + IP (scope mfaVerify,
+   * 10/15min) BEFORE the handler transaction opens — the limiter
+   * has its own transaction and must not nest inside platformRoute.
+   * `always` for the MFA endpoints themselves; destructive routes
+   * only count requests that actually present an x-mfa-code
+   * header (challenge-cookie requests are not attempts).
+   */
+  const mfaAttemptLimit = (always = false) => async (req, res, next) => {
+    try {
+      if (!ctx.pool || !req.user) return next();
+      if (!always && !req.get('x-mfa-code')) return next();
+      const result = await checkRateLimit(ctx.pool, {
+        scope: 'mfaVerify',
+        identifier: `${req.user.id}:${clientIp(req)}`,
+      });
+      if (!result.allowed) {
+        throw new HttpError(
+          'RATE_LIMITED',
+          'too many MFA attempts, please try again later',
+        );
+      }
+      return next();
+    } catch (err) {
+      return sendError(res, err);
+    }
+  };
+
   // ---------------------------------------------------------- MFA
   app.get(
     '/platform/mfa',
     ...auth,
-    platformRoute(async (client, c) =>
-      platform.getMfaStatus(client, { userId: c.userId }),
+    platformRoute(
+      async (client, c) => platform.getMfaStatus(client, { userId: c.userId }),
+      'mfa.self',
     ),
   );
 
   app.post(
     '/platform/mfa/enroll',
     ...auth,
+    mfaAttemptLimit(true),
     platformRoute(async (client, c) => {
       const body = parse(
-        z.object({ code: z.string().regex(/^\d{6}$/).optional() }).strict().default({}),
+        z.object({ code: mfaProof.optional() }).strict().default({}),
         c.req.body ?? {},
       );
       return platform.enrollMfa(client, {
@@ -59,12 +98,13 @@ export function registerPlatformRoutes(app, ctx) {
         account: c.req.user?.email ?? c.req.user?.displayName ?? c.userId,
         currentCode: body.code ?? c.req.get?.('x-mfa-code'),
       });
-    }),
+    }, 'mfa.self'),
   );
 
   app.post(
     '/platform/mfa/verify',
     ...auth,
+    mfaAttemptLimit(true),
     platformRoute(async (client, c) => {
       const body = parse(
         z.object({ code: z.string().regex(/^\d{6}$/) }).strict(),
@@ -74,30 +114,41 @@ export function registerPlatformRoutes(app, ctx) {
         userId: c.userId,
         code: body.code,
       });
-    }),
+    }, 'mfa.self'),
   );
 
   app.post(
     '/platform/mfa/challenge',
     ...auth,
+    mfaAttemptLimit(true),
     platformRoute(async (client, c) => {
-      const body = parse(
-        z.object({ code: z.string().regex(/^\d{6}$/) }).strict(),
-        c.req.body,
-      );
+      const body = parse(z.object({ code: mfaProof }).strict(), c.req.body);
       return platform.challengeMfa(client, {
         userId: c.userId,
         code: body.code,
         req: c.req,
       });
-    }),
+    }, 'mfa.self'),
+  );
+
+  app.post(
+    '/platform/mfa/recovery-codes',
+    ...auth,
+    mfaAttemptLimit(true),
+    platformRoute(async (client, c) => {
+      const body = parse(z.object({ code: mfaProof }).strict(), c.req.body);
+      return platform.regenerateRecoveryCodes(client, {
+        userId: c.userId,
+        code: body.code,
+      });
+    }, 'mfa.self'),
   );
 
   // ----------------------------------------------------- overview
   app.get(
     '/platform/overview',
     ...auth,
-    platformRoute(async (client) => platform.getOverview(client)),
+    platformRoute(async (client) => platform.getOverview(client), 'overview.read'),
   );
 
   // -------------------------------------------------------- shops
@@ -113,12 +164,13 @@ export function registerPlatformRoutes(app, ctx) {
         c.req.query,
       );
       return platform.listShops(client, query);
-    }),
+    }, 'shops.read'),
   );
 
   app.patch(
     '/platform/shops/:id/status',
     ...auth,
+    mfaAttemptLimit(),
     platformRoute(async (client, c) => {
       const shopId = parse(uuid, c.req.params.id);
       const body = parse(
@@ -136,7 +188,7 @@ export function registerPlatformRoutes(app, ctx) {
         shopId,
         ...body,
       });
-    }),
+    }, 'shops.write'),
   );
 
   // ------------------------------------------- central catalog
@@ -206,6 +258,7 @@ export function registerPlatformRoutes(app, ctx) {
     app.get(
       `/platform/${path}`,
       ...auth,
+      mfaAttemptLimit(),
       platformRoute(async (client, c) => {
         const query = parse(
           pagination.extend({
@@ -216,7 +269,7 @@ export function registerPlatformRoutes(app, ctx) {
         );
         const result = await platform.listCatalog(client, kind, query);
         return { [path]: result.items, total: result.total, limit: result.limit, offset: result.offset };
-      }),
+      }, 'catalog.read'),
     );
 
     app.patch(
@@ -230,7 +283,7 @@ export function registerPlatformRoutes(app, ctx) {
           id,
           patch: body,
         });
-      }),
+      }, 'catalog.write'),
     );
 
     // DELETE = archive (soft), never a hard delete of catalog rows.
@@ -244,7 +297,7 @@ export function registerPlatformRoutes(app, ctx) {
           actorUserId: c.userId,
           id,
         });
-      }),
+      }, 'catalog.write'),
     );
   }
 
@@ -265,7 +318,7 @@ export function registerPlatformRoutes(app, ctx) {
       return created(
         await platform.createIngredient(client, { actorUserId: c.userId, body }),
       );
-    }),
+    }, 'catalog.write'),
   );
 
   app.get(
@@ -274,7 +327,7 @@ export function registerPlatformRoutes(app, ctx) {
     platformRoute(async (client, c) => {
       const id = parse(uuid, c.req.params.id);
       return platform.getProductDetail(client, { id });
-    }),
+    }, 'catalog.read'),
   );
 
   const variantBody = z
@@ -308,7 +361,7 @@ export function registerPlatformRoutes(app, ctx) {
           body,
         }),
       );
-    }),
+    }, 'catalog.write'),
   );
 
   app.patch(
@@ -324,12 +377,13 @@ export function registerPlatformRoutes(app, ctx) {
         variantId,
         patch: body,
       });
-    }),
+    }, 'catalog.write'),
   );
 
   app.delete(
     '/platform/products/:id/variants/:variantId',
     ...auth,
+    mfaAttemptLimit(),
     platformRoute(async (client, c) => {
       const productId = parse(uuid, c.req.params.id);
       const variantId = parse(uuid, c.req.params.variantId);
@@ -339,7 +393,7 @@ export function registerPlatformRoutes(app, ctx) {
         productId,
         variantId,
       });
-    }),
+    }, 'catalog.write'),
   );
 
   app.post(
@@ -366,12 +420,13 @@ export function registerPlatformRoutes(app, ctx) {
           notes: body.notes ?? null,
         }),
       );
-    }),
+    }, 'catalog.write'),
   );
 
   app.delete(
     '/platform/products/:id/ingredients/:ingredientId',
     ...auth,
+    mfaAttemptLimit(),
     platformRoute(async (client, c) => {
       const productId = parse(uuid, c.req.params.id);
       const ingredientId = parse(uuid, c.req.params.ingredientId);
@@ -381,19 +436,20 @@ export function registerPlatformRoutes(app, ctx) {
         productId,
         ingredientId,
       });
-    }),
+    }, 'catalog.write'),
   );
 
   // -------------------------------------------------------- plans
   app.get(
     '/platform/plans',
     ...auth,
-    platformRoute(async (client) => platform.listPlans(client)),
+    platformRoute(async (client) => platform.listPlans(client), 'billing.read'),
   );
 
   app.patch(
     '/platform/plans/:id',
     ...auth,
+    mfaAttemptLimit(),
     platformRoute(async (client, c) => {
       const planId = parse(uuid, c.req.params.id);
       const limitValue = z.number().int().min(0).nullable();
@@ -427,7 +483,7 @@ export function registerPlatformRoutes(app, ctx) {
         planId,
         patch: body,
       });
-    }),
+    }, 'billing.write'),
   );
 
   // ------------------------------------------------ subscriptions
@@ -447,12 +503,13 @@ export function registerPlatformRoutes(app, ctx) {
         c.req.query,
       );
       return platform.listSubscriptions(client, query);
-    }),
+    }, 'subscriptions.read'),
   );
 
   app.post(
     '/platform/shops/:id/subscription',
     ...auth,
+    mfaAttemptLimit(),
     platformRoute(async (client, c) => {
       const shopId = parse(uuid, c.req.params.id);
       const body = parse(
@@ -483,7 +540,7 @@ export function registerPlatformRoutes(app, ctx) {
         shopId,
         ...body,
       });
-    }),
+    }, 'subscriptions.write'),
   );
 
   // ----------------------------------------------------- invoices
@@ -499,12 +556,13 @@ export function registerPlatformRoutes(app, ctx) {
         c.req.query,
       );
       return platform.listPlatformInvoices(client, query);
-    }),
+    }, 'billing.read'),
   );
 
   app.post(
     '/platform/invoices',
     ...auth,
+    mfaAttemptLimit(),
     platformRoute(async (client, c) => {
       const body = parse(
         z
@@ -523,12 +581,13 @@ export function registerPlatformRoutes(app, ctx) {
           ...body,
         }),
       );
-    }),
+    }, 'billing.write'),
   );
 
   app.post(
     '/platform/invoices/:id/payments',
     ...auth,
+    mfaAttemptLimit(),
     platformRoute(async (client, c) => {
       const invoiceId = parse(uuid, c.req.params.id);
       const body = parse(
@@ -556,7 +615,7 @@ export function registerPlatformRoutes(app, ctx) {
           ...body,
         }),
       );
-    }),
+    }, 'billing.write'),
   );
 
   // ---------------------------------------------- audit / events
@@ -577,7 +636,7 @@ export function registerPlatformRoutes(app, ctx) {
         c.req.query,
       );
       return platform.listAuditLogs(client, query);
-    }),
+    }, 'audit.read'),
   );
 
   app.get(
@@ -594,19 +653,20 @@ export function registerPlatformRoutes(app, ctx) {
         c.req.query,
       );
       return platform.listSystemEvents(client, query);
-    }),
+    }, 'events.read'),
   );
 
   // ------------------------------------------------------- admins
   app.get(
     '/platform/admins',
     ...auth,
-    platformRoute(async (client) => platform.listAdmins(client)),
+    platformRoute(async (client) => platform.listAdmins(client), 'admins.read'),
   );
 
   app.post(
     '/platform/admins',
     ...auth,
+    mfaAttemptLimit(),
     platformRoute(async (client, c) => {
       const body = parse(
         z
@@ -629,12 +689,13 @@ export function registerPlatformRoutes(app, ctx) {
           ...body,
         }),
       );
-    }),
+    }, 'admins.write'),
   );
 
   app.delete(
     '/platform/admins/:userId',
     ...auth,
+    mfaAttemptLimit(),
     platformRoute(async (client, c) => {
       const targetUserId = parse(uuid, c.req.params.userId);
       await mfa(client, c);
@@ -643,6 +704,23 @@ export function registerPlatformRoutes(app, ctx) {
         actorRole: c.adminRole,
         targetUserId,
       });
-    }),
+    }, 'admins.write'),
+  );
+
+  // Recovery of last resort: a super_admin (admins.write) resets
+  // another admin's MFA when authenticator + recovery codes are
+  // both lost. Actor MFA gate applies; audited in the service.
+  app.post(
+    '/platform/admins/:userId/mfa/reset',
+    ...auth,
+    mfaAttemptLimit(),
+    platformRoute(async (client, c) => {
+      const targetUserId = parse(uuid, c.req.params.userId);
+      await mfa(client, c);
+      return platform.resetAdminMfa(client, {
+        actorUserId: c.userId,
+        targetUserId,
+      });
+    }, 'admins.write'),
   );
 }

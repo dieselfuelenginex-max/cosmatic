@@ -11,6 +11,10 @@ import { AuthError } from '../auth/errors.js';
 import { parseSessionCookie, resolveSession } from '../auth/session.js';
 import { assertCsrf, isStateChanging } from '../auth/csrf.js';
 import { withPlatformContext } from '../auth/transaction-context.js';
+import {
+  hasPlatformPermission,
+  recordMfaFailure,
+} from '../services/platform-admin.js';
 
 export { establishContext, withAuthContext } from '../auth/transaction-context.js';
 
@@ -150,32 +154,56 @@ export function createContext({ pool, allowedOrigins = [], nodeEnv = 'developmen
   }
 
   /**
-   * Platform-admin route. Guard: active platform_admins row for the
-   * internal user. The check and the work run in platform context
-   * (platform_admins and central-catalog writes are platform-class).
+   * Platform-admin route. Guard: active platform_admins row for
+   * the internal user AND the route's permission granted to that
+   * row's role (PLATFORM_PERMISSION_MATRIX, default-deny — P0-2 /
+   * BE-02). The role comes only from the database; any role a
+   * client claims in headers/body is never read. Omitting the
+   * permission argument denies everyone, including super_admin,
+   * so a new route cannot accidentally ship unguarded. The check
+   * and the work run in platform context (platform_admins and
+   * central-catalog writes are platform-class).
+   *
+   * A tagged MFA verification failure (err.mfaFailureReason) is
+   * recorded for lockout AFTER this transaction rolls back, in
+   * its own committed transaction (recordMfaFailure).
    */
-  function platformRoute(fn) {
-    return handler(async (req) =>
-      withTenantContext(
-        pool,
-        { userId: req.user.id, isPlatformAdmin: true },
-        async (client) => {
-          const admin = await client.query(
-            `SELECT role FROM platform_admins
-              WHERE user_id = $1 AND status = 'active'`,
-            [req.user.id],
-          );
-          if (admin.rows.length === 0) {
-            throw new HttpError('FORBIDDEN', 'platform admin access required');
-          }
-          return fn(client, {
-            userId: req.user.id,
-            adminRole: admin.rows[0].role,
-            req,
-          });
-        },
-      ),
-    );
+  function platformRoute(fn, permission) {
+    return handler(async (req) => {
+      try {
+        return await withTenantContext(
+          pool,
+          { userId: req.user.id, isPlatformAdmin: true },
+          async (client) => {
+            const admin = await client.query(
+              `SELECT role FROM platform_admins
+                WHERE user_id = $1 AND status = 'active'`,
+              [req.user.id],
+            );
+            if (admin.rows.length === 0) {
+              throw new HttpError('FORBIDDEN', 'platform admin access required');
+            }
+            const adminRole = admin.rows[0].role;
+            if (!hasPlatformPermission(adminRole, permission)) {
+              throw new HttpError(
+                'FORBIDDEN',
+                'your platform role does not permit this action',
+              );
+            }
+            return fn(client, {
+              userId: req.user.id,
+              adminRole,
+              req,
+            });
+          },
+        );
+      } catch (err) {
+        if (err?.mfaFailureReason) {
+          await recordMfaFailure(pool, req.user.id, err.mfaFailureReason);
+        }
+        throw err;
+      }
+    });
   }
 
   return { requireAuth, shopRoute, userRoute, platformRoute, pool };

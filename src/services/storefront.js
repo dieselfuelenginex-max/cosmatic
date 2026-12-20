@@ -400,9 +400,46 @@ export async function assertShopAcceptsPublicOrders(client, shopId) {
  * body: { customerName, customerPhone, shippingAddress,
  *         customerNote?, paymentMethod, paymentSlip?, items }
  * items: [{ variantId, quantity }] (duplicates aggregated).
- * options: { now?, slipStorage? } — injectable for tests.
+ * options: { now?, slipStorage?, storedSlip? } — injectable for
+ * tests. The checkout route uploads the slip BEFORE opening the
+ * order transaction and passes `storedSlip` (the adapter result);
+ * it then owns compensating delete if the transaction fails or
+ * the request turns out to be an idempotent replay. Direct
+ * callers that omit storedSlip get the same guarantee here: the
+ * slip is stored first and deleted again if order placement
+ * throws. COD slips are optional but, when present, are validated
+ * and stored exactly like transfer slips.
  */
-export async function placePublicOrder(client, { shop, body, now = new Date(), slipStorage = getSlipStorage() }) {
+export async function placePublicOrder(
+  client,
+  { shop, body, now = new Date(), slipStorage = getSlipStorage(), storedSlip },
+) {
+  if (storedSlip !== undefined) {
+    return placePublicOrderInTx(client, { shop, body, now, storedSlip });
+  }
+  if (!['kbzpay', 'wavepay', 'cod'].includes(body.paymentMethod)) {
+    throw new ServiceError('VALIDATION', `unknown paymentMethod ${body.paymentMethod}`);
+  }
+  if (body.paymentMethod !== 'cod' && !body.paymentSlip) {
+    throw new ServiceError(
+      'VALIDATION',
+      `paymentSlip is required for ${body.paymentMethod}`,
+    );
+  }
+  // Upload before any order writes; a storage failure (503)
+  // propagates and no order is created.
+  const stored = body.paymentSlip
+    ? await slipStorage.store({ shopId: shop.id, dataUrl: body.paymentSlip })
+    : null;
+  try {
+    return await placePublicOrderInTx(client, { shop, body, now, storedSlip: stored });
+  } catch (err) {
+    if (stored?.storageKey) await slipStorage.delete(stored.storageKey);
+    throw err;
+  }
+}
+
+async function placePublicOrderInTx(client, { shop, body, now, storedSlip }) {
   const shopId = shop.id;
   const currencyCode = shop.currency_code ?? shop.currencyCode;
   const {
@@ -411,7 +448,6 @@ export async function placePublicOrder(client, { shop, body, now = new Date(), s
     shippingAddress,
     customerNote = null,
     paymentMethod,
-    paymentSlip = null,
     items,
   } = body;
   if (!Array.isArray(items) || items.length === 0) {
@@ -424,28 +460,18 @@ export async function placePublicOrder(client, { shop, body, now = new Date(), s
   // Subscription policy gate before any stock/customer writes.
   await assertShopAcceptsPublicOrders(client, shopId);
 
-  // Slip goes through the storage adapter (magic-byte + size
-  // validation; base64 inline until R2 is configured — see
-  // src/storage/slip-storage.js). COD never carries a slip.
-  let slipStorageKey = null;
-  let slipInline = null;
-  if (paymentMethod === 'cod') {
-    if (paymentSlip) {
-      // Validate even though it is not stored, so junk is rejected
-      // consistently; the value itself is discarded for COD.
-      await slipStorage.store({ shopId, dataUrl: paymentSlip });
-    }
-  } else {
-    if (!paymentSlip) {
-      throw new ServiceError(
-        'VALIDATION',
-        `paymentSlip is required for ${paymentMethod}`,
-      );
-    }
-    const stored = await slipStorage.store({ shopId, dataUrl: paymentSlip });
-    slipStorageKey = stored.storageKey;
-    slipInline = stored.inlineDataUrl;
+  // Slip was stored before this transaction (see placePublicOrder
+  // / checkout route): private R2 key XOR inline base64, never a
+  // public URL. Transfer orders must carry one (DB CHECK enforces
+  // the same); COD may carry one optionally.
+  if (paymentMethod !== 'cod' && !storedSlip) {
+    throw new ServiceError(
+      'VALIDATION',
+      `paymentSlip is required for ${paymentMethod}`,
+    );
   }
+  const slipStorageKey = storedSlip?.storageKey ?? null;
+  const slipInline = storedSlip?.inlineDataUrl ?? null;
   const isCod = paymentMethod === 'cod';
   const fulfillmentStatus = isCod ? 'confirmed' : 'pending_verification';
   const paymentStatus = isCod ? 'cod_pending' : 'pending_verification';

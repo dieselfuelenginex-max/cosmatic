@@ -16,12 +16,19 @@ import {
   transitionOrderStatus,
   releaseExpiredReservations,
 } from '../services/orders.js';
-import { beginPublicCheckoutIdempotency } from '../services/idempotency.js';
+import {
+  beginPublicCheckoutIdempotency,
+  peekPublicCheckoutIdempotency,
+} from '../services/idempotency.js';
 import {
   assertPublicRateLimit,
   resetPublicRateLimits,
 } from '../services/rate-limit.js';
-import { validateSlipDataUrl } from '../storage/slip-storage.js';
+import {
+  getSlipStorage,
+  slipViewForOrder,
+  validateSlipDataUrl,
+} from '../storage/slip-storage.js';
 import {
   resolvePublicShop,
   listPublicProducts,
@@ -413,32 +420,69 @@ export function registerRoutes(app, ctx) {
       );
       const paymentSlip = validatePaymentSlip(body.paymentSlip, body.paymentMethod);
       const orderBody = { ...body, paymentSlip };
+      const idempotencyKey = req.get('idempotency-key');
+      // Replay check BEFORE uploading the slip, so a duplicate
+      // retry creates neither a second order nor an orphan object.
+      const replay = await peekPublicCheckoutIdempotency(pool, {
+        shopId: shop.id,
+        key: idempotencyKey,
+        body: orderBody,
+      });
+      if (replay) return { __status: replay.status, body: replay.body };
+      // Upload the slip BEFORE the order transaction (private R2
+      // key, or validated inline base64 when R2 is unconfigured).
+      // An upload failure is a clear 503 and no order is created.
+      // COD without a slip skips storage entirely; COD with a slip
+      // stores it like a transfer slip.
+      const slipStorage = getSlipStorage();
+      const storedSlip = paymentSlip
+        ? await slipStorage.store({ shopId: shop.id, dataUrl: paymentSlip })
+        : null;
       // Optional-but-supported Idempotency-Key: claim, order and
       // stored response commit in ONE tenant transaction, so a
       // retry replays the original 201 and a concurrent duplicate
       // can never create a second order or deduct stock twice.
-      const result = await withTenantContext(
-        pool,
-        { shopId: shop.id },
-        async (client) => {
-          const idem = await beginPublicCheckoutIdempotency(client, {
-            shopId: shop.id,
-            key: req.get('idempotency-key'),
-            body: orderBody,
-          });
-          if (idem.replay) {
-            return { __status: idem.replay.status, body: idem.replay.body };
-          }
-          const order = await placePublicOrder(client, {
-            shop,
-            body: orderBody,
-          });
-          const responseBody = { order };
-          await idem.complete(201, responseBody);
-          return created(responseBody);
-        },
-      );
-      return result;
+      try {
+        const result = await withTenantContext(
+          pool,
+          { shopId: shop.id },
+          async (client) => {
+            const idem = await beginPublicCheckoutIdempotency(client, {
+              shopId: shop.id,
+              key: idempotencyKey,
+              body: orderBody,
+            });
+            if (idem.replay) {
+              return {
+                __status: idem.replay.status,
+                body: idem.replay.body,
+                __slipReplay: true,
+              };
+            }
+            const order = await placePublicOrder(client, {
+              shop,
+              body: orderBody,
+              storedSlip,
+            });
+            const responseBody = { order };
+            await idem.complete(201, responseBody);
+            return created(responseBody);
+          },
+        );
+        if (result.__slipReplay) {
+          // Lost a concurrent-duplicate race: our upload is not
+          // referenced by any order, delete it and replay.
+          if (storedSlip?.storageKey) await slipStorage.delete(storedSlip.storageKey);
+          const { __slipReplay, ...replayed } = result;
+          return replayed;
+        }
+        return result;
+      } catch (err) {
+        // Compensating delete: the order transaction failed, so
+        // the uploaded slip must not linger unreferenced.
+        if (storedSlip?.storageKey) await slipStorage.delete(storedSlip.storageKey);
+        throw err;
+      }
     }),
   );
 
@@ -1202,7 +1246,18 @@ export function registerRoutes(app, ctx) {
             k.endsWith('_minor') ? Number(v) : v,
           ]),
         );
-      return { order: num(rows[0]), items: items.rows.map(num), payment };
+      // Slip retrieval is member-only by construction: shopRoute
+      // verified active membership and the query is shop-scoped,
+      // so a cross-tenant order id is a 404 and no signed URL is
+      // minted. Inline slips pass through; private-R2 slips become
+      // a short-lived presigned URL and the raw storage key is
+      // never returned.
+      const { payment_slip_storage_key, ...orderRow } = rows[0];
+      const order = {
+        ...num(orderRow),
+        ...slipViewForOrder(rows[0]),
+      };
+      return { order, items: items.rows.map(num), payment };
     }),
   );
 
@@ -1515,7 +1570,7 @@ export function registerRoutes(app, ctx) {
         slug: body.slug,
       });
       return created({ category: rows[0] });
-    }),
+    }, 'catalog.write'),
   );
 
   app.post(
@@ -1538,7 +1593,7 @@ export function registerRoutes(app, ctx) {
       );
       await audit(client, c, 'platform.brand.create', 'brand', rows[0].id, { slug: body.slug });
       return created({ brand: rows[0] });
-    }),
+    }, 'catalog.write'),
   );
 
   app.post(
@@ -1590,6 +1645,6 @@ export function registerRoutes(app, ctx) {
         name: body.name,
       });
       return created({ product: product.rows[0], variants });
-    }),
+    }, 'catalog.write'),
   );
 }

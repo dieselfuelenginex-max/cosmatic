@@ -1,4 +1,4 @@
-// Slice 1+2+3 schema (DB-01..DB-08) — 43 tables (37 Slice 1+2+3 + 3 auth + 2 members/platform + 1 catalog images, 0017).
+// Slice 1+2+3 schema (DB-01..DB-08) — 44 tables (37 Slice 1+2+3 + 3 auth + 2 members/platform + 1 catalog images + 1 MFA recovery codes, 0018).
 export * from './iso.js';
 export * from './auth.js';
 export * from './tenancy.js';

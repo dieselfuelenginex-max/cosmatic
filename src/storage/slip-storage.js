@@ -1,33 +1,51 @@
+import { randomUUID } from 'node:crypto';
 import { ServiceError } from '../services/errors.js';
+import { presignR2GetUrl, signedR2Request } from './product-images.js';
 
 /**
- * Payment-slip storage boundary (spec §8, hardening brief §7 P1).
+ * Payment-slip storage boundary (P0-1 / audit BE-01).
  *
- * BLOCKER (documented, owner decision): Cloudflare R2 is the
- * approved object store but no R2 credentials are configured, so
- * slips currently stay as base64 data URLs in PostgreSQL
- * (orders.payment_slip_url). To keep that safe until R2 lands:
- *  - strict validation: data-URL shape, decoded size <= 2MB, and
- *    MAGIC-BYTE verification — the declared MIME type must match
- *    the actual file signature (browser-supplied type is never
- *    trusted on its own);
- *  - the adapter interface below is the only path slips take, so
- *    switching to R2 (private objects, signed access, storage key
- *    in orders.payment_slip_storage_key) is a one-file change;
- *  - if R2 env vars ARE set but no R2 client is implemented yet,
- *    store() fails loudly instead of silently falling back to
- *    base64 contrary to the operator's configuration.
+ * Two adapters behind one contract:
  *
- * R2 configuration (read from process.env; not yet in the env
- * schema): R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
- * R2_BUCKET. Never log slip contents.
+ *  - R2 configured (R2_ACCOUNT_ID + R2_ACCESS_KEY_ID +
+ *    R2_SECRET_ACCESS_KEY + R2_BUCKET — the same env that enables
+ *    product-image upload): slips are PUT to a PRIVATE prefix,
+ *    `private/payment-slips/{shopId}/{uuid}.{ext}`, in that bucket
+ *    (or R2_SLIP_BUCKET when the operator provides a dedicated
+ *    private bucket). No public URL is ever built or returned for
+ *    a slip: orders.payment_slip_url stays NULL and only the
+ *    object key is stored, in orders.payment_slip_storage_key
+ *    (migration 0015 added that column for exactly this). Owners
+ *    retrieve a slip through the authenticated order-detail route,
+ *    which mints a short-lived presigned GET URL server-side
+ *    (signedGetUrl below) only after shop-membership authz.
+ *    IMPORTANT operator note: the private/ prefix must NOT be
+ *    exposed by the bucket's public domain (R2_PUBLIC_BASE_URL).
+ *    A public R2 bucket serves every key, so if the image bucket
+ *    is public, set R2_SLIP_BUCKET to a separate private bucket.
+ *    The presigned URL is the only read path this code creates.
+ *
+ *  - R2 not configured: the validated inline-base64 path
+ *    (orders.payment_slip_url data URL), unchanged.
+ *
+ * Validation is identical either way and runs BEFORE any upload:
+ * data-URL shape, decoded size <= 2MB, magic-byte verification —
+ * the declared MIME type must match the file signature.
+ *
+ * Upload failure is a loud 503 (STORAGE_NOT_CONFIGURED) so the
+ * checkout route refuses the order instead of silently storing
+ * base64 contrary to the operator's configuration, or worse,
+ * creating an order whose slip was lost. Never log slip contents.
  */
 
 export const SLIP_MAX_DECODED_BYTES = 2 * 1024 * 1024;
+export const SLIP_PRIVATE_PREFIX = 'private/payment-slips';
+export const SLIP_SIGNED_URL_TTL_SECONDS = 300;
 
 const SIGNATURES = {
   png: {
     contentType: 'image/png',
+    ext: 'png',
     matches: (b) =>
       b.length >= 8 &&
       b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 &&
@@ -35,11 +53,13 @@ const SIGNATURES = {
   },
   jpeg: {
     contentType: 'image/jpeg',
+    ext: 'jpg',
     matches: (b) =>
       b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
   },
   webp: {
     contentType: 'image/webp',
+    ext: 'webp',
     matches: (b) =>
       b.length >= 12 &&
       b.toString('ascii', 0, 4) === 'RIFF' &&
@@ -50,7 +70,7 @@ SIGNATURES.jpg = SIGNATURES.jpeg;
 
 /**
  * Validate a slip data URL. Returns
- * { contentType, byteLength, bytes } or throws ServiceError
+ * { contentType, ext, byteLength, bytes } or throws ServiceError
  * VALIDATION. Check order is shape -> size -> magic bytes, so an
  * oversized payload reports the size problem first.
  */
@@ -88,16 +108,26 @@ export function validateSlipDataUrl(slip) {
       'paymentSlip content does not match its declared image type',
     );
   }
-  return { contentType: signature.contentType, byteLength: bytes.length, bytes };
+  return {
+    contentType: signature.contentType,
+    ext: signature.ext,
+    byteLength: bytes.length,
+    bytes,
+  };
 }
 
 /**
  * Slip storage adapter contract:
  *   async store({ shopId, dataUrl })
- *     -> { storageKey: string|null,   // R2 object key when stored there
- *          inlineDataUrl: string|null,// base64 fallback (current)
+ *     -> { storageKey: string|null,   // private R2 key when stored there
+ *          inlineDataUrl: string|null,// base64 fallback (no R2)
  *          contentType, byteLength }
- * Exactly one of storageKey / inlineDataUrl is non-null.
+ *   async delete(storageKey) -> boolean  // best-effort, never throws;
+ *                                        // compensating cleanup when
+ *                                        // the order tx fails after upload
+ *   signedGetUrl(storageKey) -> string|null // short-lived presigned GET,
+ *                                        // null for inline storage
+ * Exactly one of storageKey / inlineDataUrl is non-null from store().
  */
 export class InlineBase64SlipStorage {
   constructor() {
@@ -106,37 +136,157 @@ export class InlineBase64SlipStorage {
 
   async store({ dataUrl }) {
     const { contentType, byteLength } = validateSlipDataUrl(dataUrl);
-    // BLOCKER: R2 not configured — validated base64 stays in
-    // orders.payment_slip_url (see file header).
     return { storageKey: null, inlineDataUrl: dataUrl, contentType, byteLength };
+  }
+
+  async delete() {
+    return false;
+  }
+
+  signedGetUrl() {
+    return null;
   }
 }
 
-class UnimplementedR2SlipStorage {
-  constructor() {
-    this.name = 'r2-unimplemented';
+/**
+ * R2 slip config from env, or null when R2 is not configured.
+ * Unlike product images this needs no R2_PUBLIC_BASE_URL — slips
+ * are private and must never get a public URL. R2_SLIP_BUCKET
+ * optionally points slips at a dedicated private bucket (same
+ * account/credentials); R2_ENDPOINT overrides the S3 endpoint.
+ */
+export function slipStorageConfig(env = process.env) {
+  const {
+    R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
+    R2_BUCKET, R2_SLIP_BUCKET, R2_ENDPOINT,
+  } = env;
+  if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET) {
+    return null;
   }
-
-  async store() {
-    throw new ServiceError(
-      'STORAGE_NOT_CONFIGURED',
-      'R2 slip storage is configured but not implemented yet; ' +
-        'refusing to silently store slips as base64',
-    );
-  }
+  return {
+    accountId: R2_ACCOUNT_ID,
+    accessKeyId: R2_ACCESS_KEY_ID,
+    secretAccessKey: R2_SECRET_ACCESS_KEY,
+    bucket: R2_SLIP_BUCKET || R2_BUCKET,
+    endpoint: (R2_ENDPOINT ||
+      `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`).replace(/\/+$/, ''),
+  };
 }
 
 export function isR2Configured(env = process.env) {
-  return Boolean(
-    env.R2_ACCOUNT_ID &&
-      env.R2_ACCESS_KEY_ID &&
-      env.R2_SECRET_ACCESS_KEY &&
-      env.R2_BUCKET,
+  return slipStorageConfig(env) !== null;
+}
+
+/** Only keys this module minted may be signed or deleted. */
+function isPrivateSlipKey(storageKey) {
+  return (
+    typeof storageKey === 'string' &&
+    storageKey.startsWith(`${SLIP_PRIVATE_PREFIX}/`) &&
+    !storageKey.includes('..')
   );
 }
 
-export function getSlipStorage(env = process.env) {
-  return isR2Configured(env)
-    ? new UnimplementedR2SlipStorage()
-    : new InlineBase64SlipStorage();
+export class R2SlipStorage {
+  constructor(config, fetchImpl = fetch) {
+    this.name = 'r2-private';
+    this.config = config;
+    this.fetchImpl = fetchImpl;
+  }
+
+  async store({ shopId, dataUrl }) {
+    // Validate first: junk is a 400 and never reaches R2.
+    const { contentType, ext, byteLength, bytes } = validateSlipDataUrl(dataUrl);
+    // Server-generated key; the uuid segment is unguessable and the
+    // shopId segment scopes the object to its tenant.
+    const storageKey = `${SLIP_PRIVATE_PREFIX}/${shopId}/${randomUUID()}.${ext}`;
+    try {
+      await signedR2Request(this.config, {
+        method: 'PUT',
+        key: storageKey,
+        body: bytes,
+        contentType,
+        fetchImpl: this.fetchImpl,
+      });
+    } catch {
+      // No detail leak (status/endpoint/credentials stay server-side);
+      // the checkout route turns this into a clear 503 and creates
+      // no order.
+      throw new ServiceError(
+        'STORAGE_NOT_CONFIGURED',
+        'payment slip storage is unavailable; please try again',
+      );
+    }
+    return { storageKey, inlineDataUrl: null, contentType, byteLength };
+  }
+
+  /** Best-effort compensating delete; never throws. */
+  async delete(storageKey) {
+    if (!isPrivateSlipKey(storageKey)) return false;
+    try {
+      await signedR2Request(this.config, {
+        method: 'DELETE',
+        key: storageKey,
+        fetchImpl: this.fetchImpl,
+      });
+      return true;
+    } catch (err) {
+      console.error('payment slip object delete failed', err?.message);
+      return false;
+    }
+  }
+
+  /**
+   * Short-lived presigned GET for an authorized shop member.
+   * Returns null for keys outside the private slip prefix so a
+   * tampered/foreign key can never be signed through this path.
+   */
+  signedGetUrl(storageKey, { expiresSeconds = SLIP_SIGNED_URL_TTL_SECONDS } = {}) {
+    if (!isPrivateSlipKey(storageKey)) return null;
+    return presignR2GetUrl(this.config, storageKey, { expiresSeconds });
+  }
+}
+
+export function getSlipStorage(env = process.env, fetchImpl = fetch) {
+  const config = slipStorageConfig(env);
+  return config ? new R2SlipStorage(config, fetchImpl) : new InlineBase64SlipStorage();
+}
+
+/**
+ * Order-detail slip view. `row` carries payment_slip_url (inline
+ * data URL, legacy/no-R2) and payment_slip_storage_key (private R2
+ * key). The raw storage key is NEVER returned to clients: inline
+ * slips pass through as before, R2 slips become a presigned URL
+ * that expires in SLIP_SIGNED_URL_TTL_SECONDS. Callers must have
+ * already authorized the requester as a member of the order's
+ * shop (shopRoute + shop-scoped query) — this helper does no authz.
+ * If R2 config has been removed since the slip was stored, the
+ * slip is reported present but unavailable (url null) instead of
+ * leaking the key or failing the whole order detail.
+ */
+export function slipViewForOrder(row, env = process.env, fetchImpl = fetch) {
+  const inline = row?.payment_slip_url ?? null;
+  const storageKey = row?.payment_slip_storage_key ?? null;
+  if (inline) {
+    return {
+      has_payment_slip: true,
+      payment_slip_url: inline,
+      payment_slip_url_expires_at: null,
+    };
+  }
+  if (!storageKey) {
+    return {
+      has_payment_slip: false,
+      payment_slip_url: null,
+      payment_slip_url_expires_at: null,
+    };
+  }
+  const storage = getSlipStorage(env, fetchImpl);
+  const url = storage.signedGetUrl(storageKey);
+  return {
+    has_payment_slip: true,
+    payment_slip_url: url,
+    payment_slip_url_expires_at: url
+      ? new Date(Date.now() + SLIP_SIGNED_URL_TTL_SECONDS * 1000).toISOString()
+      : null,
+  };
 }

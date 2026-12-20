@@ -231,8 +231,11 @@ function hmac(key, data) {
   return createHmac('sha256', key).update(data).digest();
 }
 
-/** AWS SigV4 signed request to R2 (S3 API, region "auto"). */
-async function signedR2Request(config, { method, key, body, contentType, fetchImpl }) {
+/** AWS SigV4 signed request to R2 (S3 API, region "auto").
+ * Exported for reuse by private slip storage (slip-storage.js) so
+ * there is exactly one SigV4 implementation. `config` needs
+ * { accessKeyId, secretAccessKey, bucket, endpoint }. */
+export async function signedR2Request(config, { method, key, body, contentType, fetchImpl }) {
   const url = new URL(`${config.endpoint}/${config.bucket}/${key}`);
   const now = new Date();
   const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
@@ -274,7 +277,7 @@ async function signedR2Request(config, { method, key, body, contentType, fetchIm
   if (!response.ok) {
     throw new ServiceError(
       'STORAGE_NOT_CONFIGURED',
-      `image storage request failed (${response.status})`,
+      `object storage request failed (${response.status})`,
     );
   }
   return response;
@@ -315,4 +318,49 @@ export async function deleteProductImageObject(
     console.error('product image object delete failed', objectKey, err?.message);
     return false;
   }
+}
+
+/**
+ * Presigned SigV4 GET URL for a PRIVATE object (payment slips).
+ * Query-string auth, host-only signed header, UNSIGNED-PAYLOAD.
+ * Callers must only mint these server-side after authorizing the
+ * requester; the URL is a bearer credential until it expires, so
+ * keep expiresSeconds short (default 5 minutes, hard cap 15).
+ */
+export function presignR2GetUrl(config, key, { expiresSeconds = 300, now = new Date() } = {}) {
+  const expires = Math.min(Math.max(1, Math.floor(expiresSeconds)), 900);
+  const url = new URL(`${config.endpoint}/${config.bucket}/${key}`);
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
+  const dateStamp = amzDate.slice(0, 8);
+  const scope = `${dateStamp}/auto/s3/aws4_request`;
+  const params = new URLSearchParams({
+    'X-Amz-Algorithm': 'AWS4-HMAC-SHA256',
+    'X-Amz-Credential': `${config.accessKeyId}/${scope}`,
+    'X-Amz-Date': amzDate,
+    'X-Amz-Expires': String(expires),
+    'X-Amz-SignedHeaders': 'host',
+  });
+  const canonicalQuery = [...params.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+    .join('&');
+  const canonicalRequest = [
+    'GET',
+    url.pathname,
+    canonicalQuery,
+    `host:${url.host}\n`,
+    'host',
+    'UNSIGNED-PAYLOAD',
+  ].join('\n');
+  const stringToSign = [
+    'AWS4-HMAC-SHA256', amzDate, scope, sha256Hex(canonicalRequest),
+  ].join('\n');
+  const kDate = hmac(`AWS4${config.secretAccessKey}`, dateStamp);
+  const kRegion = hmac(kDate, 'auto');
+  const kService = hmac(kRegion, 's3');
+  const kSigning = hmac(kService, 'aws4_request');
+  const signature = createHmac('sha256', kSigning)
+    .update(stringToSign)
+    .digest('hex');
+  return `${url.origin}${url.pathname}?${canonicalQuery}&X-Amz-Signature=${signature}`;
 }

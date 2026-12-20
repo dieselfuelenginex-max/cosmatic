@@ -15,6 +15,12 @@ const MIGRATIONS = [
   '0010_db08_audit_ops.sql',
   '0011_rls_grants_slice3.sql',
   '0012_product_metadata.sql',
+  '0013_phase2a_storefront.sql',
+  '0014_first_party_auth.sql',
+  '0015_hardening.sql',
+  '0016_members_platform.sql',
+  '0017_catalog_images_visibility.sql',
+  '0018_mfa_lockout_recovery.sql',
 ];
 
 // Fixed fixture IDs
@@ -77,7 +83,7 @@ beforeAll(async () => {
 });
 
 describe('DB-01 foundation', () => {
-  it('migrations apply cleanly and create exactly the 37 Slice 1+2+3 tables', async () => {
+  it('migrations apply cleanly and create exactly the 44 tables (37 Slice 1+2+3 + 3 auth + 2 members/platform + 1 catalog images + 1 MFA recovery codes)', async () => {
     const { rows } = await db.query(
       `SELECT table_name FROM information_schema.tables
        WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
@@ -85,6 +91,7 @@ describe('DB-01 foundation', () => {
     );
     expect(rows.map((r) => r.table_name)).toEqual([
       'audit_logs',
+      'auth_tokens',
       'brands',
       'categories',
       'currencies',
@@ -101,6 +108,7 @@ describe('DB-01 foundation', () => {
       'orders',
       'payment_allocations',
       'payments',
+      'platform_admin_mfa_recovery_codes',
       'platform_admins',
       'price_history',
       'product_images',
@@ -108,8 +116,12 @@ describe('DB-01 foundation', () => {
       'product_prices',
       'product_variants',
       'products',
+      'rate_limit_buckets',
       'refunds',
+      'shop_ai_settings',
+      'shop_invites',
       'shop_members',
+      'shop_product_images',
       'shop_product_variants',
       'shop_products',
       'shop_settings',
@@ -120,6 +132,7 @@ describe('DB-01 foundation', () => {
       'subscriptions',
       'system_events',
       'user_identities',
+      'user_sessions',
       'users',
     ]);
   });

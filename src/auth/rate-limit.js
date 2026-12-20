@@ -18,7 +18,10 @@ import { withPlatformContext } from './transaction-context.js';
  *   register  5 / 1 h    / IP
  *   forgot    5 / 1 h    / IP+email
  * plus resend-verification 5/h/IP+user, verify-email 10/15m/IP,
- * reset-password 10/15m/IP, change-password 10/15m/user.
+ * reset-password 10/15m/IP, change-password 10/15m/user, and
+ * mfaVerify 10/15m/user+IP (platform MFA attempts, BE-04; the
+ * persisted 5-failure lockout in platform-admin.js is stricter
+ * for consecutive failures, this bounds total attempt volume).
  */
 
 export const RATE_LIMIT_POLICIES = Object.freeze({
@@ -29,6 +32,7 @@ export const RATE_LIMIT_POLICIES = Object.freeze({
   verifyEmail: { limit: 10, windowSeconds: 15 * 60 },
   resetPassword: { limit: 10, windowSeconds: 15 * 60 },
   changePassword: { limit: 10, windowSeconds: 15 * 60 },
+  mfaVerify: { limit: 10, windowSeconds: 15 * 60 },
 });
 
 /**

@@ -441,6 +441,77 @@ export const EN = {
   'ခြင်းထဲ ထည့်ပြီးပြီ': 'Added to cart',
   'အသေးစိတ် ဖတ်လို့မရပါ — အခြေခံအချက်အလက်ပဲ ပြထားပါတယ်':
     'Could not load full details — showing basic information only',
+  // Members contract / invite honesty (FE-02, FE-10)
+  'ပြန်ဖွင့်မယ်': 'Reactivate',
+  'ဖိတ်ခေါ်မှု ဆောက်ပြီးပြီ': 'Invitation created',
+  'ဖိတ်ခေါ်မှု ဆောက်ပြီးပြီ — ဒါပေမဲ့ email ပို့စနစ် မရှိသေးလို့ ဖိတ်ခေါ်စာ မရောက်သေးပါ':
+    'Invitation created — but no email service is set up yet, so the invite email has not been delivered',
+  'ဖိတ်ခေါ်ခံရသူက Manager အဖြစ် ဝင်လာပါမယ်': 'The invitee will join as a Manager',
+  // Platform catalog / plan forms (FE-03)
+  'နာမည် ထည့်ပါ': 'Enter a name',
+  'နာမည် ရှည်လွန်းပါတယ် (အများဆုံး စာလုံး ၂၀၀)': 'Name is too long (max 200 characters)',
+  'မြန်မာနာမည် (မထည့်လည်းရ)': 'Myanmar name (optional)',
+  'မြန်မာနာမည် ရှည်လွန်းပါတယ် (အများဆုံး စာလုံး ၂၀၀)': 'Myanmar name is too long (max 200 characters)',
+  'ဖော်ပြချက် ရှည်လွန်းပါတယ်': 'Description is too long',
+  'မြန်မာဖော်ပြချက် (မထည့်လည်းရ)': 'Myanmar description (optional)',
+  'မြန်မာဖော်ပြချက် ရှည်လွန်းပါတယ်': 'Myanmar description is too long',
+  'Slug (ဗလာထားရင် နာမည်ကနေ အလိုအလျောက် လုပ်ပေးမယ်)':
+    'Slug (leave blank to auto-generate from the name)',
+  'Slug က အင်္ဂလိပ်စာလုံးသေး၊ ဂဏန်း၊ - သာ ဖြစ်ရမယ် (စာလုံး ၂–၈၀)':
+    'Slug must be lowercase letters, numbers and - only (2–80 characters)',
+  'Slug ထည့်ပါ (နာမည်က မြန်မာလိုဖြစ်လို့ အလိုအလျောက် မလုပ်နိုင်ပါ)':
+    'Enter a slug (the name is in Myanmar, so it cannot be auto-generated)',
+  'အပေါ် category (မရွေးလည်းရ)': 'Parent category (optional)',
+  'Variant များ (အနည်းဆုံး ၁ ခု)': 'Variants (at least 1)',
+  'Variant နာမည် ဗလာထားရင် ပစ္စည်းနာမည်ကိုပဲ သုံးပေးပါမယ်':
+    'Leave the variant name blank to use the product name',
+  'Variant နာမည်': 'Variant name',
+  'Variant နာမည် ထည့်ပါ': 'Enter a variant name',
+  'Variant နာမည် ရှည်လွန်းပါတယ် (အများဆုံး စာလုံး ၂၀၀)': 'Variant name is too long (max 200 characters)',
+  'Variant အများဆုံး ၅၀ ခုသာ ထည့်နိုင်ပါတယ်': 'At most 50 variants',
+  'SKU / barcode ရှည်လွန်းပါတယ် (အများဆုံး စာလုံး ၁၀၀)': 'SKU / barcode is too long (max 100 characters)',
+  'ဥပမာ 50ml': 'e.g. 50ml',
+  'Variant ထပ်ထည့်မယ်': 'Add another variant',
+  'နောက်ဆုံး variant ဖယ်မယ်': 'Remove last variant',
+  'အခြေအနေ မမှန်ပါ': 'Invalid status',
+  'အမျိုးအစား မမှန်ပါ': 'Invalid type',
+  'Plan ပြင်မယ်': 'Edit plan',
+  'ပြင်ချင်တဲ့ plan ကို အပေါ်က ရွေးပါ — Plan အသစ် ဆောက်လို့ မရပါ':
+    'Select a plan above to edit it — new plans cannot be created here',
+  'နှစ်': 'year', 'လစဉ်': 'Monthly', 'နှစ်စဉ်': 'Yearly',
+  'သက်တမ်း မမှန်ပါ': 'Invalid billing period',
+  'ဗလာထားရင် အကန့်အသတ်မရှိ ဖြစ်ပါမယ်': 'Leave blank for unlimited',
+  'Limit က ဂဏန်းသာ ဖြစ်ရမယ် (ဗလာထားရင် အကန့်အသတ်မရှိ)':
+    'Limits must be whole numbers (leave blank for unlimited)',
+  'Manager အရေအတွက်': 'Managers',
+  'ပစ္စည်း အရေအတွက်': 'Products',
+  'တစ်လ အော်ဒါ အရေအတွက်': 'Orders per month',
+  'Trial ရက်': 'Trial days',
+  'Grace ရက်': 'Grace days',
+  // Platform MFA (FE-04)
+  'MFA ဖွင့်ထားတယ်': 'MFA enabled',
+  'MFA မဖွင့်ရသေးပါ': 'MFA not enabled yet',
+  'အရေးကြီးတဲ့ လုပ်ဆောင်ချက်တွေမှာ ကုဒ် ၆ လုံး တောင်းပါမယ်။ Secret အသစ် ပြန်လုပ်ချင်ရင် လက်ရှိ ကုဒ်ကို အရင် ထည့်ပါ။':
+    'Destructive actions will ask for a 6-digit code. To rotate the secret, enter a current code first.',
+  'လက်ရှိ ကုဒ် ၆ လုံး': 'Current 6-digit code',
+  'Secret အသစ် ပြန်လုပ်မယ်': 'Rotate secret',
+  'MFA စတင်ထားပြီး မအတည်ပြုရသေးပါ — အသစ် ပြန်စပြီး ကုဒ် ထည့်အတည်ပြုပါ။':
+    'MFA setup was started but not verified — start again and enter a code to verify.',
+  'Authenticator app မှာ ဖွင့်မယ်': 'Open in authenticator app',
+  'Recovery code တွေကို လုံခြုံတဲ့နေရာမှာ သိမ်းထားပါ — တစ်ခါပဲ ပြပါမယ်':
+    'Store these recovery codes somewhere safe — they are shown only once',
+  'Recovery code များ ကူးမယ်': 'Copy recovery codes',
+  'MFA အတည်ပြုရန် လိုအပ်ပါတယ်': 'MFA verification required',
+  'Authenticator app က ကုဒ် ၆ လုံး ထည့်ပါ — ပြီးရင် လုပ်ဆောင်ချက်ကို ဆက်လုပ်ပေးပါမယ်':
+    'Enter the 6-digit code from your authenticator app — the action will then continue',
+  'Authenticator app က ကုဒ် ၆ လုံး (သို့) recovery code ထည့်ပါ — ပြီးရင် လုပ်ဆောင်ချက်ကို ဆက်လုပ်ပေးပါမယ်':
+    'Enter the 6-digit code from your authenticator app, or a recovery code — the action will then continue',
+  'ကုဒ် ၆ လုံး / recovery code': '6-digit code / recovery code',
+  'ကျန်တဲ့ recovery code': 'Recovery codes remaining',
+  'MFA ခဏ ပိတ်ထားပါတယ် — ပြန်ကြိုးစားနိုင်ချိန်': 'MFA is temporarily locked — try again after',
+  'Recovery code အသစ် ဆောက်ရန် လက်ရှိ ကုဒ်': 'Current code to regenerate recovery codes',
+  'Recovery code အသစ် ဆောက်မယ်': 'Regenerate recovery codes',
+  'Recovery code အသစ် ဆောက်ပြီးပြီ': 'New recovery codes created',
 };
 
 const I18nContext = createContext({ lang: 'mm', setLang: () => {}, t: (s) => s });

@@ -15,6 +15,26 @@ let csrfToken = null;
 let csrfFetchPromise = null;
 let onUnauthorized = () => {};
 export function setOnUnauthorized(fn) { onUnauthorized = fn; }
+
+// Platform MFA challenge: when a destructive /platform action is
+// rejected because MFA proof is required, the registered handler
+// (PlatformLayout modal) collects a 6-digit code, POSTs
+// /platform/mfa/challenge (which sets the signed challenge
+// cookie), and resolves true; the original request is then
+// retried once. Resolving false / rejecting surfaces the
+// original MFA error. No handler registered = no retry.
+let mfaChallengeHandler = null;
+export function setMfaChallengeHandler(fn) { mfaChallengeHandler = fn; }
+
+/** Pure: is this failure the platform MFA gate (FE-04)? */
+export function isMfaRequiredError(status, body, path) {
+  if (status !== 403) return false;
+  if (!path?.startsWith('/platform/')) return false;
+  if (path.startsWith('/platform/mfa/')) return false;
+  const code = body?.error?.code || '';
+  const message = body?.error?.message || '';
+  return code === 'MFA_REQUIRED' || /MFA verification required/i.test(message);
+}
 export function setCsrfToken(token) { csrfToken = token || null; }
 export function getCsrfToken() { return csrfToken; }
 export function clearCsrfToken() { csrfToken = null; csrfFetchPromise = null; }
@@ -159,6 +179,17 @@ async function request(method, path, { body, idempotencyKey } = {}) {
     // (same Idempotency-Key, so a mutation cannot double-apply).
     csrf = await fetchCsrfToken(true);
     ({ res, data } = await rawFetch(method, path, { body, idempotencyKey, csrf }));
+  }
+  if (mfaChallengeHandler && isMfaRequiredError(res.status, data, path)) {
+    // MFA gate: let the UI run the challenge, then retry the
+    // original action once (same Idempotency-Key).
+    let challenged = false;
+    try {
+      challenged = await mfaChallengeHandler();
+    } catch { challenged = false; }
+    if (challenged) {
+      ({ res, data } = await rawFetch(method, path, { body, idempotencyKey, csrf }));
+    }
   }
   if (!res.ok) {
     if (res.status === 401) onUnauthorized();

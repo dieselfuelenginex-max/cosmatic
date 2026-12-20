@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
-import { api } from '../lib/api.js';
+import { api, setMfaChallengeHandler } from '../lib/api.js';
 import { LangToggle, useI18n } from '../lib/i18n.jsx';
 import { formatMinor, minorToMajorInput, parseMajorToMinor } from '../lib/money.js';
 import { asList, fmtDate, fmtDateTime, pick, pickMinor } from '../lib/shape.js';
+import {
+  buildCatalogCreatePayload, buildCatalogPatchPayload, buildPlanPatchPayload,
+  CATALOG_STATUSES, FormValidationError, PLAN_LIMIT_KEYS,
+} from '../lib/platform-forms.js';
 import {
   IconBag, IconBox, IconChart, IconChevronRight, IconCrown, IconKey,
   IconPlus, IconReceipt, IconShield, IconStore,
@@ -27,12 +31,96 @@ const TABS = [
   ['mfa', 'MFA', IconKey],
 ];
 
+/**
+ * MFA challenge modal (FE-04). Registers the api client's MFA
+ * handler while the platform area is mounted: a destructive
+ * action rejected by the MFA gate opens this modal, the admin
+ * enters a 6-digit code, POST /platform/mfa/challenge sets the
+ * signed challenge cookie, and the api client retries the
+ * original action once. Cancelling surfaces the original error.
+ */
+function MfaChallengeModal() {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const resolverRef = useRef(null);
+
+  useEffect(() => {
+    setMfaChallengeHandler(() => new Promise((resolve) => {
+      resolverRef.current = resolve;
+      setCode('');
+      setError(null);
+      setOpen(true);
+    }));
+    return () => {
+      setMfaChallengeHandler(null);
+      resolverRef.current?.(false);
+      resolverRef.current = null;
+    };
+  }, []);
+
+  function finish(result) {
+    setOpen(false);
+    setBusy(false);
+    resolverRef.current?.(result);
+    resolverRef.current = null;
+  }
+
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-4 sm:items-center"
+      role="dialog" aria-modal="true" aria-label={t('MFA အတည်ပြုရန် လိုအပ်ပါတယ်')}>
+      <form
+        className="w-full max-w-sm space-y-3 rounded-card border border-line bg-surface p-5"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError(null);
+          try {
+            await api.post('/platform/mfa/challenge', { code: code.trim() });
+            finish(true);
+          } catch (err) {
+            setError(err);
+            setBusy(false);
+          }
+        }}
+      >
+        <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
+          <IconKey className="h-5 w-5 text-primary" />
+          {t('MFA အတည်ပြုရန် လိုအပ်ပါတယ်')}
+        </h2>
+        <p className="text-sm text-muted">
+          {t('Authenticator app က ကုဒ် ၆ လုံး (သို့) recovery code ထည့်ပါ — ပြီးရင် လုပ်ဆောင်ချက်ကို ဆက်လုပ်ပေးပါမယ်')}
+        </p>
+        <Field label={t('ကုဒ် ၆ လုံး / recovery code')}>
+          <input className={inputCls} required autoFocus
+            autoComplete="one-time-code" maxLength={32}
+            value={code} onChange={(e) => setCode(e.target.value)} />
+        </Field>
+        {error && <p className="text-sm text-danger">{error.message}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button className={btnCls} disabled={busy}>
+            {busy ? t('ခဏစောင့်ပါ…') : t('အတည်ပြုမယ်')}
+          </button>
+          <button type="button" className={btnGhostCls} disabled={busy}
+            onClick={() => finish(false)}>
+            {t('မလုပ်တော့ပါ')}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 export default function PlatformLayout() {
   const { t } = useI18n();
   const { loading, data, error, reload } = useLoad(() => api.get('/platform/overview'));
 
   return (
     <div className="mx-auto min-h-dvh w-full max-w-6xl px-5 pb-16 pt-5 lg:px-10 lg:pt-8">
+      <MfaChallengeModal />
       <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link to="/shops" className="inline-flex items-center gap-1 text-sm font-medium text-brand">
@@ -128,7 +216,7 @@ export function PlatformOverview() {
   );
 }
 
-const SHOP_STATUSES = ['active', 'suspended', 'disabled'];
+const SHOP_STATUSES = ['active', 'suspended', 'closed'];
 
 export function PlatformShops() {
   const { t, lang } = useI18n();
@@ -202,6 +290,12 @@ const CATALOG_KINDS = [
   ['ingredients', 'ပါဝင်ပစ္စည်းများ'],
 ];
 
+const EMPTY_CATALOG_FORM = {
+  name: '', nameMy: '', slug: '', description: '', descriptionMy: '',
+  categoryId: '', brandId: '', parentId: '', status: '',
+  variants: [{ name: '', sku: '', barcode: '' }],
+};
+
 function CatalogKind({ kind }) {
   const { t } = useI18n();
   const { loading, data, error, reload } = useLoad(async () => {
@@ -214,20 +308,37 @@ function CatalogKind({ kind }) {
     return { main, categories: asList(categories, 'categories'), brands: asList(brands, 'brands') };
   }, [kind]);
   const { busy, error: submitError, done, run } = useSubmit();
-  const [form, setForm] = useState({ name: '', slug: '', description: '', categoryId: '', brandId: '' });
+  const [form, setForm] = useState(EMPTY_CATALOG_FORM);
   const [editingId, setEditingId] = useState(null);
   const items = asList(data?.main ?? data, kind, 'items');
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const setVariant = (index, k) => (e) => setForm((f) => ({
+    ...f,
+    variants: f.variants.map((v, i) => (i === index ? { ...v, [k]: e.target.value } : v)),
+  }));
 
-  function payload() {
-    const body = { name: form.name.trim() };
-    if (form.slug.trim()) body.slug = form.slug.trim();
-    if (kind === 'products') {
-      if (form.description.trim()) body.description = form.description.trim();
-      if (form.categoryId.trim()) body.categoryId = form.categoryId.trim();
-      if (form.brandId.trim()) body.brandId = form.brandId.trim();
-    }
-    return body;
+  const hasSlug = kind === 'categories' || kind === 'brands';
+  const hasDescriptionMy = editingId && (kind === 'categories' || kind === 'products');
+
+  function startEdit(item) {
+    setEditingId(item.id);
+    setForm({
+      ...EMPTY_CATALOG_FORM,
+      name: item.name || '',
+      nameMy: pick(item, 'nameMy', 'name_my') || '',
+      slug: hasSlug ? (item.slug || '') : '',
+      description: item.description || '',
+      descriptionMy: pick(item, 'descriptionMy', 'description_my') || '',
+      categoryId: pick(item, 'categoryId', 'category_id') || '',
+      brandId: pick(item, 'brandId', 'brand_id') || '',
+      parentId: pick(item, 'parentId', 'parent_id') || '',
+      status: item.status || '',
+    });
+  }
+
+  function resetForm() {
+    setEditingId(null);
+    setForm(EMPTY_CATALOG_FORM);
   }
 
   return (
@@ -250,19 +361,7 @@ function CatalogKind({ kind }) {
                     .filter(Boolean).join(' · ') || item.id}
                 </span>
               </span>
-              <button
-                className={btnGhostCls}
-                disabled={busy}
-                onClick={() => {
-                  setEditingId(item.id);
-                  setForm({
-                    name: item.name || '', slug: item.slug || '',
-                    description: item.description || '',
-                    categoryId: pick(item, 'categoryId', 'category_id') || '',
-                    brandId: pick(item, 'brandId', 'brand_id') || '',
-                  });
-                }}
-              >
+              <button className={btnGhostCls} disabled={busy} onClick={() => startEdit(item)}>
                 {t('ပြင်မယ်')}
               </button>
               <button
@@ -292,10 +391,18 @@ function CatalogKind({ kind }) {
           onSubmit={(e) => {
             e.preventDefault();
             run(async () => {
-              if (editingId) await api.patch(`/platform/${kind}/${editingId}`, payload());
-              else await api.post(`/platform/${kind}`, payload());
-              setForm({ name: '', slug: '', description: '', categoryId: '', brandId: '' });
-              setEditingId(null);
+              let body;
+              try {
+                body = editingId
+                  ? buildCatalogPatchPayload(kind, form)
+                  : buildCatalogCreatePayload(kind, form);
+              } catch (err) {
+                if (err instanceof FormValidationError) throw new Error(t(err.messageKey));
+                throw err;
+              }
+              if (editingId) await api.patch(`/platform/${kind}/${editingId}`, body);
+              else await api.post(`/platform/${kind}`, body);
+              resetForm();
               reload();
             }, t('သိမ်းပြီးပြီ'));
           }}
@@ -303,14 +410,38 @@ function CatalogKind({ kind }) {
           <Field label={t('နာမည်')}>
             <input className={inputCls} required maxLength={200} value={form.name} onChange={set('name')} />
           </Field>
-          <Field label="Slug">
-            <input className={inputCls} maxLength={200} value={form.slug} onChange={set('slug')} />
+          <Field label={t('မြန်မာနာမည် (မထည့်လည်းရ)')}>
+            <input className={inputCls} maxLength={200} value={form.nameMy} onChange={set('nameMy')} />
           </Field>
+          {hasSlug && (
+            <Field label={t('Slug (ဗလာထားရင် နာမည်ကနေ အလိုအလျောက် လုပ်ပေးမယ်)')}>
+              <input className={inputCls} maxLength={80} value={form.slug} onChange={set('slug')}
+                placeholder="e.g. skin-care" />
+            </Field>
+          )}
+          <Field label={t('ဖော်ပြချက်')}>
+            <textarea className={inputCls} rows={3}
+              maxLength={kind === 'products' ? 5000 : 2000}
+              value={form.description} onChange={set('description')} />
+          </Field>
+          {hasDescriptionMy && (
+            <Field label={t('မြန်မာဖော်ပြချက် (မထည့်လည်းရ)')}>
+              <textarea className={inputCls} rows={3} maxLength={kind === 'products' ? 5000 : 2000}
+                value={form.descriptionMy} onChange={set('descriptionMy')} />
+            </Field>
+          )}
+          {kind === 'categories' && (
+            <Field label={t('အပေါ် category (မရွေးလည်းရ)')}>
+              <select className={inputCls} value={form.parentId} onChange={set('parentId')}>
+                <option value="">{t('မရွေးထား')}</option>
+                {items.filter((c) => c.id !== editingId).map((c) => (
+                  <option key={c.id} value={c.id}>{c.name || c.id}</option>
+                ))}
+              </select>
+            </Field>
+          )}
           {kind === 'products' && (
             <>
-              <Field label={t('ဖော်ပြချက်')}>
-                <input className={inputCls} maxLength={2000} value={form.description} onChange={set('description')} />
-              </Field>
               <Field label={t('အမျိုးအစား')}>
                 <select className={inputCls} value={form.categoryId} onChange={set('categoryId')}>
                   <option value="">{t('မရွေးထား')}</option>
@@ -327,7 +458,61 @@ function CatalogKind({ kind }) {
                   ))}
                 </select>
               </Field>
+              {!editingId && (
+                <fieldset className="space-y-3 rounded-control border border-line p-3">
+                  <legend className="px-1 text-sm font-medium text-ink">
+                    {t('Variant များ (အနည်းဆုံး ၁ ခု)')}
+                  </legend>
+                  <p className="text-[13px] text-muted">
+                    {t('Variant နာမည် ဗလာထားရင် ပစ္စည်းနာမည်ကိုပဲ သုံးပေးပါမယ်')}
+                  </p>
+                  {form.variants.map((variant, index) => (
+                    <div key={index} className="grid gap-2 sm:grid-cols-3">
+                      <Field label={`${t('Variant နာမည်')} ${index + 1}`}>
+                        <input className={inputCls} maxLength={200} value={variant.name}
+                          placeholder={t('ဥပမာ 50ml')} onChange={setVariant(index, 'name')} />
+                      </Field>
+                      <Field label="SKU">
+                        <input className={inputCls} maxLength={100} value={variant.sku}
+                          onChange={setVariant(index, 'sku')} />
+                      </Field>
+                      <Field label="Barcode">
+                        <input className={inputCls} maxLength={100} value={variant.barcode}
+                          onChange={setVariant(index, 'barcode')} />
+                      </Field>
+                    </div>
+                  ))}
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button" className={btnGhostCls} disabled={busy || form.variants.length >= 50}
+                      onClick={() => setForm((f) => ({
+                        ...f, variants: [...f.variants, { name: '', sku: '', barcode: '' }],
+                      }))}
+                    >
+                      <IconPlus className="h-4 w-4" />
+                      {t('Variant ထပ်ထည့်မယ်')}
+                    </button>
+                    {form.variants.length > 1 && (
+                      <button
+                        type="button" className={`${btnGhostCls} text-danger`} disabled={busy}
+                        onClick={() => setForm((f) => ({ ...f, variants: f.variants.slice(0, -1) }))}
+                      >
+                        {t('နောက်ဆုံး variant ဖယ်မယ်')}
+                      </button>
+                    )}
+                  </div>
+                </fieldset>
+              )}
             </>
+          )}
+          {editingId && (
+            <Field label={t('အခြေအနေ')}>
+              <select className={inputCls} value={form.status} onChange={set('status')}>
+                {CATALOG_STATUSES[kind].map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </Field>
           )}
           <div className="flex flex-wrap gap-2">
             <button className={btnCls} disabled={busy}>
@@ -335,8 +520,7 @@ function CatalogKind({ kind }) {
               {editingId ? t('သိမ်းမယ်') : t('ထည့်မယ်')}
             </button>
             {editingId && (
-              <button type="button" className={btnGhostCls} disabled={busy}
-                onClick={() => { setEditingId(null); setForm({ name: '', slug: '', description: '', categoryId: '', brandId: '' }); }}>
+              <button type="button" className={btnGhostCls} disabled={busy} onClick={resetForm}>
                 {t('မပြင်တော့ပါ')}
               </button>
             )}
@@ -369,14 +553,41 @@ export function PlatformCatalog() {
   );
 }
 
+const PLAN_LIMIT_LABELS = {
+  managers: 'Manager အရေအတွက်',
+  products: 'ပစ္စည်း အရေအတွက်',
+  orders_per_month: 'တစ်လ အော်ဒါ အရေအတွက်',
+  trial_days: 'Trial ရက်',
+  grace_days: 'Grace ရက်',
+};
+
 export function PlatformPlans() {
   const { t } = useI18n();
   const { loading, data, error, reload } = useLoad(() => api.get('/platform/plans'));
   const { busy, error: submitError, done, run } = useSubmit();
-  const [form, setForm] = useState({ name: '', price: '', currencyCode: 'MMK' });
-  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(null);
+  const [editing, setEditing] = useState(null); // {id, code, currency}
   const plans = asList(data, 'plans');
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const setLimit = (k) => (e) => setForm((f) => ({
+    ...f, limits: { ...f.limits, [k]: e.target.value },
+  }));
+
+  function startEdit(plan) {
+    const priceMinor = pickMinor(plan, 'priceMinor', 'price_minor');
+    const currency = pick(plan, 'currencyCode', 'currency_code') || 'MMK';
+    const limits = plan.limits && typeof plan.limits === 'object' ? plan.limits : {};
+    setEditing({ id: plan.id, code: plan.code || '', currency });
+    setForm({
+      name: plan.name || '',
+      price: priceMinor != null ? minorToMajorInput(priceMinor, currency) : '',
+      billingPeriod: pick(plan, 'billingPeriod', 'billing_period') || 'monthly',
+      status: plan.status || 'active',
+      limits: Object.fromEntries(PLAN_LIMIT_KEYS.map((k) => [
+        k, limits[k] === null || limits[k] === undefined ? '' : String(limits[k]),
+      ])),
+    });
+  }
 
   return (
     <div className="space-y-4">
@@ -389,75 +600,97 @@ export function PlatformPlans() {
           {plans.map((plan) => {
             const priceMinor = pickMinor(plan, 'priceMinor', 'price_minor');
             const currency = pick(plan, 'currencyCode', 'currency_code') || 'MMK';
+            const period = pick(plan, 'billingPeriod', 'billing_period') || 'monthly';
             return (
               <li key={plan.id} className="flex flex-wrap items-center gap-3 py-3">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium text-ink">{plan.name || plan.code || plan.id}</span>
                   <span className="block truncate text-muted">
-                    {[priceMinor != null ? `${formatMinor(priceMinor, currency)}/${t('လ')}` : null,
+                    {[priceMinor != null
+                      ? `${formatMinor(priceMinor, currency)}/${period === 'yearly' ? t('နှစ်') : t('လ')}`
+                      : null,
                       pick(plan, 'status'), plan.code].filter(Boolean).join(' · ')}
                   </span>
                 </span>
-                <button className={btnGhostCls} disabled={busy}
-                  onClick={() => {
-                    setEditingId(plan.id);
-                    setForm({
-                      name: plan.name || '',
-                      price: priceMinor != null ? minorToMajorInput(priceMinor, currency) : '',
-                      currencyCode: currency,
-                    });
-                  }}>
+                <button className={btnGhostCls} disabled={busy} onClick={() => startEdit(plan)}>
                   {t('ပြင်မယ်')}
                 </button>
-                
               </li>
             );
           })}
         </ul>
       </section>
       <section className={cardCls}>
-        <h2 className={`mb-3 ${sectionTitleCls}`}>{editingId ? t('ပြင်မယ်') : t('Plan အသစ်')}</h2>
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const priceMinor = parseMajorToMinor(form.price || '0', form.currencyCode);
-            if (priceMinor === null) {
-              run(async () => { throw new Error(t('ဈေးနှုန်း မမှန်ပါ')); });
-              return;
-            }
-            run(async () => {
-              const body = { name: form.name.trim(), priceMinor, currencyCode: form.currencyCode };
-              if (!editingId) throw new Error(t('Plan အသစ် မဆောက်နိုင်ပါ — ရှိပြီးသား plan ကို ပြင်ပါ'));
-              await api.patch(`/platform/plans/${editingId}`, body);
-              setForm({ name: '', price: '', currencyCode: 'MMK' });
-              setEditingId(null);
-              reload();
-            }, t('သိမ်းပြီးပြီ'));
-          }}
-        >
-          <Field label={t('နာမည်')}>
-            <input className={inputCls} required maxLength={200} value={form.name} onChange={set('name')} />
-          </Field>
-          <Field label={`${t('ဈေးနှုန်း')} / ${t('လ')}`}>
-            <input className={inputCls} inputMode="decimal" value={form.price} onChange={set('price')} />
-          </Field>
-          <Field label={t('ငွေကြေး')}>
-            <input className={inputCls} maxLength={3} value={form.currencyCode} onChange={set('currencyCode')} />
-          </Field>
-          <div className="flex flex-wrap gap-2">
-            <button className={btnCls} disabled={busy}>
-              {editingId ? t('သိမ်းမယ်') : t('ထည့်မယ်')}
-            </button>
-            {editingId && (
+        <h2 className={`mb-3 ${sectionTitleCls}`}>{t('Plan ပြင်မယ်')}</h2>
+        {!editing || !form ? (
+          <p className="text-sm text-muted">
+            {t('ပြင်ချင်တဲ့ plan ကို အပေါ်က ရွေးပါ — Plan အသစ် ဆောက်လို့ မရပါ')}
+          </p>
+        ) : (
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              run(async () => {
+                let body;
+                try {
+                  body = buildPlanPatchPayload(form, editing.currency);
+                } catch (err) {
+                  if (err instanceof FormValidationError) throw new Error(t(err.messageKey));
+                  throw err;
+                }
+                await api.patch(`/platform/plans/${editing.id}`, body);
+                setEditing(null);
+                setForm(null);
+                reload();
+              }, t('သိမ်းပြီးပြီ'));
+            }}
+          >
+            <p className="text-sm text-muted">
+              {editing.code} · {editing.currency}
+            </p>
+            <Field label={t('နာမည်')}>
+              <input className={inputCls} required maxLength={200} value={form.name} onChange={set('name')} />
+            </Field>
+            <Field label={`${t('ဈေးနှုန်း')} (${editing.currency})`}>
+              <input className={inputCls} inputMode="decimal" required value={form.price} onChange={set('price')} />
+            </Field>
+            <Field label={t('သက်တမ်း')}>
+              <select className={inputCls} value={form.billingPeriod} onChange={set('billingPeriod')}>
+                <option value="monthly">{t('လစဉ်')}</option>
+                <option value="yearly">{t('နှစ်စဉ်')}</option>
+              </select>
+            </Field>
+            <Field label={t('အခြေအနေ')}>
+              <select className={inputCls} value={form.status} onChange={set('status')}>
+                <option value="active">active</option>
+                <option value="archived">archived</option>
+              </select>
+            </Field>
+            <fieldset className="space-y-3 rounded-control border border-line p-3">
+              <legend className="px-1 text-sm font-medium text-ink">Limits</legend>
+              <p className="text-[13px] text-muted">
+                {t('ဗလာထားရင် အကန့်အသတ်မရှိ ဖြစ်ပါမယ်')}
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {PLAN_LIMIT_KEYS.map((key) => (
+                  <Field key={key} label={t(PLAN_LIMIT_LABELS[key])}>
+                    <input className={inputCls} inputMode="numeric" value={form.limits[key]}
+                      onChange={setLimit(key)} />
+                  </Field>
+                ))}
+              </div>
+            </fieldset>
+            <div className="flex flex-wrap gap-2">
+              <button className={btnCls} disabled={busy}>{t('သိမ်းမယ်')}</button>
               <button type="button" className={btnGhostCls} disabled={busy}
-                onClick={() => { setEditingId(null); setForm({ name: '', price: '', currencyCode: 'MMK' }); }}>
+                onClick={() => { setEditing(null); setForm(null); }}>
                 {t('မပြင်တော့ပါ')}
               </button>
-            )}
-          </div>
-          <SubmitFeedback error={submitError} done={done} />
-        </form>
+            </div>
+            <SubmitFeedback error={submitError} done={done} />
+          </form>
+        )}
       </section>
     </div>
   );
@@ -736,14 +969,71 @@ export function PlatformAudit() {
 }
 
 export function PlatformMfa() {
-  const { t } = useI18n();
-  const { busy, error, done, run } = useSubmit();
+  const { t, lang } = useI18n();
+  const { loading, data: status, error, reload } = useLoad(() => api.get('/platform/mfa'));
+  const { busy, error: submitError, done, run } = useSubmit();
   const [enrollment, setEnrollment] = useState(null);
   const [code, setCode] = useState('');
-  const [verified, setVerified] = useState(false);
+  const [rotateCode, setRotateCode] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
+  // Plaintext recovery codes are returned exactly once (verify /
+  // regenerate); keep them visible until the admin dismisses.
+  const [shownRecoveryCodes, setShownRecoveryCodes] = useState([]);
+  const [copied, setCopied] = useState(null);
 
+  const mfaEnabled = Boolean(status?.mfaEnabled ?? status?.mfa_enabled);
+  const enrolled = Boolean(status?.enrolled) || mfaEnabled;
   const secret = enrollment && pick(enrollment, 'secret', 'totpSecret', 'totp_secret');
   const otpauthUrl = enrollment && pick(enrollment, 'otpauthUrl', 'otpauth_url', 'uri');
+  const recoveryCodes = enrollment
+    ? asList(enrollment, 'recoveryCodes', 'recovery_codes')
+    : [];
+
+  async function copyText(value, key) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(key);
+    } catch { setCopied(null); }
+  }
+
+  function recoveryCodesBlock(codes, onDismiss) {
+    if (!codes.length) return null;
+    return (
+      <div>
+        <p className="text-muted">
+          {t('Recovery code တွေကို လုံခြုံတဲ့နေရာမှာ သိမ်းထားပါ — တစ်ခါပဲ ပြပါမယ်')}
+        </p>
+        <ul className="mt-1 grid gap-1 rounded-control bg-tint/60 px-3 py-2 font-mono text-[13px] text-ink sm:grid-cols-2">
+          {codes.map((recovery) => (
+            <li key={String(recovery)}>{String(recovery)}</li>
+          ))}
+        </ul>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" className={btnGhostCls}
+            onClick={() => copyText(codes.join('\n'), 'recovery')}>
+            {copied === 'recovery' ? t('ကူးပြီးပြီ') : t('Recovery code များ ကူးမယ်')}
+          </button>
+          {onDismiss && (
+            <button type="button" className={btnGhostCls} onClick={onDismiss}>
+              {t('သိမ်းပြီးပြီ')}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  function startEnroll(currentCode) {
+    run(async () => {
+      const res = await api.post(
+        '/platform/mfa/enroll',
+        currentCode ? { code: currentCode.trim() } : {},
+      );
+      setEnrollment(res?.enrollment ?? res);
+      setCode('');
+      setRotateCode('');
+    });
+  }
 
   return (
     <div className="space-y-4">
@@ -755,61 +1045,145 @@ export function PlatformMfa() {
           </span>
           {t('MFA သတ်မှတ်မယ်')}
         </h2>
-        {verified ? (
-          <p className="text-sm text-success">{t('MFA အတည်ပြုပြီးပြီ')}</p>
-        ) : !enrollment ? (
-          <>
-            <p className="mb-3 text-sm text-muted">
-              {t('Authenticator app (ဥပမာ Google Authenticator) နဲ့ ချိတ်ဆက်ပြီး ကုဒ် ၆ လုံး ထည့်ပေးပါ။')}
+        {loading && <Loading />}
+        {error && <ErrorBox error={error} onRetry={reload} />}
+        {status && !enrollment && (
+          <div className="space-y-3 text-sm">
+            <p>
+              <span className={`${chipCls} ${mfaEnabled
+                ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning'}`}>
+                {mfaEnabled ? t('MFA ဖွင့်ထားတယ်') : t('MFA မဖွင့်ရသေးပါ')}
+              </span>
+              {mfaEnabled && pick(status, 'mfaEnabledAt', 'mfa_enabled_at') && (
+                <span className="ml-2 text-muted">
+                  {fmtDate(pick(status, 'mfaEnabledAt', 'mfa_enabled_at'), lang)}
+                </span>
+              )}
             </p>
-            <button
-              className={btnCls}
-              disabled={busy}
-              onClick={() => run(async () => {
-                const res = await api.post('/platform/mfa/enroll', {});
-                setEnrollment(res?.enrollment ?? res);
-              })}
-            >
-              {busy ? t('ခဏစောင့်ပါ…') : t('MFA စတင်သတ်မှတ်မယ်')}
-            </button>
-          </>
-        ) : (
+            {mfaEnabled ? (
+              <>
+                <p className="text-muted">
+                  {t('အရေးကြီးတဲ့ လုပ်ဆောင်ချက်တွေမှာ ကုဒ် ၆ လုံး တောင်းပါမယ်။ Secret အသစ် ပြန်လုပ်ချင်ရင် လက်ရှိ ကုဒ်ကို အရင် ထည့်ပါ။')}
+                </p>
+                <form
+                  className="space-y-3"
+                  onSubmit={(e) => { e.preventDefault(); startEnroll(rotateCode); }}
+                >
+                  <Field label={t('လက်ရှိ ကုဒ် ၆ လုံး')}>
+                    <input className={inputCls} required inputMode="numeric"
+                      autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}
+                      value={rotateCode} onChange={(e) => setRotateCode(e.target.value)} />
+                  </Field>
+                  <button className={btnGhostCls} disabled={busy}>
+                    {t('Secret အသစ် ပြန်လုပ်မယ်')}
+                  </button>
+                </form>
+                {typeof status.recoveryCodesRemaining === 'number' && (
+                  <p className="text-muted">
+                    {t('ကျန်တဲ့ recovery code')}: {status.recoveryCodesRemaining}
+                  </p>
+                )}
+                {status.lockedUntil && (
+                  <p className="text-warning">
+                    {t('MFA ခဏ ပိတ်ထားပါတယ် — ပြန်ကြိုးစားနိုင်ချိန်')}:{' '}
+                    {fmtDateTime(status.lockedUntil, lang)}
+                  </p>
+                )}
+                {recoveryCodesBlock(shownRecoveryCodes, () => setShownRecoveryCodes([]))}
+                <form
+                  className="space-y-3"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    run(async () => {
+                      const res = await api.post('/platform/mfa/recovery-codes',
+                        { code: recoveryCode.trim() });
+                      setShownRecoveryCodes(asList(res, 'recoveryCodes', 'recovery_codes'));
+                      setRecoveryCode('');
+                      reload();
+                    }, t('Recovery code အသစ် ဆောက်ပြီးပြီ'));
+                  }}
+                >
+                  <Field label={t('Recovery code အသစ် ဆောက်ရန် လက်ရှိ ကုဒ်')}>
+                    <input className={inputCls} required autoComplete="one-time-code"
+                      maxLength={32} value={recoveryCode}
+                      onChange={(e) => setRecoveryCode(e.target.value)} />
+                  </Field>
+                  <button className={btnGhostCls} disabled={busy}>
+                    {t('Recovery code အသစ် ဆောက်မယ်')}
+                  </button>
+                </form>
+              </>
+            ) : (
+              <>
+                <p className="text-muted">
+                  {enrolled
+                    ? t('MFA စတင်ထားပြီး မအတည်ပြုရသေးပါ — အသစ် ပြန်စပြီး ကုဒ် ထည့်အတည်ပြုပါ။')
+                    : t('Authenticator app (ဥပမာ Google Authenticator) နဲ့ ချိတ်ဆက်ပြီး ကုဒ် ၆ လုံး ထည့်ပေးပါ။')}
+                </p>
+                <button className={btnCls} disabled={busy} onClick={() => startEnroll()}>
+                  {busy ? t('ခဏစောင့်ပါ…') : t('MFA စတင်သတ်မှတ်မယ်')}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {enrollment && (
           <div className="space-y-3 text-sm">
             {secret && (
               <div>
                 <p className="text-muted">{t('Secret key ကို authenticator app မှာ ထည့်ပါ')}</p>
-                <p className="mt-1 break-all rounded-control bg-tint/60 px-3 py-2 font-mono text-[13px] text-ink">
-                  {secret}
-                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <p className="min-w-0 flex-1 break-all rounded-control bg-tint/60 px-3 py-2 font-mono text-[13px] text-ink">
+                    {secret}
+                  </p>
+                  <button type="button" className={btnGhostCls}
+                    onClick={() => copyText(secret, 'secret')}>
+                    {copied === 'secret' ? t('ကူးပြီးပြီ') : t('ကူးမယ်')}
+                  </button>
+                </div>
               </div>
             )}
             {otpauthUrl && (
-              <p className="break-all text-[13px] text-muted">{otpauthUrl}</p>
+              <p className="break-all text-[13px]">
+                <a className="font-medium text-brand underline" href={otpauthUrl}>
+                  {t('Authenticator app မှာ ဖွင့်မယ်')}
+                </a>
+                <span className="mt-1 block text-muted">{otpauthUrl}</span>
+              </p>
             )}
             {!secret && !otpauthUrl && (
               <p className="text-warning">{t('Server က secret မပို့ပါ — ပြန်ကြိုးစားပါ')}</p>
             )}
+            {recoveryCodesBlock(recoveryCodes)}
             <form
               className="space-y-3"
               onSubmit={(e) => {
                 e.preventDefault();
                 run(async () => {
-                  await api.post('/platform/mfa/verify', { code: code.trim() });
-                  setVerified(true);
+                  const res = await api.post('/platform/mfa/verify', { code: code.trim() });
+                  setShownRecoveryCodes(asList(res, 'recoveryCodes', 'recovery_codes'));
                   setEnrollment(null);
                   setCode('');
+                  reload();
                 }, t('MFA အတည်ပြုပြီးပြီ'));
               }}
             >
               <Field label={t('ကုဒ် ၆ လုံး')}>
                 <input className={inputCls} required inputMode="numeric" autoComplete="one-time-code"
-                  maxLength={10} value={code} onChange={(e) => setCode(e.target.value)} />
+                  pattern="[0-9]{6}" maxLength={6} value={code}
+                  onChange={(e) => setCode(e.target.value)} />
               </Field>
-              <button className={btnCls} disabled={busy}>{t('အတည်ပြုမယ်')}</button>
+              <div className="flex flex-wrap gap-2">
+                <button className={btnCls} disabled={busy}>{t('အတည်ပြုမယ်')}</button>
+                <button type="button" className={btnGhostCls} disabled={busy}
+                  onClick={() => { setEnrollment(null); setCode(''); reload(); }}>
+                  {t('မလုပ်တော့ပါ')}
+                </button>
+              </div>
             </form>
           </div>
         )}
-        <SubmitFeedback error={error} done={done} />
+        <SubmitFeedback error={submitError} done={done} />
       </section>
     </div>
   );

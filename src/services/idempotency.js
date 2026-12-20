@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { ServiceError } from './errors.js';
+import { withTenantContext } from '../db/tenant-context.js';
 
 /**
  * Idempotency keys (PLATFORM class — callers run in platform
@@ -182,4 +183,43 @@ export async function beginPublicCheckoutIdempotency(client, { shopId, key, body
       );
     },
   };
+}
+
+/**
+ * Read-only replay check for public checkout, run BEFORE the
+ * payment slip is uploaded to R2 so a duplicate retry does not
+ * create an orphan object. This is an optimization only: the
+ * authoritative claim still happens inside the order transaction
+ * (beginPublicCheckoutIdempotency), and the route compensating-
+ * deletes its upload if that claim turns out to be a replay.
+ * Returns { status, body } for a completed same-request retry,
+ * null when there is nothing to replay; a same-key/different-
+ * request retry is a 409 here too, before any upload.
+ */
+export async function peekPublicCheckoutIdempotency(pool, { shopId, key, body }) {
+  if (!key) return null;
+  if (typeof key !== 'string' || key.length > 200) {
+    throw new ServiceError('VALIDATION', 'Idempotency-Key too long');
+  }
+  const scope = `shop:${shopId}:public:${PUBLIC_ORDER_OPERATION}`;
+  const requestHash = hashRequestBody(body);
+  return withTenantContext(pool, { isPlatformAdmin: true }, async (client) => {
+    const { rows } = await client.query(
+      `SELECT request_hash, response_status, response_body, expires_at
+         FROM idempotency_keys
+        WHERE scope = $1 AND idempotency_key = $2`,
+      [scope, key],
+    );
+    const existing = rows[0];
+    if (!existing) return null;
+    if (new Date(existing.expires_at).getTime() <= Date.now()) return null;
+    if (existing.request_hash !== requestHash) {
+      throw new ServiceError(
+        'IDEMPOTENCY_CONFLICT',
+        'idempotency key already used with a different request',
+      );
+    }
+    if (existing.response_status === null) return null;
+    return { status: existing.response_status, body: existing.response_body };
+  });
 }

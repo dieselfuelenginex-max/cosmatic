@@ -84,7 +84,18 @@ async function managerUsage(client, shopId) {
   return rows[0];
 }
 
-async function assertManagerSlot(client, shopId, { excludePendingInviteId = null } = {}) {
+async function assertManagerSlot(
+  client,
+  shopId,
+  { excludePendingInviteId = null, excludePendingInviteEmail = null } = {},
+) {
+  // Serialize slot-consuming operations (invite / accept /
+  // reactivate) per shop so concurrent requests cannot both pass
+  // the count check and exceed the plan's manager limit. The lock
+  // is transaction-scoped and released on commit/rollback.
+  await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+    `shop-managers:${shopId}`,
+  ]);
   const status = await getSubscriptionStatus(client, { shopId });
   if (!status.subscription) {
     throw new ServiceError('LIMIT_EXCEEDED', 'no active subscription');
@@ -100,6 +111,17 @@ async function assertManagerSlot(client, shopId, { excludePendingInviteId = null
   const usage = await managerUsage(client, shopId);
   let used = usage.active_managers + usage.pending_invites;
   if (excludePendingInviteId) used -= 1; // the invite being accepted
+  if (excludePendingInviteEmail) {
+    // Re-inviting the same email supersedes its pending invite, so
+    // that invite must not count against the slot it will free.
+    const { rows } = await client.query(
+      `SELECT count(*)::int AS n FROM shop_invites
+        WHERE shop_id = $1 AND status = 'pending'
+          AND expires_at > now() AND lower(email) = $2`,
+      [shopId, excludePendingInviteEmail],
+    );
+    used -= rows[0].n;
+  }
   if (used >= limit) {
     throw new ServiceError(
       'LIMIT_EXCEEDED',
@@ -109,14 +131,49 @@ async function assertManagerSlot(client, shopId, { excludePendingInviteId = null
   return { limit, used };
 }
 
-export async function listMembers(client, { shopId, actorRole }) {
-  const { rows: members } = await client.query(
-    `SELECT id, user_id, role, status, joined_at, created_at
-       FROM shop_members
-      WHERE shop_id = $1 AND status <> 'removed'
-      ORDER BY CASE role WHEN 'OWNER' THEN 0 ELSE 1 END, created_at`,
-    [shopId],
+/**
+ * The `users` RLS policy is self-or-platform, so a tenant-context
+ * join would hide every co-member's name/email. Membership for
+ * this shop is already verified by the route (shopRoute) before
+ * the handler runs, and the queries below are constrained to this
+ * shop's members, so the platform flag is raised only for the
+ * duration of the single constrained query and restored after —
+ * the same narrow pattern used for idempotency claims. A
+ * co-member SELECT policy on users would be the cleaner long-term
+ * fix and needs a migration.
+ */
+async function withUserLookup(client, fn) {
+  const { rows } = await client.query(
+    `SELECT current_setting('app.is_platform_admin', true) AS flag`,
   );
+  const prior = rows[0]?.flag === 'true' ? 'true' : 'false';
+  if (prior === 'true') return fn();
+  await client.query(`SELECT set_config('app.is_platform_admin', 'true', true)`);
+  try {
+    return await fn();
+  } finally {
+    await client.query(
+      `SELECT set_config('app.is_platform_admin', 'false', true)`,
+    );
+  }
+}
+
+export async function listMembers(client, { shopId, actorRole }) {
+  // `id` is the membership-row id (kept for compatibility);
+  // PATCH/DELETE /members/:userId must use `userId`.
+  const members = await withUserLookup(client, async () => {
+    const { rows } = await client.query(
+      `SELECT m.id, m.user_id AS "userId", m.user_id,
+              u.email, u.display_name AS "displayName",
+              m.role, m.status, m.joined_at, m.created_at
+         FROM shop_members m
+         JOIN users u ON u.id = m.user_id
+        WHERE m.shop_id = $1 AND m.status <> 'removed'
+        ORDER BY CASE m.role WHEN 'OWNER' THEN 0 ELSE 1 END, m.created_at`,
+      [shopId],
+    );
+    return rows;
+  });
   // Pending invite emails are owner-only information.
   let invites = [];
   if (actorRole === 'OWNER') {
@@ -144,7 +201,27 @@ export async function inviteMember(
     );
   }
   const normalized = normalizeEmail(email);
-  await assertManagerSlot(client, shopId);
+  // Inviting someone who is already an active member (owner or
+  // manager) can never be accepted and would waste a manager slot.
+  const existing = await withUserLookup(client, async () => {
+    const { rows } = await client.query(
+      `SELECT m.role FROM shop_members m
+         JOIN users u ON u.id = m.user_id
+        WHERE m.shop_id = $1 AND m.status = 'active'
+          AND lower(u.email) = $2`,
+      [shopId, normalized],
+    );
+    return rows[0];
+  });
+  if (existing) {
+    throw new ServiceError(
+      'DUPLICATE',
+      'this email already belongs to an active member of this shop',
+    );
+  }
+  await assertManagerSlot(client, shopId, {
+    excludePendingInviteEmail: normalized,
+  });
 
   // Re-inviting the same email supersedes the previous pending
   // invite (its token stops working immediately).
@@ -243,7 +320,7 @@ export async function acceptInvite(
       `UPDATE shop_members
           SET role = 'MANAGER', status = 'active', joined_at = now()
         WHERE id = $1
-        RETURNING id, shop_id, user_id, role, status, joined_at`,
+        RETURNING id, shop_id, user_id, user_id AS "userId", role, status, joined_at`,
       [existing.rows[0].id],
     );
     member = updated.rows[0];
@@ -251,7 +328,7 @@ export async function acceptInvite(
     const inserted = await client.query(
       `INSERT INTO shop_members (shop_id, user_id, role, status, joined_at)
        VALUES ($1, $2, 'MANAGER', 'active', now())
-       RETURNING id, shop_id, user_id, role, status, joined_at`,
+       RETURNING id, shop_id, user_id, user_id AS "userId", role, status, joined_at`,
       [shopId, userId],
     );
     member = inserted.rows[0];
@@ -275,7 +352,7 @@ export async function acceptInvite(
   return { member };
 }
 
-async function getMemberForUpdate(client, shopId, userId) {
+async function getMemberForUpdate(client, shopId, userId, { allowRemoved = false } = {}) {
   const { rows } = await client.query(
     `SELECT id, user_id, role, status, joined_at
        FROM shop_members
@@ -283,7 +360,7 @@ async function getMemberForUpdate(client, shopId, userId) {
       FOR UPDATE`,
     [shopId, userId],
   );
-  if (rows.length === 0 || rows[0].status === 'removed') {
+  if (rows.length === 0 || (rows[0].status === 'removed' && !allowRemoved)) {
     throw new ServiceError('NOT_FOUND', 'member not found');
   }
   return rows[0];
@@ -294,7 +371,11 @@ export async function updateMember(
   { shopId, actorUserId, actorRole, targetUserId, role, status },
 ) {
   assertCan(actorRole, 'members.update');
-  const target = await getMemberForUpdate(client, shopId, targetUserId);
+  // A removed member may only be reactivated (status: 'active');
+  // every other update on a removed member is a 404.
+  const target = await getMemberForUpdate(client, shopId, targetUserId, {
+    allowRemoved: status === 'active',
+  });
 
   if (role !== undefined && role !== target.role) {
     if (target.role === 'OWNER') {
@@ -325,7 +406,7 @@ export async function updateMember(
             status = COALESCE($4, status),
             joined_at = CASE WHEN $4 = 'active' THEN now() ELSE joined_at END
       WHERE shop_id = $1 AND user_id = $2
-      RETURNING id, user_id, role, status, joined_at`,
+      RETURNING id, user_id, user_id AS "userId", role, status, joined_at`,
     [shopId, targetUserId, role ?? null, status ?? null],
   );
   await writeAuditLog(client, {
