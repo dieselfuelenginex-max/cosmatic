@@ -4,7 +4,7 @@ import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { asList, fmtDate, pick, pickMinor } from '../lib/shape.js';
 import { LangToggle, useI18n } from '../lib/i18n.jsx';
-import { ThemeToggle, useTheme } from '../lib/theme.jsx';
+import { HeaderControls, useTheme } from '../lib/theme.jsx';
 import { formatMinor } from '../lib/money.js';
 import {
   IconAlert, IconBag, IconBox, IconChart, IconChevronRight, IconCrown,
@@ -94,9 +94,8 @@ export default function ShopLayout() {
             Shop Management
           </span>
         </Link>
-        <div className="mt-5 flex items-center gap-2 px-2">
-          <LangToggle />
-          <ThemeToggle />
+        <div className="mt-5 flex items-center px-2">
+          <HeaderControls />
         </div>
         <p className={`${eyebrowCls} mb-2 mt-8 px-3`}>Workspace</p>
         <nav className="space-y-1">{SIDE_WORKSPACE.map(sideLink)}</nav>
@@ -145,9 +144,8 @@ export default function ShopLayout() {
           <div className="hidden lg:block">
             <p className="text-sm text-muted">{shop.name} · {shop.currency_code}</p>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="lg:hidden"><LangToggle /></span>
-            <span className="lg:hidden"><ThemeToggle /></span>
+          <div className="flex items-center gap-2">
+            <HeaderControls className="lg:hidden" />
             <span className="hidden text-right md:block">
               <span className="block max-w-40 truncate text-sm font-semibold text-ink">{shop.name}</span>
               <span className="block text-xs text-muted">
@@ -277,7 +275,7 @@ function AvatarMenu({ initial, shopId }) {
               ))}
             </div>
           )}
-          <div className="flex min-h-11 items-center justify-between gap-3 border-t border-line px-3">
+          <div className="flex min-h-11 items-center justify-between gap-3 border-t border-line px-3 py-2">
             <span className="text-sm text-ink">{t('ဘာသာစကား')}</span>
             <LangToggle />
           </div>

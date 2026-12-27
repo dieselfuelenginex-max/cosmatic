@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { IconMoon, IconSun } from '../components/icons.jsx';
-import { useI18n } from './i18n.jsx';
+import { LangToggle, useI18n } from './i18n.jsx';
 
 /**
  * Dark theme: data-theme="dark" on <html> flips the CSS variables in
@@ -58,5 +58,23 @@ export function ThemeToggle({ className = '' }) {
     >
       {dark ? <IconSun className="h-5 w-5" /> : <IconMoon className="h-5 w-5" />}
     </button>
+  );
+}
+
+/**
+ * Language + theme as one aligned header group: both controls are
+ * exactly 44px tall, rounded-full, 8px apart, vertically centered.
+ * `corner` pins the group to the top-right corner of the viewport
+ * (auth / invite / not-found pages with no header bar).
+ */
+export function HeaderControls({ className = '', corner = false }) {
+  const cornerCls = corner
+    ? 'fixed right-4 top-4 z-30 sm:right-5 sm:top-5'
+    : '';
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-2 ${cornerCls} ${className}`}>
+      <LangToggle />
+      <ThemeToggle />
+    </span>
   );
 }

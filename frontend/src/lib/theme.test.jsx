@@ -25,9 +25,24 @@ describe('dark theme (UI/UX audit + owner request)', () => {
     expect(css).toContain(':focus-visible');
   });
   it('toggle is wired in header, sidebar, account and storefront', () => {
-    expect(read('../pages/ShopLayout.jsx')).toContain('<ThemeToggle />');
-    expect(read('../pages/Account.jsx')).toContain('<ThemeToggle />');
-    expect(read('../pages/Storefront.jsx')).toContain('<ThemeToggle />');
+    for (const f of ['../pages/ShopLayout.jsx', '../pages/Account.jsx', '../pages/Storefront.jsx',
+      '../pages/Shops.jsx', '../pages/Platform.jsx']) {
+      expect(read(f)).toContain('<HeaderControls');
+    }
+  });
+  it('header controls are one aligned 44px group pinned top-right on auth pages', () => {
+    const theme = read('./theme.jsx');
+    expect(theme).toContain('export function HeaderControls');
+    expect(theme).toContain('inline-flex shrink-0 items-center gap-2');
+    expect(theme).toContain('fixed right-4 top-4 z-30');
+    expect(theme).toContain('h-11 w-11 shrink-0 items-center justify-center rounded-full');
+    const i18n = read('./i18n.jsx');
+    expect(i18n).toContain('inline-flex h-11 shrink-0 items-center gap-1 rounded-full border border-line bg-surface p-1');
+    expect(i18n).toContain('IconGlobe className="ml-1 h-5 w-5');
+    expect(i18n).not.toContain('h-10 items-center whitespace-nowrap');
+    for (const f of ['../pages/Login.jsx', '../pages/Members.jsx', '../pages/Storefront.jsx']) {
+      expect(read(f)).toContain('<HeaderControls corner />');
+    }
   });
 });
 

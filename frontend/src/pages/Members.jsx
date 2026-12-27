@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
-import { LangToggle, useI18n } from '../lib/i18n.jsx';
+import { useI18n } from '../lib/i18n.jsx';
+import { HeaderControls } from '../lib/theme.jsx';
 import { asList, fmtDate, pick } from '../lib/shape.js';
 import { IconMail, IconPlus, IconUsers } from '../components/icons.jsx';
 import {
@@ -222,9 +223,9 @@ export function AcceptInvite() {
   }, [ready, user, token, shopId, navigate]);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4 sm:px-5 py-8">
-      <div className="mb-8 flex justify-end"><LangToggle /></div>
-      <div className="rounded-card border border-line bg-surface p-5">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 pb-8 pt-20 sm:px-5">
+      <HeaderControls corner />
+      <div className="w-full rounded-card border border-line bg-surface p-5">
         <h1 className="mb-4 text-lg font-semibold text-ink">{t('ဖိတ်ခေါ်မှု လက်ခံမယ်')}</h1>
         {!ready && <Loading />}
         {ready && !user && (

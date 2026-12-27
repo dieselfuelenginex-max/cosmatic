@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api, createAttemptKeyTracker } from '../lib/api.js';
 import { formatMinor } from '../lib/money.js';
-import { LangToggle, useI18n } from '../lib/i18n.jsx';
-import { ThemeToggle } from '../lib/theme.jsx';
+import { useI18n } from '../lib/i18n.jsx';
+import { HeaderControls } from '../lib/theme.jsx';
 import {
   addToCart, cartCount, cartQuantityOf, cartSubtotal,
   removeFromCart, setCartQuantity,
@@ -283,7 +283,8 @@ export default function Storefront() {
   if (!shop && loading) return <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-5"><Loading /></main>;
   if (!shop && error?.status === 404) {
     return (
-      <main className="mx-auto w-full max-w-md px-4 py-16 sm:px-5 text-center">
+      <main className="mx-auto w-full max-w-md px-4 pb-16 pt-24 sm:px-5 text-center">
+        <HeaderControls corner />
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-tint text-primary">
           <IconStore className="h-7 w-7" />
         </span>
@@ -291,7 +292,6 @@ export default function Storefront() {
         <p className="mt-2 text-sm text-muted">
           {t('ဒီဆိုင် လင့်ခ် မမှန်ပါ သို့မဟုတ် ဆိုင် မရှိတော့ပါ။')}
         </p>
-        <div className="mt-4 flex justify-center"><LangToggle /></div>
       </main>
     );
   }
@@ -311,12 +311,11 @@ export default function Storefront() {
             <p className={eyebrowCls}>COSMATIC</p>
             <h1 className="truncate text-lg font-semibold leading-tight text-ink">{shop.name}</h1>
           </div>
-          <LangToggle />
-          <ThemeToggle />
+          <HeaderControls />
           <button
             type="button"
             aria-label={t('ဈေးခြင်း')}
-            className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-line bg-surface text-primary"
+            className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-primary"
             onClick={() => setCartOpen(true)}
           >
             <IconCart className="h-5 w-5" />

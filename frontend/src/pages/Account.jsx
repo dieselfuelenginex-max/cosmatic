@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
-import { LangToggle, useI18n } from '../lib/i18n.jsx';
-import { ThemeToggle } from '../lib/theme.jsx';
+import { useI18n } from '../lib/i18n.jsx';
+import { HeaderControls } from '../lib/theme.jsx';
 import { asList, fmtDateTime, pick } from '../lib/shape.js';
 import { IconChevronRight, IconKey, IconLogout, IconShield, IconUser } from '../components/icons.jsx';
 import {
@@ -58,17 +58,17 @@ export default function Account() {
 
   return (
     <main className="mx-auto w-full max-w-2xl space-y-4 px-4 sm:px-5 py-6 lg:px-10">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <Link to="/shops" className="inline-flex items-center gap-1 text-sm font-medium text-brand">
+      <header>
+        <div className="flex items-center justify-between gap-2">
+          <Link to="/shops" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand">
             <IconChevronRight className="h-4 w-4 rotate-180" />
             {t('ဆိုင်များ')}
           </Link>
-          <PageHeader title={t('အကောင့်')} subtitle={user.email} />
+          <HeaderControls />
         </div>
+        <div className="mt-1 flex flex-wrap items-start justify-between gap-2">
+          <PageHeader title={t('အကောင့်')} subtitle={user.email} />
         <div className="flex items-center gap-2">
-          <LangToggle />
-          <ThemeToggle />
           <button
             className={btnGhostCls}
             onClick={async () => { await signOut(); navigate('/login'); }}
@@ -76,6 +76,7 @@ export default function Account() {
             <IconLogout className="h-4 w-4" />
             {t('ထွက်')}
           </button>
+        </div>
         </div>
       </header>
 

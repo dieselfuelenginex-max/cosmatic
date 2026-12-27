@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { api, setMfaChallengeHandler } from '../lib/api.js';
-import { LangToggle, useI18n } from '../lib/i18n.jsx';
+import { useI18n } from '../lib/i18n.jsx';
+import { HeaderControls } from '../lib/theme.jsx';
 import { formatMinor, minorToMajorInput, parseMajorToMinor } from '../lib/money.js';
 import { asList, fmtDate, fmtDateTime, pick, pickMinor } from '../lib/shape.js';
 import {
@@ -121,20 +122,20 @@ export default function PlatformLayout() {
   return (
     <div className="mx-auto min-h-dvh w-full max-w-6xl px-4 pb-16 sm:px-5 pt-5 lg:px-10 lg:pt-8">
       <MfaChallengeModal />
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link to="/shops" className="inline-flex items-center gap-1 text-sm font-medium text-brand">
+      <header className="mb-5">
+        <div className="flex items-center justify-between gap-2">
+          <Link to="/shops" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand">
             <IconChevronRight className="h-4 w-4 rotate-180" />
             {t('ဆိုင်များ')}
           </Link>
-          <h1 className="mt-1 flex items-center gap-3 text-[28px] font-semibold leading-tight tracking-tight text-ink">
-            <span className="flex h-10 w-10 items-center justify-center rounded-control bg-primary text-on-primary">
-              <IconShield className="h-5 w-5" />
-            </span>
-            {t('Platform စီမံခန့်ခွဲမှု')}
-          </h1>
+          <HeaderControls />
         </div>
-        <LangToggle />
+        <h1 className="mt-1 flex items-center gap-3 text-[28px] font-semibold leading-tight tracking-tight text-ink">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary text-on-primary">
+            <IconShield className="h-5 w-5" />
+          </span>
+          {t('Platform စီမံခန့်ခွဲမှု')}
+        </h1>
       </header>
 
       {loading && <Loading />}

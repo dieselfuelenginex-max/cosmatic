@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
-import { LangToggle, useI18n } from '../lib/i18n.jsx';
-import { ThemeToggle } from '../lib/theme.jsx';
+import { useI18n } from '../lib/i18n.jsx';
+import { HeaderControls } from '../lib/theme.jsx';
 import { CURRENCIES } from '../lib/money.js';
 import { isValidSlug, slugForName, slugify } from '../lib/slug.js';
 import { IconChevronRight, IconLogout, IconPlus, IconShield, IconStore, IconUser } from '../components/icons.jsx';
@@ -26,14 +26,14 @@ export default function Shops() {
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 sm:px-5 py-6 lg:px-10">
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <header className="mb-6">
+        <div className="flex items-center justify-between gap-2">
           <p className="text-lg font-bold tracking-wide text-primary">COSMATIC</p>
-          <h1 className={pageTitleCls}>{t('ကျွန်တော့်ဆိုင်များ')}</h1>
+          <HeaderControls />
         </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <h1 className={pageTitleCls}>{t('ကျွန်တော့်ဆိုင်များ')}</h1>
         <div className="flex flex-wrap items-center gap-2">
-          <LangToggle />
-          <ThemeToggle />
           {isPlatformAdmin && (
             <Link to="/platform" className={btnGhostCls}>
               <IconShield className="h-4 w-4" />
@@ -48,6 +48,7 @@ export default function Shops() {
             <IconLogout className="h-4 w-4" />
             {t('ထွက်')}
           </button>
+        </div>
         </div>
       </header>
 

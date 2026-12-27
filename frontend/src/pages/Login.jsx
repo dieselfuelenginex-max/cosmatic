@@ -2,18 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
-import { LangToggle, useI18n } from '../lib/i18n.jsx';
-import { ThemeToggle } from '../lib/theme.jsx';
+import { useI18n } from '../lib/i18n.jsx';
+import { HeaderControls } from '../lib/theme.jsx';
 import { IconMail, IconStore } from '../components/icons.jsx';
 import { Field, Loading, SubmitFeedback, btnCls, btnGhostCls, inputCls, useSubmit } from '../components/ui.jsx';
 
 function AuthShell({ title, children }) {
   const { t } = useI18n();
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-8 sm:px-5">
-      <div className="mb-8 flex justify-end">
-        <span className="flex items-center gap-2"><LangToggle /><ThemeToggle /></span>
-      </div>
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 pb-8 pt-20 sm:px-5">
+      <HeaderControls corner />
       <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-tint text-primary">
         <IconStore className="h-6 w-6" />
       </span>
