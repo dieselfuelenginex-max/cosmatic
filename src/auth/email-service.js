@@ -1,25 +1,35 @@
 /**
  * Provider-neutral transactional email boundary.
  *
- * Owner decision: no email provider is configured yet
- * (EMAIL_PROVIDER=none). Therefore:
- *  - Non-production: a dev mail sink captures messages in an
- *    in-memory outbox and logs the action link, so verification /
- *    reset flows are fully testable locally. Tokens may appear in
- *    dev logs ONLY.
- *  - Production with no provider: delivery is BLOCKED. send()
- *    returns { delivered: false, blocked: true }, logs a warning
- *    WITHOUT the token/link, and never silently marks anything
- *    verified. Email-dependent production readiness stays blocked
- *    until a provider is configured (documented in .env.example).
- *    Interim policy: login is allowed unverified, but shop creation
- *    is gated on email_verified_at in production (context.js).
+ * Providers (EMAIL_PROVIDER):
+ *  - 'none' (default): no provider configured.
+ *      Non-production: a dev mail sink captures messages in an
+ *      in-memory outbox and logs the action link, so verification /
+ *      reset flows are fully testable locally. Tokens may appear in
+ *      dev logs ONLY.
+ *      Production: delivery is BLOCKED. send() returns
+ *      { delivered: false, blocked: true }, logs a warning WITHOUT
+ *      the token/link, and never silently marks anything verified.
+ *      Interim policy: login is allowed unverified, but shop
+ *      creation is gated on email_verified_at in production.
+ *  - 'resend': Resend HTTP API (https://api.resend.com/emails).
+ *      Requires RESEND_API_KEY. EMAIL_FROM optional; defaults to
+ *      'COSMATIC <onboarding@resend.dev>' (Resend's shared test
+ *      sender — can only deliver to the account owner's own email
+ *      until a domain is verified in Resend). If the key is
+ *      missing, delivery stays BLOCKED with a warning (fail-closed,
+ *      token never logged), same as 'none' in production.
+ *  - anything else: unknown provider, delivery BLOCKED + warning.
  *
- * To plug a real provider later, inject a transport:
- *   createEmailService({ transport: { async send({to, subject, text, actionUrl}) {} } })
- * or set EMAIL_PROVIDER to a registered adapter name. Callers only
- * use sendVerificationEmail / sendPasswordResetEmail.
+ * A transport may also be injected directly:
+ *   createEmailService({ transport: { async send({to, from, subject, text, actionUrl}) {} } })
+ * Callers only use sendVerificationEmail / sendPasswordResetEmail.
+ * Transport failures never throw into auth flows: deliver()
+ * returns { delivered: false, blocked: false, error } and logs
+ * without the token/link.
  */
+
+export const RESEND_DEFAULT_FROM = 'COSMATIC <onboarding@resend.dev>';
 
 export function createDevMailSink({ logger = console } = {}) {
   const outbox = [];
@@ -35,40 +45,104 @@ export function createDevMailSink({ logger = console } = {}) {
   };
 }
 
+export function createResendTransport({
+  apiKey,
+  from = RESEND_DEFAULT_FROM,
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  return {
+    async send({ to, subject, text }) {
+      const res = await fetchImpl('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ from, to: [to], subject, text }),
+      });
+      if (!res.ok) {
+        // Body may name the problem (e.g. unverified domain) but
+        // never contains our token; keep it short for logs.
+        let detail = '';
+        try {
+          detail = (await res.text()).slice(0, 200);
+        } catch {
+          /* ignore */
+        }
+        throw new Error(`Resend API HTTP ${res.status}${detail ? `: ${detail}` : ''}`);
+      }
+      return { delivered: true, via: 'resend' };
+    },
+  };
+}
+
 export function createEmailService({
   provider = process.env.EMAIL_PROVIDER ?? 'none',
   nodeEnv = process.env.NODE_ENV ?? 'development',
   appPublicUrl = process.env.APP_PUBLIC_URL ?? 'http://localhost:5173',
   from = process.env.EMAIL_FROM ?? null,
+  resendApiKey = process.env.RESEND_API_KEY ?? null,
+  fetchImpl = undefined,
   transport = null,
   logger = console,
 } = {}) {
   const production = nodeEnv === 'production';
-  // Dev sink exists only outside production; tests may inject their
-  // own sink as `transport` and read its outbox.
-  const sink = !transport && !production ? createDevMailSink({ logger }) : null;
-  const activeTransport = transport ?? sink;
+  const normalizedProvider = String(provider).trim().toLowerCase();
+
+  let activeTransport = transport;
+  let blockedReason = null;
+  if (!activeTransport) {
+    if (normalizedProvider === 'resend') {
+      if (resendApiKey) {
+        activeTransport = createResendTransport({
+          apiKey: resendApiKey,
+          from: from ?? RESEND_DEFAULT_FROM,
+          ...(fetchImpl ? { fetchImpl } : {}),
+        });
+      } else {
+        blockedReason = 'EMAIL_PROVIDER=resend but RESEND_API_KEY is not set';
+      }
+    } else if (normalizedProvider === 'none' || normalizedProvider === '') {
+      // Dev sink exists only outside production; tests may inject
+      // their own sink as `transport` and read its outbox.
+      if (!production) activeTransport = createDevMailSink({ logger });
+      else blockedReason = 'no email provider configured (EMAIL_PROVIDER=none)';
+    } else {
+      blockedReason = `unknown EMAIL_PROVIDER "${provider}"`;
+    }
+  }
   const deliveryBlocked = !activeTransport;
 
   async function deliver({ to, subject, text, actionUrl }) {
     if (deliveryBlocked) {
-      // Never log the token or action URL in production.
+      // Never log the token or action URL.
       logger.warn(
-        `[email] delivery blocked: no email provider configured (EMAIL_PROVIDER=${provider}); ` +
-          `message to ${to} ("${subject}") was not sent. ` +
-          'Configure a provider before relying on verification/reset email.',
+        `[email] delivery blocked: ${blockedReason}; ` +
+          `message to ${to} ("${subject}") was not sent.`,
       );
       return { delivered: false, blocked: true };
     }
-    await activeTransport.send({ to, from, subject, text, actionUrl });
-    return { delivered: true, via: provider === 'none' ? 'dev-sink' : provider };
+    try {
+      await activeTransport.send({ to, from, subject, text, actionUrl });
+    } catch (err) {
+      // Never log the token/link; auth flow must not fail on email.
+      logger.warn(
+        `[email] delivery failed via ${normalizedProvider}: ${err.message}; ` +
+          `message to ${to} ("${subject}") was not sent.`,
+      );
+      return { delivered: false, blocked: false, error: err.message };
+    }
+    return {
+      delivered: true,
+      via: transport ? provider : normalizedProvider === 'none' ? 'dev-sink' : normalizedProvider,
+    };
   }
 
   return {
     provider,
     deliveryBlocked,
     /** Dev-sink outbox (empty in production / with a real transport). */
-    outbox: sink?.outbox ?? transport?.outbox ?? [],
+    outbox: activeTransport?.outbox ?? [],
     async sendVerificationEmail({ to, token }) {
       const actionUrl = `${appPublicUrl.replace(/\/$/, '')}/verify-email?token=${encodeURIComponent(token)}`;
       return deliver({

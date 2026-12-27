@@ -25,7 +25,11 @@ const envSchema = z.object({
   // email-dependent production readiness is blocked until a real
   // provider adapter is configured — see src/auth/email-service.js).
   EMAIL_PROVIDER: z.string().min(1).default('none'),
-  EMAIL_FROM: z.string().email().optional(),
+  // Sender for provider email; plain address or "Name <address>".
+  // Unset with EMAIL_PROVIDER=resend -> onboarding@resend.dev.
+  EMAIL_FROM: z.string().min(3).optional(),
+  // Required when EMAIL_PROVIDER=resend (see email-service.js).
+  RESEND_API_KEY: z.string().min(1).optional(),
   // Public frontend base URL used to build verification/reset links.
   APP_PUBLIC_URL: z.string().url().optional(),
 });
