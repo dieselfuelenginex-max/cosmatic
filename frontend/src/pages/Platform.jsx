@@ -13,7 +13,7 @@ import {
   IconPlus, IconReceipt, IconShield, IconStore,
 } from '../components/icons.jsx';
 import {
-  Empty, ErrorBox, Field, KpiCard, Loading, PageHeader, PermissionBox, SubmitFeedback,
+  Empty, ErrorBox, Field, KpiCard, KpiGrid, Loading, PageHeader, PermissionBox, SubmitFeedback,
   btnCls, btnGhostCls, cardCls, chipCls, inputCls, sectionTitleCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
 
@@ -127,8 +127,8 @@ export default function PlatformLayout() {
             <IconChevronRight className="h-4 w-4 rotate-180" />
             {t('ဆိုင်များ')}
           </Link>
-          <h1 className="mt-1 flex items-center gap-2.5 text-[28px] font-semibold leading-tight tracking-tight text-ink">
-            <span className="flex h-9 w-9 items-center justify-center rounded-control bg-primary text-white">
+          <h1 className="mt-1 flex items-center gap-3 text-[28px] font-semibold leading-tight tracking-tight text-ink">
+            <span className="flex h-10 w-10 items-center justify-center rounded-control bg-primary text-on-primary">
               <IconShield className="h-5 w-5" />
             </span>
             {t('Platform စီမံခန့်ခွဲမှု')}
@@ -153,8 +153,8 @@ export default function PlatformLayout() {
                 to={path ? `/platform/${path}` : '/platform'}
                 end={path === ''}
                 className={({ isActive }) => (isActive
-                  ? 'inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-[13px] font-medium text-white'
-                  : 'inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] text-muted')}
+                  ? 'inline-flex min-h-11 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-meta font-medium text-on-primary'
+                  : 'inline-flex min-h-11 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-meta text-muted')}
               >
                 <Icon className="h-4 w-4" />
                 {t(label)}
@@ -194,11 +194,11 @@ export function PlatformOverview() {
       <PageHeader title={t('အကျဉ်း')} subtitle={t('Platform အခြေအနေ')} />
       {entries.length === 0 && <Empty text={t('အချက်အလက် မရှိသေးပါ')} />}
       {known.length > 0 && (
-        <div className="grid grid-cols-2 items-stretch gap-3 lg:grid-cols-4">
+        <KpiGrid>
           {known.map(([key, label]) => (
             <KpiCard key={key} label={label} value={(data.overview ?? data)[key]} icon={IconChart} />
           ))}
-        </div>
+        </KpiGrid>
       )}
       {rest.length > 0 && (
         <section className={cardCls}>
@@ -463,7 +463,7 @@ function CatalogKind({ kind }) {
                   <legend className="px-1 text-sm font-medium text-ink">
                     {t('Variant များ (အနည်းဆုံး ၁ ခု)')}
                   </legend>
-                  <p className="text-[13px] text-muted">
+                  <p className="text-meta text-muted">
                     {t('Variant နာမည် ဗလာထားရင် ပစ္စည်းနာမည်ကိုပဲ သုံးပေးပါမယ်')}
                   </p>
                   {form.variants.map((variant, index) => (
@@ -542,8 +542,8 @@ export function PlatformCatalog() {
         {CATALOG_KINDS.map(([value, label]) => (
           <button key={value} type="button" onClick={() => setKind(value)}
             className={kind === value
-              ? 'min-h-11 whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-[13px] font-medium text-white'
-              : 'min-h-11 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] text-muted'}>
+              ? 'min-h-11 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-meta font-medium text-on-primary'
+              : 'min-h-11 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-meta text-muted'}>
             {t(label)}
           </button>
         ))}
@@ -669,7 +669,7 @@ export function PlatformPlans() {
             </Field>
             <fieldset className="space-y-3 rounded-control border border-line p-3">
               <legend className="px-1 text-sm font-medium text-ink">Limits</legend>
-              <p className="text-[13px] text-muted">
+              <p className="text-meta text-muted">
                 {t('ဗလာထားရင် အကန့်အသတ်မရှိ ဖြစ်ပါမယ်')}
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -825,7 +825,7 @@ export function PlatformInvoices() {
                   </button>
                 </div>
                 {payments.length > 0 && (
-                  <ul className="mt-2 space-y-1 pl-3 text-[13px] text-muted">
+                  <ul className="mt-2 space-y-1 pl-3 text-meta text-muted">
                     {payments.map((p) => (
                       <li key={p.id}>
                         {pick(p, 'method', 'paymentMethod', 'payment_method') || '—'} ·{' '}
@@ -1003,7 +1003,7 @@ export function PlatformMfa() {
         <p className="text-muted">
           {t('Recovery code တွေကို လုံခြုံတဲ့နေရာမှာ သိမ်းထားပါ — တစ်ခါပဲ ပြပါမယ်')}
         </p>
-        <ul className="mt-1 grid gap-1 rounded-control bg-tint/60 px-3 py-2 font-mono text-[13px] text-ink sm:grid-cols-2">
+        <ul className="mt-1 grid gap-1 rounded-control bg-tint/60 px-3 py-2 font-mono text-meta text-ink sm:grid-cols-2">
           {codes.map((recovery) => (
             <li key={String(recovery)}>{String(recovery)}</li>
           ))}
@@ -1133,7 +1133,7 @@ export function PlatformMfa() {
               <div>
                 <p className="text-muted">{t('Secret key ကို authenticator app မှာ ထည့်ပါ')}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <p className="min-w-0 flex-1 break-all rounded-control bg-tint/60 px-3 py-2 font-mono text-[13px] text-ink">
+                  <p className="min-w-0 flex-1 break-all rounded-control bg-tint/60 px-3 py-2 font-mono text-meta text-ink">
                     {secret}
                   </p>
                   <button type="button" className={btnGhostCls}
@@ -1144,7 +1144,7 @@ export function PlatformMfa() {
               </div>
             )}
             {otpauthUrl && (
-              <p className="break-all text-[13px]">
+              <p className="break-all text-meta">
                 <a className="font-medium text-brand underline" href={otpauthUrl}>
                   {t('Authenticator app မှာ ဖွင့်မယ်')}
                 </a>

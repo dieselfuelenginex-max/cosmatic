@@ -28,8 +28,8 @@ import { normalizeEmail } from '../auth/auth-service.js';
  *                                    -> 200 {user, csrfToken} + rotated cookie [CSRF]
  *   GET    /auth/sessions            -> 200 {sessions:[...]}
  *   DELETE /auth/sessions/:id        -> 200 {ok:true} [CSRF]
- *   PATCH  /auth/profile             {displayName} -> 200 {user} [CSRF]
- * user = {id, email, displayName, emailVerified}
+ *   PATCH  /auth/profile             {displayName?,phone?} -> 200 {user} [CSRF]
+ * user = {id, email, displayName, phone, emailVerified}
  *
  * CSRF-exempt: login, register, forgot-password, reset-password,
  * verify-email (no trusted session cookie). Origin is still checked
@@ -65,8 +65,19 @@ const changePasswordBody = z
   })
   .strict();
 const profileBody = z
-  .object({ displayName: z.string().trim().min(1).max(100) })
-  .strict();
+  .object({
+    displayName: z.string().trim().min(1).max(100).optional(),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^\+?[0-9][0-9 -]{4,19}$/, 'invalid phone number')
+      .nullable()
+      .optional(),
+  })
+  .strict()
+  .refine((b) => b.displayName !== undefined || b.phone !== undefined, {
+    message: 'nothing to update',
+  });
 
 export function registerAuthRoutes(app, { pool, authService, allowedOrigins, cookieConfig }) {
   async function assertRateLimit(req, res, scope, identifier) {

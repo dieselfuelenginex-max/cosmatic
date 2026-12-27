@@ -152,7 +152,7 @@ export function AddCentral({ shopId, readOnly, onAdded }) {
     return (
       <button
         type="button"
-        className={`${added ? btnGhostCls : btnCls} gap-1.5 ${className}`}
+        className={`${added ? btnGhostCls : btnCls} gap-2 ${className}`}
         disabled={busy || readOnly || added || !hasSelection}
         onClick={() => addProduct(product)}
       >
@@ -163,7 +163,7 @@ export function AddCentral({ shopId, readOnly, onAdded }) {
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="relative">
         <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
         <input className={`${inputCls} pl-10`} placeholder={t('ပစ္စည်း ရှာမယ်…')}
@@ -213,7 +213,7 @@ export function AddCentral({ shopId, readOnly, onAdded }) {
                 )}
                 <span className="mt-3 block font-medium text-ink">{name}</span>
               </button>
-              <div className="mt-1.5"><BrandCategoryChips product={p} /></div>
+              <div className="mt-2"><BrandCategoryChips product={p} /></div>
               <VariantCheckboxes product={p} selected={selected[p.id]}
                 onToggle={toggleVariant} readOnly={readOnly} disabled={isAdded(p)} />
               <div className="mt-3 flex flex-wrap gap-2">

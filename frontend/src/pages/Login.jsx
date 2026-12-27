@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { LangToggle, useI18n } from '../lib/i18n.jsx';
+import { ThemeToggle } from '../lib/theme.jsx';
 import { IconMail, IconStore } from '../components/icons.jsx';
 import { Field, Loading, SubmitFeedback, btnCls, btnGhostCls, inputCls, useSubmit } from '../components/ui.jsx';
 
@@ -11,7 +12,7 @@ function AuthShell({ title, children }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4 sm:px-5 py-8">
       <div className="mb-8 flex justify-end">
-        <LangToggle />
+        <span className="flex items-center gap-2"><LangToggle /><ThemeToggle /></span>
       </div>
       <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-tint text-primary">
         <IconStore className="h-6 w-6" />

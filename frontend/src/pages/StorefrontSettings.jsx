@@ -95,7 +95,7 @@ export default function StorefrontSettings() {
       )}
 
       <section className={cardCls}>
-        <h2 className={`flex items-center gap-2.5 ${sectionTitleCls}`}>
+        <h2 className={`flex items-center gap-3 ${sectionTitleCls}`}>
           <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-tint text-primary">
             <IconStore className="h-[18px] w-[18px]" />
           </span>
@@ -127,7 +127,7 @@ export default function StorefrontSettings() {
         </section>
 
         <section className={cardCls}>
-          <h2 className={`flex items-center gap-2.5 ${sectionTitleCls}`}>
+          <h2 className={`flex items-center gap-3 ${sectionTitleCls}`}>
             <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-tint text-primary">
               <IconWallet className="h-[18px] w-[18px]" />
             </span>

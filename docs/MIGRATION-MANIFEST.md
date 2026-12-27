@@ -25,5 +25,6 @@
 | 17 | `0017_catalog_images_visibility.sql` | 5359 | `157e9fae4e919a12988d8a83a5be92fab48953c6e182c74eb8a524e825501b4f` |
 | 18 | `0018_mfa_lockout_recovery.sql` | 2321 | `1bbc499e26eace431cfa9bc1444624a6d2a8f4c8bc82d2bf079c7903f472ab01` |
 | 19 | `0019_migration_ledger.sql` | 1468 | `28aa6c7ed4045e7f594f4717512dbfe9050041ab9f707a9f4c47d0794364965d` |
+| 20 | `0020_user_phone.sql` | 418 | `ee4c2e9e5a9b3d949c0bb7fa8f937b836dcb2d555f7ee53026c3830d217c1381` |
 
-Total: 19 migrations.
+Total: 20 migrations.

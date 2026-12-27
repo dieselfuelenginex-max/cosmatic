@@ -31,6 +31,7 @@ const ALL_MIGRATIONS = [
   '0017_catalog_images_visibility.sql',
   '0018_mfa_lockout_recovery.sql',
   '0019_migration_ledger.sql',
+  '0020_user_phone.sql',
 ];
 const SLICE12 = ALL_MIGRATIONS.slice(0, 8);
 const SLICE3 = ALL_MIGRATIONS.slice(8);

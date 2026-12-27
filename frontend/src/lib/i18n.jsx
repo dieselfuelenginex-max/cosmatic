@@ -12,7 +12,9 @@ export const EN = {
   'ပင်မ': 'Overview', 'ပစ္စည်း': 'Products', 'အော်ဒါ': 'Orders',
   'AI အကူ': 'AI Assistant', 'နောက်ထပ်': 'More', 'ဝယ်သူ': 'Customers',
   'ငွေစာရင်း': 'Finance', 'ဆိုင် setting': 'Shop settings',
-  'ထွက်': 'Log out', 'ဆိုင်များ': 'Shops', 'ကျွန်တော့်ဆိုင်များ': 'My shops',
+  'ထွက်': 'Log out', 'ဆိုင်များ': 'Shops', 'ဆိုင်ပြောင်းမယ်': 'Switch shop',
+  'အမှောင် theme': 'Dark theme', 'အလင်း theme': 'Light theme',
+  'ဘာသာစကား': 'Language', 'ဖုန်းနံပါတ် (COD ဆက်သွယ်ရန်)': 'Phone number (for COD contact)', 'ကျွန်တော့်ဆိုင်များ': 'My shops',
   'သင့်ဆိုင် တိုးတက်လာနေပါတယ်။': 'Your shop is growing.',
   'လက်ရှိ Plan': 'Current plan', 'Plan နဲ့ limit အသုံးပြုမှု': 'Plan & usage limits',
   'Limit အသုံးပြုမှု': 'Usage limits', 'Subscription မရှိပါ': 'No subscription',
@@ -536,8 +538,8 @@ export function LangToggle({ className = '' }) {
       type="button"
       onClick={() => setLang(value)}
       aria-pressed={lang === value}
-      className={`inline-flex h-8 items-center whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium ${
-        lang === value ? 'bg-primary text-white' : 'text-muted'
+      className={`inline-flex h-10 items-center whitespace-nowrap rounded-full px-3 text-[12px] font-medium ${
+        lang === value ? 'bg-primary text-on-primary' : 'text-muted'
       }`}
     >
       {label}

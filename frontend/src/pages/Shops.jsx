@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { LangToggle, useI18n } from '../lib/i18n.jsx';
+import { ThemeToggle } from '../lib/theme.jsx';
 import { CURRENCIES } from '../lib/money.js';
 import { isValidSlug, slugForName, slugify } from '../lib/slug.js';
 import { IconChevronRight, IconLogout, IconPlus, IconShield, IconStore, IconUser } from '../components/icons.jsx';
@@ -32,6 +33,7 @@ export default function Shops() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <LangToggle />
+          <ThemeToggle />
           {isPlatformAdmin && (
             <Link to="/platform" className={btnGhostCls}>
               <IconShield className="h-4 w-4" />
@@ -64,7 +66,7 @@ export default function Shops() {
         {data?.shops.map((shop) => (
           <Link key={shop.id} to={`/shops/${shop.id}`}
             className={`${cardCls} flex items-center gap-3 hover:border-brand/40`}>
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime text-primary">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime text-primary-deep">
               <IconStore className="h-5 w-5" />
             </span>
             <span className="min-w-0 flex-1">
@@ -79,7 +81,7 @@ export default function Shops() {
       </div>
 
       <section className={`${cardCls} mt-8`}>
-        <h2 className={`mb-3 flex items-center gap-2.5 ${sectionTitleCls}`}>
+        <h2 className={`mb-3 flex items-center gap-3 ${sectionTitleCls}`}>
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint text-primary">
             <IconPlus className="h-4 w-4" />
           </span>

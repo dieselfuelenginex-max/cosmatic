@@ -142,7 +142,7 @@ export async function resolveSession(client, rawToken, now = new Date()) {
     `SELECT s.id AS session_id, s.user_id, s.csrf_token_hash,
             s.created_at, s.last_seen_at, s.expires_at, s.revoked_at,
             s.user_agent,
-            u.display_name, u.email, u.email_verified_at, u.status
+            u.display_name, u.phone, u.email, u.email_verified_at, u.status
        FROM user_sessions s
        JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = $1`,
@@ -182,6 +182,7 @@ export async function resolveSession(client, rawToken, now = new Date()) {
     user: {
       id: row.user_id,
       displayName: row.display_name,
+      phone: row.phone ?? null,
       email: row.email,
       emailVerified: Boolean(row.email_verified_at),
       status: row.status,

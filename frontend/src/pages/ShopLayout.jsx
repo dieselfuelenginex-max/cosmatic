@@ -1,17 +1,18 @@
-import { useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { asList, fmtDate, pick, pickMinor } from '../lib/shape.js';
 import { LangToggle, useI18n } from '../lib/i18n.jsx';
+import { ThemeToggle, useTheme } from '../lib/theme.jsx';
 import { formatMinor } from '../lib/money.js';
 import {
   IconAlert, IconBag, IconBox, IconChart, IconChevronRight, IconCrown,
   IconHome, IconLayers, IconMoney, IconMore, IconPlus, IconReceipt,
-  IconSettings, IconShield, IconSparkles, IconStore, IconUser, IconUsers, IconWallet,
+  IconCheck, IconLogout, IconMoon, IconSettings, IconShield, IconSparkles, IconStore, IconSun, IconUser, IconUsers, IconWallet,
 } from '../components/icons.jsx';
 import {
-  Empty, ErrorBox, KpiCard, Loading, PageHeader, SubmitFeedback,
+  Empty, ErrorBox, KpiCard, KpiGrid, Loading, PageHeader, SubmitFeedback,
   btnCls, cardCls, chipCls, eyebrowCls, sectionTitleCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
 
@@ -38,7 +39,7 @@ const SIDE_MANAGE = [
 
 function SectionHeading({ icon: Icon, children }) {
   return (
-    <h3 className={`flex items-center gap-2.5 ${sectionTitleCls}`}>
+    <h3 className={`flex items-center gap-3 ${sectionTitleCls}`}>
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint text-primary">
         <Icon className="h-4 w-4" />
       </span>
@@ -75,7 +76,7 @@ export default function ShopLayout() {
       to={path ? `/shops/${shopId}/${path}` : `/shops/${shopId}`}
       end={path === ''}
       className={({ isActive }) =>
-        `flex h-11 items-center gap-3 rounded-[10px] px-3 text-sm ${
+        `flex h-11 items-center gap-3 rounded-control px-3 text-sm ${
           isActive ? 'bg-tint font-semibold text-primary' : 'text-ink hover:bg-background'}`}
     >
       <Icon className="h-5 w-5 shrink-0" />
@@ -93,8 +94,9 @@ export default function ShopLayout() {
             Shop Management
           </span>
         </Link>
-        <div className="mt-5 px-2">
+        <div className="mt-5 flex items-center gap-2 px-2">
           <LangToggle />
+          <ThemeToggle />
         </div>
         <p className={`${eyebrowCls} mb-2 mt-8 px-3`}>Workspace</p>
         <nav className="space-y-1">{SIDE_WORKSPACE.map(sideLink)}</nav>
@@ -103,7 +105,7 @@ export default function ShopLayout() {
         <nav className="mt-6 space-y-1">
           <NavLink to="/account"
             className={({ isActive }) =>
-              `flex h-11 items-center gap-3 rounded-[10px] px-3 text-sm ${
+              `flex h-11 items-center gap-3 rounded-control px-3 text-sm ${
                 isActive ? 'bg-tint font-semibold text-primary' : 'text-ink hover:bg-background'}`}>
             <IconUser className="h-5 w-5 shrink-0" />
             <span className="truncate">{t('အကောင့်')}</span>
@@ -111,21 +113,21 @@ export default function ShopLayout() {
           {isPlatformAdmin && (
             <NavLink to="/platform"
               className={({ isActive }) =>
-                `flex h-11 items-center gap-3 rounded-[10px] px-3 text-sm ${
+                `flex h-11 items-center gap-3 rounded-control px-3 text-sm ${
                   isActive ? 'bg-tint font-semibold text-primary' : 'text-ink hover:bg-background'}`}>
               <IconShield className="h-5 w-5 shrink-0" />
               <span className="truncate">{t('Platform စီမံခန့်ခွဲမှု')}</span>
             </NavLink>
           )}
         </nav>
-        <div className="mt-auto rounded-[16px] bg-primary p-5 text-white">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-lime text-primary">
+        <div className="mt-auto rounded-card bg-primary p-5 text-on-primary">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-lime text-primary-deep">
             <IconCrown className="h-5 w-5" />
           </span>
-          <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-lime">
+          <p className="mt-3 text-eyebrow font-semibold uppercase tracking-[0.08em] text-lime">
             {planName || 'Trial'} plan
           </p>
-          <p className="mt-1.5 text-sm font-medium">{t('သင့်ဆိုင် တိုးတက်လာနေပါတယ်။')}</p>
+          <p className="mt-2 text-sm font-medium">{t('သင့်ဆိုင် တိုးတက်လာနေပါတယ်။')}</p>
           <Link to={`/shops/${shopId}/subscription`}
             className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-lime">
             {t('Plan စီမံမယ်')}
@@ -134,7 +136,7 @@ export default function ShopLayout() {
         </div>
       </aside>
 
-      <div className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 pb-28 pt-5 sm:px-5 lg:px-10 lg:pb-10 lg:pt-8">
+      <div className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-5 sm:px-5 lg:px-10 lg:pb-10 lg:pt-8">
         {/* Mobile top bar / desktop identity header */}
         <header className="mb-5 flex items-center justify-between gap-3">
           <Link to="/shops" className="lg:hidden" aria-label={t('ဆိုင်များ')}>
@@ -143,17 +145,16 @@ export default function ShopLayout() {
           <div className="hidden lg:block">
             <p className="text-sm text-muted">{shop.name} · {shop.currency_code}</p>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             <span className="lg:hidden"><LangToggle /></span>
+            <span className="lg:hidden"><ThemeToggle /></span>
             <span className="hidden text-right md:block">
               <span className="block max-w-40 truncate text-sm font-semibold text-ink">{shop.name}</span>
               <span className="block text-xs text-muted">
                 {role === 'OWNER' ? t('ပိုင်ရှင်') : 'Manager'}
               </span>
             </span>
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime text-sm font-bold text-primary">
-              {initial}
-            </span>
+            <AvatarMenu initial={initial} shopId={shopId} />
           </div>
         </header>
 
@@ -176,7 +177,7 @@ export default function ShopLayout() {
             end={path === ''}
             className={({ isActive }) => {
               const active = isActive || (path === 'more' && inMore);
-              return `flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] leading-tight ${
+              return `flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-eyebrow leading-tight ${
                 active ? 'font-semibold text-primary' : 'text-muted'}`;
             }}
           >
@@ -195,6 +196,105 @@ export default function ShopLayout() {
           </NavLink>
         ))}
       </nav>
+    </div>
+  );
+}
+
+/** Tappable header avatar -> Account / Switch shop / Language /
+ *  Theme / Logout (audit U4 + slice 2/5). Logout lives here, never
+ *  only inside /account. */
+function AvatarMenu({ initial, shopId }) {
+  const { t } = useI18n();
+  const { user, signOut } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [shops, setShops] = useState(null);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDoc = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const toggle = async () => {
+    const next = !open;
+    setOpen(next);
+    if (next && shops === null) {
+      try {
+        const res = await api.get('/shops');
+        setShops(res.shops || []);
+      } catch { setShops([]); }
+    }
+  };
+
+  const itemCls = 'flex min-h-11 w-full items-center gap-3 rounded-control px-3 text-left text-sm text-ink hover:bg-background';
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={toggle}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={t('အကောင့်')}
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-lime text-sm font-bold text-primary-deep"
+      >
+        {initial}
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-30 mt-2 w-64 rounded-card border border-line bg-surface p-2 shadow-lg">
+          {user && (
+            <div className="border-b border-line px-3 py-2">
+              <p className="truncate text-sm font-semibold text-ink">{user.displayName || user.email}</p>
+              <p className="truncate text-meta text-muted">{user.email}</p>
+            </div>
+          )}
+          <Link to="/account" role="menuitem" className={itemCls} onClick={() => setOpen(false)}>
+            <IconUser className="h-5 w-5 shrink-0" /> {t('အကောင့်')}
+          </Link>
+          {shops && shops.length > 1 && (
+            <div className="border-t border-line py-1">
+              <p className={`${eyebrowCls} px-3 py-1`}>{t('ဆိုင်ပြောင်းမယ်')}</p>
+              {shops.map((shop) => (
+                <Link
+                  key={shop.id}
+                  to={`/shops/${shop.id}`}
+                  role="menuitem"
+                  className={itemCls}
+                  onClick={() => setOpen(false)}
+                >
+                  <IconStore className="h-5 w-5 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">{shop.name}</span>
+                  {shop.id === shopId && <IconCheck className="h-4 w-4 shrink-0 text-brand" />}
+                </Link>
+              ))}
+            </div>
+          )}
+          <div className="flex min-h-11 items-center justify-between gap-3 border-t border-line px-3">
+            <span className="text-sm text-ink">{t('ဘာသာစကား')}</span>
+            <LangToggle />
+          </div>
+          <button type="button" role="menuitem" className={itemCls} onClick={toggleTheme} aria-pressed={theme === 'dark'}>
+            {theme === 'dark' ? <IconSun className="h-5 w-5 shrink-0" /> : <IconMoon className="h-5 w-5 shrink-0" />}
+            {t(theme === 'dark' ? 'အလင်း theme' : 'အမှောင် theme')}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={`${itemCls} border-t border-line text-danger`}
+            onClick={async () => { setOpen(false); await signOut(); navigate('/login'); }}
+          >
+            <IconLogout className="h-5 w-5 shrink-0" /> {t('ထွက်')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -240,7 +340,7 @@ export function MorePage() {
       : []),
   ];
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="pb-1">
         <PageHeader title={t('နောက်ထပ်')} />
       </div>
@@ -304,10 +404,10 @@ function SalesChart({ orders, days }) {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 h-40 w-full" role="img"
       aria-label={t('အရောင်း chart')}>
-      <polygon points={area} fill="#E0EBE1" />
-      <polyline points={line} fill="none" stroke="#1F382E" strokeWidth="2" />
+      <polygon points={area} fill="var(--color-chart)" />
+      <polyline points={line} fill="none" stroke="var(--color-brand)" strokeWidth="2" />
       {pts.map(([x, y], i) => (
-        <circle key={i} cx={x} cy={y} r="3" fill="#1F382E" />
+        <circle key={i} cx={x} cy={y} r="3" fill="var(--color-brand)" />
       ))}
     </svg>
   );
@@ -352,7 +452,7 @@ export function Dashboard() {
         subtitle={t('ယနေ့ ဆိုင်အခြေအနေကို တစ်ချက်ကြည့်ပါ')}
       />
 
-      <div className="grid grid-cols-2 items-stretch gap-3 lg:grid-cols-4">
+      <KpiGrid>
         <KpiCard
           label={lang === 'en' ? 'Total sales' : t('စုစုပေါင်း အရောင်း')}
           value={compactMinor(totalSales, cur)}
@@ -368,7 +468,7 @@ export function Dashboard() {
           label={lang === 'en' ? 'Low stock items' : t('Stock နည်းတဲ့ ပစ္စည်းများ')}
           value={lowStockItems.length}
           sub={t('stock ၅ ခု နှင့် အောက်')} icon={IconAlert} />
-      </div>
+      </KpiGrid>
 
       {products.length === 0 && (
         <section className={cardCls}>
@@ -384,7 +484,7 @@ export function Dashboard() {
         <section className={`${cardCls} lg:col-span-2`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SectionHeading icon={IconChart}>{t('အရောင်း အကျဉ်း')}</SectionHeading>
-            <div className="flex gap-1 text-[13px]">
+            <div className="flex gap-1 text-meta">
               {RANGES.map(([label]) => (
                 <button key={label} type="button" onClick={() => setRange(label)}
                   className={`rounded-full px-2.5 py-1 ${
@@ -556,7 +656,7 @@ function SubscriptionInvoices({ shopId }) {
                 </span>
               </div>
               {payments.length > 0 && (
-                <ul className="mt-2 space-y-1 pl-3 text-[13px] text-muted">
+                <ul className="mt-2 space-y-1 pl-3 text-meta text-muted">
                   {payments.map((pay) => (
                     <li key={pay.id}>
                       {pick(pay, 'method', 'paymentMethod', 'payment_method') || '—'} ·{' '}
@@ -591,7 +691,7 @@ export function SubscriptionPage() {
   ];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {sub.readOnly && (
         <p className="rounded-card border border-warning-soft bg-warning-soft/60 p-3 text-sm text-warning">
           {t('Read-only အခြေအနေ')} ({sub.effectiveStatus}) —{' '}
@@ -600,7 +700,7 @@ export function SubscriptionPage() {
       )}
       <section className={cardCls}>
         <p className={eyebrowCls}>Subscription</p>
-        <h2 className={`mt-1 flex items-center gap-2.5 ${sectionTitleCls}`}>
+        <h2 className={`mt-1 flex items-center gap-3 ${sectionTitleCls}`}>
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint text-primary">
             <IconCrown className="h-4 w-4" />
           </span>
@@ -630,7 +730,7 @@ export function SubscriptionPage() {
               <span>{check ? `${check.used} / ${check.limit ?? t('အကန့်အသတ်မရှိ')}` : '—'}</span>
             </div>
             {check?.limit != null && (
-              <div className="mt-1.5 h-2 rounded-full bg-background">
+              <div className="mt-2 h-2 rounded-full bg-background">
                 <div
                   className={`h-2 rounded-full ${check.exceeded ? 'bg-danger' : 'bg-brand'}`}
                   style={{ width: `${Math.min(100, (check.used / check.limit) * 100)}%` }}

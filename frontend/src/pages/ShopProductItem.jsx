@@ -223,7 +223,7 @@ function ImageManager({ shopId, product, readOnly, onChanged }) {
     }, t('ပုံ ဖျက်ပြီးပြီ'));
   }
 
-  const iconBtn = `${btnGhostCls} h-9 min-h-9 w-9 px-0`;
+  const iconBtn = `${btnGhostCls} w-11 px-0`;
 
   return (
     <div className="mt-3 rounded-card border border-line bg-background/60 p-3">
@@ -255,25 +255,25 @@ function ImageManager({ shopId, product, readOnly, onChanged }) {
                   <span className={`${chipCls} bg-tint text-primary`}>{t('အဓိကပုံ')}</span>
                 )}
                 {image.altText && (
-                  <p className="mt-1 truncate text-[13px] text-muted">{image.altText}</p>
+                  <p className="mt-1 truncate text-meta text-muted">{image.altText}</p>
                 )}
               </div>
               {confirmDeleteId === (image.id || image.url) ? (
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-sm text-danger">{t('ဒီပုံကို ဖျက်မှာ သေချာလား?')}</span>
-                  <button type="button" className={`${btnCls} h-9 min-h-9 px-3`}
+                  <button type="button" className={`${btnCls} px-3`}
                     disabled={busy || readOnly} onClick={() => deleteImage(image)}>
                     {t('ပုံ ဖျက်မယ်')}
                   </button>
-                  <button type="button" className={`${btnGhostCls} h-9 min-h-9 px-3`}
+                  <button type="button" className={`${btnGhostCls} px-3`}
                     disabled={busy} onClick={() => setConfirmDeleteId(null)}>
                     {t('မလုပ်တော့ပါ')}
                   </button>
                 </span>
               ) : (
-                <span className="flex flex-wrap items-center gap-1.5">
+                <span className="flex flex-wrap items-center gap-2">
                   {!image.isPrimary && (
-                    <button type="button" className={`${btnGhostCls} h-9 min-h-9 px-3 text-[13px]`}
+                    <button type="button" className={`${btnGhostCls} px-3 text-meta`}
                       disabled={busy || readOnly || !image.id} onClick={() => setPrimary(image)}>
                       <IconStar className="h-4 w-4" />
                       {t('အဓိကပုံ သတ်မှတ်မယ်')}
@@ -318,12 +318,12 @@ function ImageManager({ shopId, product, readOnly, onChanged }) {
                 onChange={(e) => setUrl(e.target.value)} />
             </Field>
           </div>
-          <button className={`${btnCls} gap-1.5`} disabled={readOnly || busy || atMax || !url.trim()}>
+          <button className={`${btnCls} gap-2`} disabled={readOnly || busy || atMax || !url.trim()}>
             <IconPlus className="h-4 w-4" />
             {t('URL ဖြင့် ထည့်မယ်')}
           </button>
         </form>
-        <label className={`${btnGhostCls} gap-1.5 ${readOnly || busy || atMax
+        <label className={`${btnGhostCls} gap-2 ${readOnly || busy || atMax
           ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}>
           <IconUpload className="h-4 w-4" />
           {t('ပုံ ရွေးပြီး upload လုပ်မယ်')}
@@ -393,7 +393,7 @@ export function ShopProductItem({
         )}
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 break-words font-medium text-ink">{name}</p>
-          <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <p className="mt-2 flex flex-wrap items-center gap-2">
             <BrandCategoryChips product={product}
               categoryLabel={categoryName(product)
                 || (categoryEnum(product) ? categoryText : '')} />
@@ -410,7 +410,7 @@ export function ShopProductItem({
               </span>
             )}
           </p>
-          <p className="mt-1.5 text-sm">
+          <p className="mt-2 text-sm">
             <span className="font-semibold text-ink">
               {formatMinor(productPriceMinor(product), currency)}
             </span>
@@ -422,19 +422,19 @@ export function ShopProductItem({
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button type="button" role="switch" aria-checked={published}
           aria-label={t('ဆိုင်မျက်နှာမှာ ပြမယ်')}
-          className={`${published ? btnCls : btnGhostCls} gap-1.5`}
+          className={`${published ? btnCls : btnGhostCls} gap-2`}
           disabled={busy || readOnly} onClick={togglePublished}>
           {published ? <IconEye className="h-4 w-4" /> : <IconEyeOff className="h-4 w-4" />}
           {published ? t('ဆိုင်မျက်နှာမှာ ပြထားတယ်') : t('ဆိုင်မျက်နှာမှာ ပြမယ်')}
         </button>
-        <button type="button" className={`${btnGhostCls} gap-1.5`}
+        <button type="button" className={`${btnGhostCls} gap-2`}
           aria-expanded={imagesOpen} onClick={() => setImagesOpen((o) => !o)}>
           <IconImage className="h-4 w-4" />
           {imagesOpen ? t('ပုံများ ပိတ်မယ်') : t('ပုံများ စီမံမယ်')}
           {imageCount !== null && ` (${imageCount})`}
         </button>
         {!confirmArchive && (
-          <button type="button" className={`${btnGhostCls} gap-1.5 text-danger`}
+          <button type="button" className={`${btnGhostCls} gap-2 text-danger`}
             disabled={busy || readOnly} onClick={() => setConfirmArchive(true)}>
             <IconTrash className="h-4 w-4" />
             {t('ဖယ်ရှားမယ်')}

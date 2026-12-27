@@ -23,6 +23,7 @@ export const users = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     displayName: text('display_name'),
+    phone: text('phone'),
     email: text('email'),
     emailVerifiedAt: tsOpt('email_verified_at'),
     passwordHash: text('password_hash'),

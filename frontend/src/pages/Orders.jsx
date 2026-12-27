@@ -5,7 +5,7 @@ import { formatMinor, parseMajorToMinor } from '../lib/money.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { productName, variantName } from './Products.jsx';
 import {
-  Empty, ErrorBox, Field, KpiCard, Loading, PageHeader, SubmitFeedback,
+  Empty, ErrorBox, Field, KpiCard, KpiGrid, Loading, PageHeader, SubmitFeedback,
   btnCls, btnGhostCls, cardCls, chipCls, inputCls, sectionTitleCls,
   useLoad, useSubmit,
 } from '../components/ui.jsx';
@@ -73,7 +73,7 @@ function usePaymentLabel() {
 
 function SectionHeading({ icon, children }) {
   return (
-    <h2 className={`flex items-center gap-2.5 ${sectionTitleCls}`}>
+    <h2 className={`flex items-center gap-3 ${sectionTitleCls}`}>
       <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-tint text-primary">
         {icon}
       </span>
@@ -166,8 +166,8 @@ function OrderList({ shopId, shop }) {
             onClick={() => setStatus(value)}
             className={
               status === value
-                ? 'min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-[13px] font-medium text-white'
-                : 'min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] text-muted'
+                ? 'min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full bg-primary px-4 py-2 text-meta font-medium text-on-primary'
+                : 'min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-meta text-muted'
             }
           >
             {t(label)}
@@ -186,7 +186,7 @@ function OrderList({ shopId, shop }) {
               <li key={o.id}>
                 <Link
                   to={`/shops/${shopId}/orders/${o.id}`}
-                  className="flex min-h-11 items-center gap-2.5 py-3.5 sm:gap-3"
+                  className="flex min-h-11 items-center gap-3 py-3.5 sm:gap-3"
                 >
                   <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-control bg-tint text-primary min-[420px]:inline-flex">
                     <IconBag className="h-5 w-5" />
@@ -195,19 +195,19 @@ function OrderList({ shopId, shop }) {
                     <span className="block truncate text-sm font-medium text-ink">
                       {o.order_number}
                     </span>
-                    <span className="block truncate text-[13px] text-muted">
+                    <span className="block truncate text-meta text-muted">
                       {o.customer_name || t('ဝယ်သူ မရွေးထား')}
                       {o.customer_phone ? ` · ${o.customer_phone}` : ''} ·{' '}
                       {new Date(o.created_at).toLocaleDateString()}
                     </span>
-                    <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-muted">{t('ပို့ဆောင်မှု')}:</span>
+                    <span className="mt-2 flex flex-wrap items-center gap-2">
+                      <span className="text-eyebrow text-muted">{t('ပို့ဆောင်မှု')}:</span>
                       <span className={`${chipCls} ${statusChip(o.status)}`}>
                         {statusLabel(o.status)}
                       </span>
                       {o.payment_status && (
                         <>
-                          <span className="text-[11px] text-muted">{t('ငွေပေးချေမှု')}:</span>
+                          <span className="text-eyebrow text-muted">{t('ငွေပေးချေမှု')}:</span>
                           <span className={`${chipCls} ${paymentChip(o.payment_status)}`}>
                             {paymentLabel(o.payment_status, o.payment_method)}
                           </span>
@@ -283,7 +283,7 @@ export function Orders() {
   return (
     <div className="space-y-4">
       <PageHeader title={t('အော်ဒါများ')} subtitle={t('အော်ဒါ စာရင်းနဲ့ ငွေပေးချေမှု')} />
-      <div className="grid grid-cols-2 items-stretch gap-3 [&>*:last-child]:col-span-2 min-[560px]:grid-cols-3 min-[560px]:[&>*:last-child]:col-span-1">
+      <KpiGrid cols={3}>
         <KpiCard label={t('ငွေလွှဲ စစ်ဆေးဆဲ')}
           value={allOrders.filter((o) => o.status === 'pending_verification' && o.payment_method !== 'cod').length}
           sub={t('အော်ဒါ')}
@@ -292,7 +292,7 @@ export function Orders() {
           icon={<IconReceipt className="h-5 w-5" />} />
         <KpiCard label={t('ပြီးဆုံး')} value={countBy('completed')} sub={t('အော်ဒါ')}
           icon={<IconChart className="h-5 w-5" />} />
-      </div>
+      </KpiGrid>
       <OrderList shopId={shopId} shop={shop} />
 
       <section className={cardCls}>
@@ -369,7 +369,7 @@ export function Orders() {
                 />
               </div>
             ))}
-            <button type="button" className={`${btnGhostCls} gap-1.5`} disabled={readOnly}
+            <button type="button" className={`${btnGhostCls} gap-2`} disabled={readOnly}
               onClick={() => setItems((arr) => [...arr, { variantId: '', quantity: 1 }])}>
               <IconPlus className="h-4 w-4" />
               {t('ပစ္စည်း ထပ်ထည့်')}
@@ -378,7 +378,7 @@ export function Orders() {
               <input className={inputCls} inputMode="decimal" value={discount} disabled={readOnly}
                 onChange={(e) => setDiscount(e.target.value)} placeholder="0" />
             </Field>
-            <button className={`${btnCls} w-full gap-1.5 sm:w-auto`} disabled={busy || readOnly}>
+            <button className={`${btnCls} w-full gap-2 sm:w-auto`} disabled={busy || readOnly}>
               <IconPlus className="h-4 w-4" />
               {t('Order ဆောက်မယ်')}
             </button>
@@ -455,7 +455,7 @@ export function OrderDetail() {
           </span>
           <div className="min-w-0">
             <h2 className={`${sectionTitleCls} truncate`}>{order.order_number}</h2>
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-meta text-muted">
               <span>{t('ပို့ဆောင်မှု')}:</span>
               <span className={`${chipCls} ${statusChip(order.status)}`}>
                 {statusLabel(order.status)}
@@ -474,7 +474,7 @@ export function OrderDetail() {
         <ul className="mt-2 divide-y divide-line text-sm">
           {items.map((it, idx) => (
             <li key={it.id || idx} className="flex items-center justify-between gap-3 py-3">
-              <span className="flex min-w-0 items-center gap-2.5 text-ink">
+              <span className="flex min-w-0 items-center gap-3 text-ink">
                 <IconBag className="h-4 w-4 shrink-0 text-muted" />
                 <span className="truncate">
                   {it.product_name_snapshot} — {it.variant_name_snapshot} × {it.quantity}
@@ -661,7 +661,7 @@ export function OrderDetail() {
             <input className={inputCls} inputMode="decimal" required value={payAmount} disabled={readOnly}
               onChange={(e) => setPayAmount(e.target.value)} />
           </Field>
-          <button className={`${btnCls} gap-1.5`} disabled={busy || readOnly}>
+          <button className={`${btnCls} gap-2`} disabled={busy || readOnly}>
             <IconMoney className="h-4 w-4" />
             {t('မှတ်တမ်းတင်မယ်')}
           </button>

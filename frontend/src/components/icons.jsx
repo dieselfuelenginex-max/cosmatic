@@ -61,3 +61,5 @@ export const IconUpload = (p) => base({ ...p, children: (<><path d="M21 15v4a2 2
 export const IconStar = (p) => base({ ...p, children: (<path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01Z" />) });
 export const IconChevronUp = (p) => base({ ...p, children: (<path d="m18 15-6-6-6 6" />) });
 export const IconChevronDown = (p) => base({ ...p, children: (<path d="m6 9 6 6 6-6" />) });
+export const IconSun = (p) => base({ ...p, children: (<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>) });
+export const IconMoon = (p) => base({ ...p, children: (<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />) });

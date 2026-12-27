@@ -3,7 +3,7 @@ import { useOutletContext, useParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
 import {
-  Empty, ErrorBox, Field, KpiCard, Loading, PageHeader, SubmitFeedback,
+  Empty, ErrorBox, Field, KpiCard, KpiGrid, Loading, PageHeader, SubmitFeedback,
   btnCls, btnGhostCls, cardCls, chipCls, inputCls, sectionTitleCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
 import { IconChevronRight, IconMapPin, IconPlus, IconSearch, IconUsers } from '../components/icons.jsx';
@@ -193,13 +193,13 @@ export default function Customers() {
   return (
     <div className="space-y-4">
       <PageHeader title={t('ဝယ်သူများ')} subtitle={t('ဆိုင်ဝယ်သူ စာရင်း')} />
-      <div className="grid grid-cols-2 gap-3">
+      <KpiGrid>
         <KpiCard label={t('ဝယ်သူ')} value={data?.customers.length ?? '—'}
           sub={t('ဝယ်သူ စုစုပေါင်း')} icon={<IconUsers className="h-5 w-5" />} />
         <KpiCard label={t('ဖုန်း')}
           value={data ? data.customers.filter((c) => c.phone).length : '—'}
           sub={t('ဖုန်းနံပါတ် ရှိသူ')} icon={<IconUsers className="h-5 w-5" />} />
-      </div>
+      </KpiGrid>
       <section className={`${cardCls} sm:p-5`}>
         <SectionHeading icon={<IconUsers className="h-[18px] w-[18px]" />}>
           {t('ဝယ်သူစာရင်း')}
@@ -226,7 +226,7 @@ export default function Customers() {
           {visible.map((c) => (
             <li key={c.id} className="py-3">
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime text-[13px] font-bold text-primary">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime text-meta font-bold text-primary-deep">
                   {(c.name || '?').trim().charAt(0).toUpperCase()}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -282,7 +282,7 @@ export default function Customers() {
           <Field label={t('မှတ်ချက်')}>
             <input className={inputCls} maxLength={2000} value={form.notes} disabled={readOnly} onChange={set('notes')} />
           </Field>
-          <button className={`${btnCls} gap-1.5`} disabled={busy || readOnly}>
+          <button className={`${btnCls} gap-2`} disabled={busy || readOnly}>
             <IconPlus className="h-4 w-4" />
             {t('ထည့်မယ်')}
           </button>

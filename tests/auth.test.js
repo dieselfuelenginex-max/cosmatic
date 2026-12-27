@@ -412,6 +412,34 @@ describe('sessions and profile', () => {
       .send({ displayName: 'Nope' })
       .expect(403);
   });
+
+  it('patches profile phone, clears it, rejects invalid', async () => {
+    const { headers } = await register(uniqueEmail('phone'));
+    const set = await request(app)
+      .patch('/auth/profile')
+      .set(headers)
+      .send({ phone: '09123456789' })
+      .expect(200);
+    expect(set.body.user.phone).toBe('09123456789');
+    const me = await request(app).get('/auth/me').set(headers).expect(200);
+    expect(me.body.user.phone).toBe('09123456789');
+    const cleared = await request(app)
+      .patch('/auth/profile')
+      .set(headers)
+      .send({ phone: null })
+      .expect(200);
+    expect(cleared.body.user.phone).toBeNull();
+    await request(app)
+      .patch('/auth/profile')
+      .set(headers)
+      .send({ phone: 'abc' })
+      .expect(400);
+    await request(app)
+      .patch('/auth/profile')
+      .set(headers)
+      .send({})
+      .expect(400);
+  });
 });
 
 describe('session expiry and account status', () => {

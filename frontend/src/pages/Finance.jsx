@@ -4,7 +4,7 @@ import { api } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { formatMinor, parseMajorToMinor } from '../lib/money.js';
 import {
-  Empty, ErrorBox, Field, KpiCard, Loading, PageHeader, SubmitFeedback,
+  Empty, ErrorBox, Field, KpiCard, KpiGrid, Loading, PageHeader, SubmitFeedback,
   btnCls, btnGhostCls, cardCls, chipCls, inputCls, sectionTitleCls,
   useLoad, useSubmit,
 } from '../components/ui.jsx';
@@ -73,14 +73,14 @@ function FinanceReport({ shopId, currency }) {
         <Empty text={t('ဒီကာလအတွက် အချက်အလက် မရှိသေးပါ')} />
       )}
       {data && (incomeMinor != null || expenseMinor != null) && (
-        <div className="grid grid-cols-2 items-stretch gap-3 [&>*:last-child]:col-span-2 min-[560px]:grid-cols-3 min-[560px]:[&>*:last-child]:col-span-1">
+        <KpiGrid cols={3}>
           <KpiCard label={t('ဝင်ငွေ')} value={incomeMinor != null ? formatMinor(incomeMinor, currency) : '—'}
             sub={t('ဝင်ငွေ စုစုပေါင်း')} icon={<IconMoney className="h-5 w-5" />} />
           <KpiCard label={t('ထွက်ငွေ')} value={expenseMinor != null ? formatMinor(expenseMinor, currency) : '—'}
             sub={t('ထွက်ငွေ စုစုပေါင်း')} icon={<IconReceipt className="h-5 w-5" />} />
           <KpiCard label={t('လက်ကျန်ငွေ')} value={netMinor != null ? formatMinor(netMinor, currency) : '—'}
             sub={t('ဝင်ငွေ − ထွက်ငွေ')} icon={<IconWallet className="h-5 w-5" />} />
-        </div>
+        </KpiGrid>
       )}
       {byCategory.length > 0 && (
         <ul className="mt-3 divide-y divide-line text-sm">
@@ -135,7 +135,7 @@ export default function Finance() {
     <div className="space-y-4">
       <PageHeader title={t('ငွေစာရင်း')} subtitle={t('ဝင်ငွေ / ထွက်ငွေ မှတ်တမ်း')} />
       {data && (
-        <div className="grid grid-cols-2 items-stretch gap-3 [&>*:last-child]:col-span-2 min-[560px]:grid-cols-3 min-[560px]:[&>*:last-child]:col-span-1">
+        <KpiGrid cols={3}>
           <KpiCard label={t('ဝင်ငွေ')} value={formatMinor(totals.income, cur)}
             sub={t('ဝင်ငွေ စုစုပေါင်း')} icon={<IconMoney className="h-5 w-5" />} />
           <KpiCard label={t('ထွက်ငွေ')} value={formatMinor(totals.expense, cur)}
@@ -143,7 +143,7 @@ export default function Finance() {
           <KpiCard label={t('လက်ကျန်ငွေ')}
             value={formatMinor(totals.income - totals.expense, cur)}
             sub={t('ဝင်ငွေ − ထွက်ငွေ')} icon={<IconWallet className="h-5 w-5" />} />
-        </div>
+        </KpiGrid>
       )}
       <FinanceReport shopId={shopId} currency={cur} />
       <section className={`${cardCls} sm:p-5`}>
@@ -165,7 +165,7 @@ export default function Finance() {
             <ul className="divide-y divide-line text-sm">
               {data.transactions.map((item) => (
                 <li key={item.id} className="flex items-center gap-3 py-3">
-                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
                     item.direction === 'income'
                       ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'
                   }`}>
@@ -237,7 +237,7 @@ export default function Finance() {
             <input className={inputCls} maxLength={2000} value={tx.description} disabled={readOnly}
               onChange={(e) => setTx({ ...tx, description: e.target.value })} />
           </Field>
-          <button className={`${btnCls} gap-1.5`} disabled={busy || readOnly}>
+          <button className={`${btnCls} gap-2`} disabled={busy || readOnly}>
             <IconPlus className="h-4 w-4" />
             {t('မှတ်မယ်')}
           </button>
@@ -272,7 +272,7 @@ export default function Finance() {
               <option value="expense">{t('ထွက်ငွေ')}</option>
             </select>
           </Field>
-          <button className={`${btnGhostCls} gap-1.5`} disabled={busy || readOnly}>
+          <button className={`${btnGhostCls} gap-2`} disabled={busy || readOnly}>
             <IconPlus className="h-4 w-4" />
             {t('Category ထည့်မယ်')}
           </button>

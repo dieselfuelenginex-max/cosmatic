@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { LangToggle, useI18n } from '../lib/i18n.jsx';
+import { ThemeToggle } from '../lib/theme.jsx';
 import { asList, fmtDateTime, pick } from '../lib/shape.js';
 import { IconChevronRight, IconKey, IconLogout, IconShield, IconUser } from '../components/icons.jsx';
 import {
@@ -12,7 +13,7 @@ import {
 
 function SectionHeading({ icon: Icon, children }) {
   return (
-    <h2 className={`mb-3 flex items-center gap-2.5 ${sectionTitleCls}`}>
+    <h2 className={`mb-3 flex items-center gap-3 ${sectionTitleCls}`}>
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint text-primary">
         <Icon className="h-4 w-4" />
       </span>
@@ -29,6 +30,7 @@ export default function Account() {
   const passwordForm = useSubmit();
   const sessionForm = useSubmit();
   const [displayName, setDisplayName] = useState('');
+  const [phone, setPhone] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -39,7 +41,7 @@ export default function Account() {
   );
 
   useEffect(() => {
-    if (user) setDisplayName(user.displayName || '');
+    if (user) { setDisplayName(user.displayName || ''); setPhone(user.phone || ''); }
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!ready) return <Loading />;
@@ -66,6 +68,7 @@ export default function Account() {
         </div>
         <div className="flex items-center gap-2">
           <LangToggle />
+          <ThemeToggle />
           <button
             className={btnGhostCls}
             onClick={async () => { await signOut(); navigate('/login'); }}
@@ -122,7 +125,7 @@ export default function Account() {
           onSubmit={(e) => {
             e.preventDefault();
             profile.run(async () => {
-              await api.patch('/auth/profile', { displayName: displayName.trim() });
+              await api.patch('/auth/profile', { displayName: displayName.trim(), phone: phone.trim() || null });
               await refresh();
             }, t('သိမ်းပြီးပြီ'));
           }}
@@ -130,6 +133,11 @@ export default function Account() {
           <Field label={t('အမည်')}>
             <input className={inputCls} value={displayName} maxLength={200}
               onChange={(e) => setDisplayName(e.target.value)} autoComplete="name" />
+          </Field>
+          <Field label={t('ဖုန်းနံပါတ် (COD ဆက်သွယ်ရန်)')}>
+            <input className={inputCls} value={phone} maxLength={20} type="tel"
+              onChange={(e) => setPhone(e.target.value)} autoComplete="tel"
+              placeholder="09xxxxxxxxx" />
           </Field>
           <button className={btnCls} disabled={profile.busy}>{t('သိမ်းမယ်')}</button>
           <SubmitFeedback error={profile.error} done={profile.done} />

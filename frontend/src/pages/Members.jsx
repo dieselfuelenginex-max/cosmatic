@@ -68,7 +68,7 @@ export default function Members() {
               const inactive = status && status !== 'active';
               return (
                 <li key={m.id || userId || m.email} className="flex flex-wrap items-center gap-3 py-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime text-[13px] font-bold text-primary">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime text-meta font-bold text-primary-deep">
                     {(pick(m, 'displayName', 'display_name', 'name', 'email') || '?').trim().charAt(0).toUpperCase()}
                   </span>
                   <span className="min-w-0 flex-1">

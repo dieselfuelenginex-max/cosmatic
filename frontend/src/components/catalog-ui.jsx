@@ -89,7 +89,7 @@ export function BrandCategoryChips({ product, categoryLabel }) {
   const category = categoryLabel || categoryName(product);
   if (!brand && !category) return null;
   return (
-    <span className="flex flex-wrap items-center gap-1.5">
+    <span className="flex flex-wrap items-center gap-2">
       {brand && <span className={`${chipCls} bg-tint text-primary`}>{brand}</span>}
       {category && <span className={`${chipCls} bg-background text-muted`}>{category}</span>}
     </span>

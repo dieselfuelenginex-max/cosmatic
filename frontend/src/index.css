@@ -4,10 +4,16 @@
    "COSMATIC — Shop Management Dashboard"
    (https://www.figma.com/design/QoPKZRD6tu9VcWdcVuLoDu).
    Deep-green botanical system on warm off-white; flat cards,
-   hairline borders, no shadows. */
+   hairline borders, no shadows.
+   UI/UX audit 2026-12-27 token scale: space 4/8/12/16/20/24/40,
+   card padding mini p-3, default p-4, large p-5 (sm+),
+   controls h-8 chip, h-10 secondary, h-11 primary/input,
+   radius card 16, control 10 only. */
 @theme {
   --color-primary: #1f382e;        /* primary dark green: buttons, headings */
   --color-primary-dark: #1f382e;   /* pressed / active text */
+  --color-primary-deep: #1f382e;   /* deep green in BOTH themes (plan card, lime avatar text) */
+  --color-on-primary: #ffffff;     /* text on bg-primary */
   --color-brand: #2e5a44;          /* brand green accents */
   --color-primary-soft: #e8f0e0;   /* active tint / assistant bubble */
   --color-tint: #e8f0e0;
@@ -16,21 +22,56 @@
   --color-background: #f6f5f2;     /* warm off-white app background */
   --color-surface: #fffffb;        /* cards, nav, inputs */
   --color-ink: #1c2b23;            /* primary text */
-  --color-muted: #7a857c;          /* secondary text */
+  --color-muted: #5f6b62;          /* secondary text (AA, audit U5) */
   --color-line: #e7e5dc;           /* hairline borders */
   --color-success: #2e5a44;
   --color-success-soft: #e1e8dc;
-  --color-warning: #9a6a2f;
+  --color-warning: #7a5210;        /* AA on warning-soft (audit U5) */
   --color-warning-soft: #f5e3ce;
-  --color-danger: #a44a3f;
+  --color-danger: #9c4237;         /* AA on danger-soft (audit U5) */
   --color-danger-soft: #f3ddd8;
   --color-pending-soft: #e3eaf2;
+  --text-eyebrow: 0.6875rem;       /* 11px eyebrow/nav/chip */
+  --text-meta: 0.8125rem;          /* 13px meta/label */
   --radius-card: 1rem;             /* 16px */
   --radius-control: 0.625rem;      /* 10px buttons + inputs */
 }
 
+/* Dark theme — same green identity, dark green-tinted surfaces.
+   Toggled via data-theme on <html> (lib/theme.jsx), persisted in
+   localStorage cosmatic-theme, default from prefers-color-scheme. */
+:root { color-scheme: light; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-primary: #c7e08c;        /* lime becomes the action colour */
+  --color-primary-dark: #d6eba6;
+  --color-on-primary: #1f382e;
+  --color-brand: #a9c98b;
+  --color-primary-soft: #26351f;
+  --color-tint: #26351f;
+  --color-chart: #26351f;
+  --color-background: #10140f;
+  --color-surface: #1b211a;
+  --color-ink: #e9efe4;
+  --color-muted: #aebba9;
+  --color-line: #303a2d;
+  --color-success: #a9c98b;
+  --color-success-soft: #26351f;
+  --color-warning: #e8c07a;
+  --color-warning-soft: #3a2f1a;
+  --color-danger: #f0a294;
+  --color-danger-soft: #3d2420;
+  --color-pending-soft: #22303d;
+}
+
 body {
   @apply bg-background text-ink antialiased;
+}
+
+/* Visible keyboard/tap focus everywhere (audit U5). */
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
 }
 
 /* Responsive safety: no page-level horizontal scroll at 390px,

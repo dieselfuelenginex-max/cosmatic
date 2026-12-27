@@ -16,7 +16,7 @@ const MIGRATIONS = [
   '0007_db06_customers_orders_payments.sql', '0008_rls_grants_slice2.sql',
   '0009_db07_finance_subscription.sql', '0010_db08_audit_ops.sql',
   '0011_rls_grants_slice3.sql', '0012_product_metadata.sql',
-  '0013_phase2a_storefront.sql', '0014_first_party_auth.sql',
+  '0013_phase2a_storefront.sql', '0014_first_party_auth.sql', '0020_user_phone.sql',
   '0015_hardening.sql', '0016_members_platform.sql',
   '0017_catalog_images_visibility.sql',
 ];

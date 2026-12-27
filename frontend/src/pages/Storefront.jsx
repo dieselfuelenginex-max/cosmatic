@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { api, createAttemptKeyTracker } from '../lib/api.js';
 import { formatMinor } from '../lib/money.js';
 import { LangToggle, useI18n } from '../lib/i18n.jsx';
+import { ThemeToggle } from '../lib/theme.jsx';
 import {
   addToCart, cartCount, cartQuantityOf, cartSubtotal,
   removeFromCart, setCartQuantity,
@@ -89,7 +90,7 @@ function CopyButton({ text, label }) {
   return (
     <button
       type="button"
-      className={`${btnGhostCls} h-9 min-h-9 px-3 text-[13px]`}
+      className={`${btnGhostCls} px-3 text-meta`}
       onClick={async () => {
         if (await copyText(text)) {
           setCopied(true);
@@ -279,10 +280,10 @@ export default function Storefront() {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_LIMIT));
   const count = cartCount(cart);
 
-  if (!shop && loading) return <main className="mx-auto max-w-6xl px-5 py-10"><Loading /></main>;
+  if (!shop && loading) return <main className="mx-auto max-w-6xl px-4 py-10 sm:px-5"><Loading /></main>;
   if (!shop && error?.status === 404) {
     return (
-      <main className="mx-auto max-w-md px-5 py-16 text-center">
+      <main className="mx-auto max-w-md px-4 py-16 sm:px-5 text-center">
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-tint text-primary">
           <IconStore className="h-7 w-7" />
         </span>
@@ -296,7 +297,7 @@ export default function Storefront() {
   }
   if (!shop && error) {
     return (
-      <main className="mx-auto max-w-md px-5 py-16">
+      <main className="mx-auto max-w-md px-4 py-16 sm:px-5">
         <ErrorBox error={error} onRetry={() => setReloadKey((k) => k + 1)} />
       </main>
     );
@@ -311,6 +312,7 @@ export default function Storefront() {
             <h1 className="truncate text-lg font-semibold leading-tight text-ink">{shop.name}</h1>
           </div>
           <LangToggle />
+          <ThemeToggle />
           <button
             type="button"
             aria-label={t('ဈေးခြင်း')}
@@ -319,7 +321,7 @@ export default function Storefront() {
           >
             <IconCart className="h-5 w-5" />
             {count > 0 && (
-              <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-white">
+              <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-eyebrow font-semibold text-on-primary">
                 {count}
               </span>
             )}
@@ -365,8 +367,8 @@ export default function Storefront() {
                   type="button"
                   onClick={() => { setCategory(value); setPage(1); }}
                   className={category === value
-                    ? 'min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-[13px] font-medium text-white'
-                    : 'min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] text-muted'}
+                    ? 'min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full bg-primary px-4 py-2 text-meta font-medium text-on-primary'
+                    : 'min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-meta text-muted'}
                 >
                   {t(label)}
                 </button>
@@ -409,10 +411,10 @@ export default function Storefront() {
                           {name}
                         </span>
                       </button>
-                      <p className="mt-0.5 h-5 truncate text-[13px] text-muted">
+                      <p className="mt-0.5 h-5 truncate text-meta text-muted">
                         {cartProduct.variantName || '\u00a0'}
                       </p>
-                      <div className="mt-1.5 flex min-h-6 items-start overflow-hidden">
+                      <div className="mt-2 flex min-h-6 items-start overflow-hidden">
                         <BrandCategoryChips product={p} categoryLabel={categoryText(p, t)} />
                       </div>
                       <span className="mt-2 flex min-h-12 flex-wrap content-start gap-1 overflow-hidden">
@@ -425,14 +427,14 @@ export default function Storefront() {
                       <p className="mt-auto pt-2 text-sm font-semibold text-ink">
                         {formatMinor(productPriceMinor(p), currency)}
                       </p>
-                      <p className="text-[13px] text-muted">
+                      <p className="text-meta text-muted">
                         {soldOut ? t('ကုန်သွားပြီ') : `${t('လက်ကျန်')} ${stock ?? '—'}`}
                         {inCart > 0 && ` · ${t('ခြင်းထဲမှာ')} ${inCart}`}
                       </p>
                       <div className="mt-3 flex flex-col gap-2 min-[480px]:flex-row">
                         <button
                           type="button"
-                          className={`${btnCls} min-w-0 flex-1 px-2 text-[13px]`}
+                          className={`${btnCls} min-w-0 flex-1 px-2 text-meta`}
                           disabled={soldOut || atCap || !cartProduct.variantId}
                           onClick={() => add(cartProduct)}
                         >
@@ -441,7 +443,7 @@ export default function Storefront() {
                             {soldOut ? t('ကုန်သွားပြီ') : t('ခြင်းထဲ ထည့်မယ်')}
                           </span>
                         </button>
-                        <button type="button" className={`${btnGhostCls} shrink-0 px-3 text-[13px]`}
+                        <button type="button" className={`${btnGhostCls} shrink-0 px-3 text-meta`}
                           onClick={() => openDetail(p)}>
                           {t('အသေးစိတ်')}
                         </button>
@@ -500,7 +502,7 @@ export default function Storefront() {
       <button
         type="button"
         aria-label={t('AI အကြံပေး')}
-        className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-30 flex h-14 w-14 items-center justify-center gap-2 rounded-full bg-primary text-sm font-medium text-white shadow-lg sm:right-5 sm:w-auto sm:px-4"
+        className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-30 flex h-14 w-14 items-center justify-center gap-2 rounded-full bg-primary text-sm font-medium text-on-primary shadow-lg sm:right-5 sm:w-auto sm:px-4"
         onClick={() => setAdvisorOpen(true)}
       >
         <IconSparkles className="h-5 w-5" />
@@ -559,7 +561,7 @@ function ProductDetail({ product, loading, error, currency, cart, onAdd, onClose
         <ImageGallery images={productImages(product)} name={name} />
         {soldOut && <SoldOutBadge className="absolute left-3 top-3 shadow-sm" />}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <BrandCategoryChips product={product} categoryLabel={categoryText(product, t)} />
         {tags.map((tag) => (
           <span key={tag} className={`${chipCls} bg-tint text-primary`}>
@@ -606,7 +608,7 @@ function ProductDetail({ product, loading, error, currency, cart, onAdd, onClose
             <p className="text-lg font-semibold text-ink">
               {formatMinor(selected?.priceMinor ?? productPriceMinor(product), currency)}
             </p>
-            <p className="text-[13px] text-muted">
+            <p className="text-meta text-muted">
               {soldOut ? t('ကုန်သွားပြီ') : `${t('လက်ကျန်')} ${stock ?? '—'}`}
               {inCart > 0 && ` · ${t('ခြင်းထဲမှာ')} ${inCart}`}
             </p>
@@ -635,7 +637,7 @@ function ProductDetail({ product, loading, error, currency, cart, onAdd, onClose
           {soldOut ? t('ကုန်သွားပြီ') : t('ခြင်းထဲ ထည့်မယ်')}
         </button>
         {added && (
-          <p className="mt-2 flex items-center gap-1.5 text-sm text-success">
+          <p className="mt-2 flex items-center gap-2 text-sm text-success">
             <IconCheck className="h-4 w-4" />
             {t('ခြင်းထဲ ထည့်ပြီးပြီ')}
           </p>
@@ -668,24 +670,24 @@ function CartDrawer({ cart, currency, onClose, onQuantity, onRemove, onCheckout 
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-ink">{item.name}</p>
                   {item.variantName && (
-                    <p className="truncate text-[13px] text-muted">{item.variantName}</p>
+                    <p className="truncate text-meta text-muted">{item.variantName}</p>
                   )}
                   <p className="mt-0.5 text-sm font-semibold text-ink">
                     {formatMinor(item.priceMinor, currency)}
                   </p>
                   <div className="mt-2 flex items-center gap-2">
-                    <button type="button" aria-label="-" className={`${btnGhostCls} h-9 min-h-9 w-9 px-0`}
+                    <button type="button" aria-label="-" className={`${btnGhostCls} w-11 px-0`}
                       onClick={() => onQuantity(item.variantId, item.quantity - 1)}>
                       <IconMinus className="h-4 w-4" />
                     </button>
                     <span className="min-w-6 text-center text-sm font-medium">{item.quantity}</span>
-                    <button type="button" aria-label="+" className={`${btnGhostCls} h-9 min-h-9 w-9 px-0`}
+                    <button type="button" aria-label="+" className={`${btnGhostCls} w-11 px-0`}
                       disabled={item.stock != null && item.quantity >= item.stock}
                       onClick={() => onQuantity(item.variantId, item.quantity + 1)}>
                       <IconPlus className="h-4 w-4" />
                     </button>
                     <button type="button" aria-label={t('ဖယ်မယ်')}
-                      className="ml-auto flex h-9 w-9 items-center justify-center rounded-control text-danger hover:bg-danger-soft/50"
+                      className="ml-auto flex h-11 w-11 items-center justify-center rounded-control text-danger hover:bg-danger-soft/50"
                       onClick={() => onRemove(item.variantId)}>
                       <IconTrash className="h-4 w-4" />
                     </button>
@@ -839,7 +841,7 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
         </Field>
 
         <fieldset>
-          <legend className="mb-1 block text-[13px] font-medium text-ink">
+          <legend className="mb-1 block text-meta font-medium text-ink">
             {t('ငွေပေးချေနည်း')}
           </legend>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -858,7 +860,7 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
         </fieldset>
 
         {method !== 'cod' && (
-          <div className="space-y-3 rounded-control bg-tint/60 p-3.5">
+          <div className="space-y-3 rounded-control bg-tint/60 p-4">
             {account ? (
               <div className="text-sm">
                 <p className="text-muted">{t('ငွေလွှဲရန် အကောင့်')}</p>
@@ -876,7 +878,7 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
               </p>
             )}
             <div>
-              <span className="mb-1 block text-[13px] font-medium text-ink">
+              <span className="mb-1 block text-meta font-medium text-ink">
                 {t('ငွေလွှဲ slip ပုံ တင်မယ်')}
               </span>
               {slip ? (
@@ -989,7 +991,7 @@ function Advisor({ slug, currency, cart, onAdd, onClose }) {
         <div className="flex gap-2 overflow-x-auto px-4 pt-3">
           {QUICK_PROMPTS.map((q) => (
             <button key={q} type="button" disabled={busy} onClick={() => send(q)}
-              className="min-h-11 shrink-0 whitespace-nowrap rounded-full bg-tint px-3.5 py-2 text-[13px] font-medium text-primary disabled:opacity-40">
+              className="min-h-11 shrink-0 whitespace-nowrap rounded-full bg-tint px-4 py-2 text-meta font-medium text-primary disabled:opacity-40">
               {t(q)}
             </button>
           ))}
@@ -997,7 +999,7 @@ function Advisor({ slug, currency, cart, onAdd, onClose }) {
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
           {messages.map((m, i) => (
             <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
-              <div className={`max-w-[92%] rounded-2xl p-3.5 text-sm ${
+              <div className={`max-w-[92%] rounded-card p-4 text-sm ${
                 m.role === 'user' ? 'border border-line bg-surface text-ink' : 'bg-tint text-ink'}`}>
                 <p className="whitespace-pre-line">{displayContent(m, i)}</p>
                 {m.products?.length > 0 && (
@@ -1011,7 +1013,7 @@ function Advisor({ slug, currency, cart, onAdd, onClose }) {
                       const atCap = stock != null && inCart >= stock;
                       return (
                         <div key={cartProduct.variantId || p.id}
-                          className="flex items-center gap-3 rounded-card border border-line bg-surface p-2.5">
+                          className="flex items-center gap-3 rounded-card border border-line bg-surface p-3">
                           <ProductImage product={p}
                             className="h-14 w-14 shrink-0 rounded-control object-cover" />
                           <div className="min-w-0 flex-1">
@@ -1029,7 +1031,7 @@ function Advisor({ slug, currency, cart, onAdd, onClose }) {
                           </div>
                           {cartProduct.variantId && (
                             <button type="button" disabled={soldOut || atCap}
-                              className={`${btnCls} h-9 min-h-9 shrink-0 px-3 text-[13px]`}
+                              className={`${btnCls} shrink-0 px-3 text-meta`}
                               onClick={() => onAdd(cartProduct)}>
                               <IconCart className="h-4 w-4" />
                               {soldOut ? t('ကုန်သွားပြီ') : t('ခြင်းထဲ ထည့်မယ်')}

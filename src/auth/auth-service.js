@@ -42,6 +42,7 @@ export function publicUser(row) {
     id: row.id,
     email: row.email ?? null,
     displayName: row.display_name ?? row.displayName ?? null,
+    phone: row.phone ?? null,
     emailVerified: Boolean(row.email_verified_at ?? row.emailVerified),
   };
 }
@@ -96,7 +97,7 @@ export function createAuthService({ pool, emailService, now = () => new Date() }
         const { rows } = await client.query(
           `INSERT INTO users (display_name, email, password_hash, password_changed_at)
            VALUES ($1, $2, $3, $4)
-           RETURNING id, display_name, email, email_verified_at, status`,
+           RETURNING id, display_name, phone, email, email_verified_at, status`,
           [
             displayName?.trim() || normalized.split('@')[0],
             normalized,
@@ -139,7 +140,7 @@ export function createAuthService({ pool, emailService, now = () => new Date() }
     const at = now();
     const user = await withPlatformContext(pool, async (client) => {
       const { rows } = await client.query(
-        `SELECT id, display_name, email, email_verified_at, status, password_hash
+        `SELECT id, display_name, phone, email, email_verified_at, status, password_hash
            FROM users WHERE lower(email) = $1`,
         [normalized],
       );
@@ -302,7 +303,7 @@ export function createAuthService({ pool, emailService, now = () => new Date() }
     const at = now();
     const user = await withPlatformContext(pool, async (client) => {
       const { rows } = await client.query(
-        `SELECT id, display_name, email, email_verified_at, status, password_hash
+        `SELECT id, display_name, phone, email, email_verified_at, status, password_hash
            FROM users WHERE id = $1`,
         [auth.user.id],
       );
@@ -366,14 +367,23 @@ export function createAuthService({ pool, emailService, now = () => new Date() }
     return { revokedCurrent: sessionId === auth.session.id };
   }
 
-  async function updateProfile(auth, { displayName }) {
+  async function updateProfile(auth, { displayName, phone } = {}) {
     const at = now();
     const user = await withPlatformContext(pool, async (client) => {
       const { rows } = await client.query(
-        `UPDATE users SET display_name = $2, updated_at = $3
+        `UPDATE users
+            SET display_name = COALESCE($2, display_name),
+                phone = CASE WHEN $4 THEN $5 ELSE phone END,
+                updated_at = $3
           WHERE id = $1
-          RETURNING id, display_name, email, email_verified_at`,
-        [auth.user.id, displayName.trim(), at.toISOString()],
+          RETURNING id, display_name, phone, email, email_verified_at`,
+        [
+          auth.user.id,
+          displayName?.trim() ?? null,
+          at.toISOString(),
+          phone !== undefined,
+          phone ?? null,
+        ],
       );
       return rows[0];
     });

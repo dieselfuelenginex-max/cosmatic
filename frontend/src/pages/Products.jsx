@@ -4,7 +4,7 @@ import { api } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { parseMajorToMinor } from '../lib/money.js';
 import {
-  Empty, ErrorBox, Field, KpiCard, Loading, PageHeader, SubmitFeedback,
+  Empty, ErrorBox, Field, KpiCard, KpiGrid, Loading, PageHeader, SubmitFeedback,
   btnCls, cardCls, chipCls, inputCls, sectionTitleCls,
   useLoad, useSubmit,
 } from '../components/ui.jsx';
@@ -68,7 +68,7 @@ function CheckGroup({ label, options, value, onChange, disabled }) {
       <div className="flex flex-wrap gap-2">
         {options.map(([v, text]) => (
           <label key={v}
-            className="flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-3 py-2 text-sm has-[:checked]:border-brand has-[:checked]:bg-tint">
+            className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-3 py-2 text-sm has-[:checked]:border-brand has-[:checked]:bg-tint">
             <input type="checkbox" disabled={disabled} checked={value.includes(v)}
               onChange={(e) => onChange(e.target.checked
                 ? [...value, v] : value.filter((x) => x !== v))} />
@@ -192,7 +192,7 @@ function AddCustom({ shopId, currency, readOnly, onAdded }) {
         <input className={inputCls} maxLength={100} value={form.sku} disabled={readOnly}
           onChange={set('sku')} />
       </Field>
-      <button className={`${btnCls} gap-1.5`} disabled={busy || readOnly}>
+      <button className={`${btnCls} gap-2`} disabled={busy || readOnly}>
         <IconPlus className="h-4 w-4" />
         {t('ပစ္စည်း ထည့်မယ်')}
       </button>
@@ -229,7 +229,7 @@ export default function Products() {
   return (
     <div className="space-y-4">
       <PageHeader title={t('ပစ္စည်းများ')} subtitle={t('ဆိုင်ပစ္စည်း စာရင်းနဲ့ stock')} />
-      <div className="grid grid-cols-2 items-stretch gap-3 lg:grid-cols-4">
+      <KpiGrid>
         <KpiCard label={t('စုစုပေါင်း')} value={all.length} sub={t('ပစ္စည်း စုစုပေါင်း')}
           icon={<IconBox className="h-5 w-5" />} />
         <KpiCard label={t('ရောင်းချနေ')}
@@ -239,7 +239,7 @@ export default function Products() {
           icon={<IconAlert className="h-5 w-5" />} />
         <KpiCard label={t('ကိုယ်ပိုင်')} value={customCount} sub={t('ကိုယ်ပိုင်ပစ္စည်း')}
           icon={<IconLayers className="h-5 w-5" />} />
-      </div>
+      </KpiGrid>
       <section className={`${cardCls} sm:p-5`}>
         <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <SearchInput className="flex-1 sm:min-w-52" placeholder={t('ပစ္စည်း ရှာမယ်…')}
@@ -253,7 +253,7 @@ export default function Products() {
                 <option key={o.value} value={`name:${o.label}`}>{o.label}</option>
               ))}
             </select>
-            <a href="#add-custom" className={`${btnCls} gap-1.5`}>
+            <a href="#add-custom" className={`${btnCls} gap-2`}>
               <IconPlus className="h-4 w-4" />
               {t('ထည့်မယ်')}
             </a>
@@ -330,7 +330,7 @@ export function Inventory() {
   return (
     <div className="space-y-4">
       <PageHeader title="Stock" subtitle={t('ပစ္စည်း လက်ကျန်နဲ့ အဝင်/အထွက်')} />
-      <div className="grid grid-cols-2 items-stretch gap-3 lg:grid-cols-4">
+      <KpiGrid>
         <KpiCard label="Variants" value={variants.length} sub={t('variant စုစုပေါင်း')}
           icon={<IconLayers className="h-5 w-5" />} />
         <KpiCard label={t('stock ရှိတဲ့ ပစ္စည်း')}
@@ -342,7 +342,7 @@ export function Inventory() {
         <KpiCard label={t('Stock ကုန်')}
           value={variants.filter((v) => v.quantityOnHand <= 0).length} sub={t('stock ကုန်')}
           icon={<IconAlert className="h-5 w-5" />} />
-      </div>
+      </KpiGrid>
       <section className={`${cardCls} sm:p-5`}>
         <SectionHeading icon={<IconLayers className="h-[18px] w-[18px]" />}>
           {t('Stock အခြေအနေ')}

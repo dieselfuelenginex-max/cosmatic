@@ -15,7 +15,9 @@ describe('responsive layout guards (390px)', () => {
   it('orders KPI grid never squeezes 3 cards on mobile', () => {
     const s = read('./Orders.jsx');
     expect(s).not.toContain('grid grid-cols-3 gap-3');
-    expect(s).toContain('grid-cols-2 items-stretch');
+    expect(s).toContain('<KpiGrid cols={3}>');
+    const ui = read('../components/ui.jsx');
+    expect(ui).toContain('grid-cols-2 items-stretch gap-3 [&>*:last-child]:col-span-2');
     expect(s).toContain('overflow-x-auto'); // filter chips scroll
   });
   it('global CSS prevents horizontal page overflow', () => {
