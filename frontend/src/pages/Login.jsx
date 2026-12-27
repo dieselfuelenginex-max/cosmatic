@@ -10,7 +10,7 @@ import { Field, Loading, SubmitFeedback, btnCls, btnGhostCls, inputCls, useSubmi
 function AuthShell({ title, children }) {
   const { t } = useI18n();
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4 sm:px-5 py-8">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-8 sm:px-5">
       <div className="mb-8 flex justify-end">
         <span className="flex items-center gap-2"><LangToggle /><ThemeToggle /></span>
       </div>
@@ -20,7 +20,7 @@ function AuthShell({ title, children }) {
       <h1 className="mb-1 text-center text-3xl font-bold tracking-wide text-primary">COSMATIC</h1>
       <p className="mb-1 text-center text-[9px] font-medium uppercase tracking-[0.25em] text-muted">Shop Management</p>
       <p className="mb-6 text-center text-muted">{t('ဆိုင်စီမံခန့်ခွဲမှု စနစ်')}</p>
-      <div className="rounded-card border border-line bg-surface p-5">
+      <div className="w-full rounded-card border border-line bg-surface p-5 sm:p-6">
         <h2 className="mb-4 text-lg font-semibold text-ink">{title}</h2>
         {children}
       </div>

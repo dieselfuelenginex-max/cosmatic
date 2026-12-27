@@ -29,4 +29,16 @@ describe('responsive layout guards (390px)', () => {
     expect(ui).toContain('h-11 min-h-11');
     expect(ui).not.toContain('h-10 min-h-10');
   });
+  it('auth pages fill mobile width (no tiny centered card)', () => {
+    const s = read('./Login.jsx');
+    expect(s).toContain('min-h-dvh w-full max-w-md');
+    expect(s).not.toContain('max-w-sm');
+    expect(s).toContain('w-full rounded-card');
+    const ui = read('../components/ui.jsx');
+    expect(ui).toContain('h-11 w-full');
+    expect(ui).toContain('text-base'); // readable, no mobile auto-zoom
+    for (const f of ['./Shops.jsx', './Account.jsx']) {
+      expect(read(f)).toContain('mx-auto w-full max-w-2xl');
+    }
+  });
 });

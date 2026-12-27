@@ -52,7 +52,7 @@ export function Empty({ text }) {
 }
 
 export const inputCls =
-  'h-11 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-brand disabled:bg-background';
+  'h-11 w-full rounded-control border border-line bg-surface px-3 text-base text-ink placeholder:text-muted focus:border-brand disabled:bg-background';
 export const labelCls = 'mb-1 block text-meta font-medium text-ink';
 export const btnCls =
   'inline-flex h-11 min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-primary px-4 text-sm font-medium text-on-primary transition-colors hover:bg-brand active:bg-brand disabled:cursor-not-allowed disabled:opacity-40';

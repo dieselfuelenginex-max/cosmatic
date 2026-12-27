@@ -280,10 +280,10 @@ export default function Storefront() {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_LIMIT));
   const count = cartCount(cart);
 
-  if (!shop && loading) return <main className="mx-auto max-w-6xl px-4 py-10 sm:px-5"><Loading /></main>;
+  if (!shop && loading) return <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-5"><Loading /></main>;
   if (!shop && error?.status === 404) {
     return (
-      <main className="mx-auto max-w-md px-4 py-16 sm:px-5 text-center">
+      <main className="mx-auto w-full max-w-md px-4 py-16 sm:px-5 text-center">
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-tint text-primary">
           <IconStore className="h-7 w-7" />
         </span>
@@ -297,7 +297,7 @@ export default function Storefront() {
   }
   if (!shop && error) {
     return (
-      <main className="mx-auto max-w-md px-4 py-16 sm:px-5">
+      <main className="mx-auto w-full max-w-md px-4 py-16 sm:px-5">
         <ErrorBox error={error} onRetry={() => setReloadKey((k) => k + 1)} />
       </main>
     );
@@ -329,7 +329,7 @@ export default function Storefront() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pb-32 pt-5 sm:px-5">
+      <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-5 sm:px-5">
         {view === 'confirmed' && confirmation ? (
           <Confirmation
             order={confirmation}
@@ -793,7 +793,7 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="mx-auto w-full max-w-2xl space-y-4">
       <button type="button" onClick={onBack}
         className="inline-flex items-center gap-1 text-sm font-medium text-brand">
         <IconChevronRight className="h-4 w-4 rotate-180" />
@@ -914,7 +914,7 @@ function Confirmation({ order, currency, onBack }) {
   const { t } = useI18n();
   const cur = order.currencyCode || currency;
   return (
-    <div className="mx-auto max-w-md py-10 text-center">
+    <div className="mx-auto w-full max-w-md py-10 text-center">
       <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-tint text-primary">
         <IconCheck className="h-7 w-7" />
       </span>
