@@ -14,7 +14,11 @@ import { withPlatformContext } from './transaction-context.js';
  * bound; correctness never depends on cleanup.
  *
  * Policies (owner/task contract):
- *   login    10 / 15 min / IP+email
+ *   login    10 / 15 min / IP+email, plus loginEmail 20 / 15 min
+ *            / email-only (audit P1-2: IP rotation must not bypass
+ *            per-account throttling; 20 is looser than 10 so the
+ *            email bucket is harder to abuse as a victim lockout,
+ *            and a successful login clears both buckets)
  *   register  5 / 1 h    / IP
  *   forgot    5 / 1 h    / IP+email
  * plus resend-verification 5/h/IP+user, verify-email 10/15m/IP,
@@ -26,6 +30,7 @@ import { withPlatformContext } from './transaction-context.js';
 
 export const RATE_LIMIT_POLICIES = Object.freeze({
   login: { limit: 10, windowSeconds: 15 * 60 },
+  loginEmail: { limit: 20, windowSeconds: 15 * 60 },
   register: { limit: 5, windowSeconds: 60 * 60 },
   forgotPassword: { limit: 5, windowSeconds: 60 * 60 },
   resendVerification: { limit: 5, windowSeconds: 60 * 60 },
@@ -81,6 +86,25 @@ export async function checkRateLimit(pool, { scope, identifier, now = new Date()
       Math.ceil((expiresAt.getTime() - now.getTime()) / 1000),
     ),
   };
+}
+
+/**
+ * Clear the current window bucket for (scope, identifier) — used
+ * after a successful login so legitimate sign-ins do not count
+ * toward the throttle. Best-effort by caller contract.
+ */
+export async function clearRateLimit(pool, { scope, identifier, now = new Date() }) {
+  const policy = RATE_LIMIT_POLICIES[scope];
+  if (!policy) throw new Error(`unknown rate limit scope: ${scope}`);
+  const bucketKey = sha256Hex(`${scope}:${identifier}`);
+  const windowMs = policy.windowSeconds * 1000;
+  const windowStart = new Date(Math.floor(now.getTime() / windowMs) * windowMs);
+  await withPlatformContext(pool, (client) =>
+    client.query(
+      'DELETE FROM rate_limit_buckets WHERE bucket_key = $1 AND window_start = $2',
+      [bucketKey, windowStart.toISOString()],
+    ),
+  );
 }
 
 export function clientIp(req) {

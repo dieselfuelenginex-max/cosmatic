@@ -149,7 +149,8 @@ async function listImageRows(client, kind, scope) {
 export async function listImages(client, kind, scope) {
   await assertParentExists(client, kind, scope);
   const rows = await listImageRows(client, kind, scope);
-  return rows.map((r) => serializeImage(r, { includeObjectKey: true }));
+  return rows.map((r) =>
+    serializeImage(r, { includeObjectKey: kind === 'platform' }));
 }
 
 async function insertImage(client, kind, scope, input) {
@@ -192,7 +193,7 @@ async function insertImage(client, kind, scope, input) {
      VALUES (${cfg.placeholders}) RETURNING *`,
     cfg.insertValues(scope, img),
   );
-  return serializeImage(rows[0], { includeObjectKey: true });
+  return serializeImage(rows[0], { includeObjectKey: kind === 'platform' });
 }
 
 /** Add an image by URL (always works, no storage needed). */
@@ -288,7 +289,7 @@ export async function updateImage(client, kind, scope, imageId, patch) {
       RETURNING *`,
     [...params, imageId, ...entries.map(([, value]) => value)],
   );
-  return serializeImage(rows[0], { includeObjectKey: true });
+  return serializeImage(rows[0], { includeObjectKey: kind === 'platform' });
 }
 
 /** Bulk reorder: order = image ids in desired display order. */

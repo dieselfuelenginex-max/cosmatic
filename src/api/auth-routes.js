@@ -8,7 +8,7 @@ import {
   serializeSessionCookie,
 } from '../auth/session.js';
 import { assertCsrf, assertOriginAllowed } from '../auth/csrf.js';
-import { checkRateLimit, clientIp } from '../auth/rate-limit.js';
+import { checkRateLimit, clearRateLimit, clientIp } from '../auth/rate-limit.js';
 import { normalizeEmail } from '../auth/auth-service.js';
 
 /**
@@ -110,17 +110,22 @@ export function registerAuthRoutes(app, { pool, authService, allowedOrigins, coo
     handler(async (req, res) => {
       assertOriginAllowed(req, allowedOrigins);
       const body = parse(loginBody, req.body);
-      await assertRateLimit(
-        req,
-        res,
-        'login',
-        `${clientIp(req)}:${normalizeEmail(body.email)}`,
-      );
+      const email = normalizeEmail(body.email);
+      // IP+email first (single-source), then email-only so IP
+      // rotation cannot bypass per-account throttling (P1-2).
+      await assertRateLimit(req, res, 'login', `${clientIp(req)}:${email}`);
+      await assertRateLimit(req, res, 'loginEmail', email);
       const { user, session } = await authService.login({
         ...body,
         userAgent: req.get('user-agent'),
         existingRawToken: parseSessionCookie(req.get('cookie')),
       });
+      // Success clears both buckets: legitimate sign-ins must not
+      // accumulate toward a lockout. Best-effort only.
+      await Promise.allSettled([
+        clearRateLimit(pool, { scope: 'login', identifier: `${clientIp(req)}:${email}` }),
+        clearRateLimit(pool, { scope: 'loginEmail', identifier: email }),
+      ]);
       setSessionCookie(res, session);
       return { user, csrfToken: session.csrfToken };
     }),

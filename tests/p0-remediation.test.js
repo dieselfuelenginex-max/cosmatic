@@ -39,6 +39,7 @@ const R2_ENV = {
   R2_ACCESS_KEY_ID: 'test-access-key',
   R2_SECRET_ACCESS_KEY: 'test-secret-key',
   R2_BUCKET: 'cosmatic-images',
+  R2_SLIP_BUCKET: 'cosmatic-slips',
   R2_PUBLIC_BASE_URL: 'https://images.example.com',
 };
 const ENV_KEYS = [
@@ -74,7 +75,6 @@ function setR2(on) {
     else delete process.env[key];
   }
   delete process.env.R2_ENDPOINT;
-  delete process.env.R2_SLIP_BUCKET;
 }
 
 const as = (key) => users[key].headers;
@@ -325,7 +325,7 @@ describe('P0-1 checkout with/without R2', () => {
       new RegExp(`^private/payment-slips/${shopId}/`),
     );
     const put = fetchCalls.find((c) => c.method === 'PUT');
-    expect(put.url).toContain('/cosmatic-images/private/payment-slips/');
+    expect(put.url).toContain('/cosmatic-slips/private/payment-slips/');
 
     // Owner and manager get a short-lived signed URL, never the key.
     for (const actor of ['owner', 'manager']) {

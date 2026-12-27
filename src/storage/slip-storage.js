@@ -7,12 +7,16 @@ import { presignR2GetUrl, signedR2Request } from './product-images.js';
  *
  * Two adapters behind one contract:
  *
- *  - R2 configured (R2_ACCOUNT_ID + R2_ACCESS_KEY_ID +
- *    R2_SECRET_ACCESS_KEY + R2_BUCKET — the same env that enables
- *    product-image upload): slips are PUT to a PRIVATE prefix,
- *    `private/payment-slips/{shopId}/{uuid}.{ext}`, in that bucket
- *    (or R2_SLIP_BUCKET when the operator provides a dedicated
- *    private bucket). No public URL is ever built or returned for
+ *  - R2 slip bucket configured (R2_ACCOUNT_ID + R2_ACCESS_KEY_ID +
+ *    R2_SECRET_ACCESS_KEY + R2_SLIP_BUCKET, distinct from the
+ *    public image bucket R2_BUCKET): slips are PUT to a PRIVATE
+ *    prefix, `private/payment-slips/{shopId}/{uuid}.{ext}`, in
+ *    that dedicated private bucket only. There is NO fallback to
+ *    R2_BUCKET (DeepSeek audit P1-1): a missing or identical
+ *    R2_SLIP_BUCKET fails closed — in production with any R2 env
+ *    present, checkout slip storage is a loud 503 instead of
+ *    silently writing slips to a public bucket or the DB.
+ *    No public URL is ever built or returned for
  *    a slip: orders.payment_slip_url stays NULL and only the
  *    object key is stored, in orders.payment_slip_storage_key
  *    (migration 0015 added that column for exactly this). Owners
@@ -149,28 +153,68 @@ export class InlineBase64SlipStorage {
 }
 
 /**
- * R2 slip config from env, or null when R2 is not configured.
- * Unlike product images this needs no R2_PUBLIC_BASE_URL — slips
- * are private and must never get a public URL. R2_SLIP_BUCKET
- * optionally points slips at a dedicated private bucket (same
- * account/credentials); R2_ENDPOINT overrides the S3 endpoint.
+ * R2 slip config from env, or null when no dedicated private slip
+ * bucket is configured. Unlike product images this needs no
+ * R2_PUBLIC_BASE_URL — slips are private and must never get a
+ * public URL. R2_SLIP_BUCKET is REQUIRED and must differ from the
+ * public image bucket R2_BUCKET (fail closed, audit P1-1);
+ * R2_ENDPOINT overrides the S3 endpoint.
  */
 export function slipStorageConfig(env = process.env) {
   const {
     R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
     R2_BUCKET, R2_SLIP_BUCKET, R2_ENDPOINT,
   } = env;
-  if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET) {
+  if (
+    !R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY ||
+    !R2_SLIP_BUCKET || R2_SLIP_BUCKET === R2_BUCKET
+  ) {
     return null;
   }
   return {
     accountId: R2_ACCOUNT_ID,
     accessKeyId: R2_ACCESS_KEY_ID,
     secretAccessKey: R2_SECRET_ACCESS_KEY,
-    bucket: R2_SLIP_BUCKET || R2_BUCKET,
+    bucket: R2_SLIP_BUCKET,
     endpoint: (R2_ENDPOINT ||
       `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`).replace(/\/+$/, ''),
   };
+}
+
+/**
+ * True when some R2 env is present but the slip bucket config is
+ * missing/invalid — an operator misconfiguration that must fail
+ * loud in production rather than fall back anywhere.
+ */
+export function isSlipStorageMisconfigured(env = process.env) {
+  if (slipStorageConfig(env)) return false;
+  return Boolean(
+    env.R2_ACCOUNT_ID || env.R2_ACCESS_KEY_ID ||
+    env.R2_SECRET_ACCESS_KEY || env.R2_BUCKET || env.R2_SLIP_BUCKET,
+  );
+}
+
+/** Fail-closed adapter: slip checkout 503s, nothing is stored. */
+export class UnconfiguredSlipStorage {
+  constructor() {
+    this.name = 'unconfigured';
+  }
+
+  async store({ dataUrl }) {
+    validateSlipDataUrl(dataUrl);
+    throw new ServiceError(
+      'STORAGE_NOT_CONFIGURED',
+      'payment slip storage is not configured; please try again later',
+    );
+  }
+
+  async delete() {
+    return false;
+  }
+
+  signedGetUrl() {
+    return null;
+  }
 }
 
 export function isR2Configured(env = process.env) {
@@ -248,7 +292,13 @@ export class R2SlipStorage {
 
 export function getSlipStorage(env = process.env, fetchImpl = fetch) {
   const config = slipStorageConfig(env);
-  return config ? new R2SlipStorage(config, fetchImpl) : new InlineBase64SlipStorage();
+  if (config) return new R2SlipStorage(config, fetchImpl);
+  // Production with partial R2 config: fail closed (503 at slip
+  // checkout). Inline base64 remains only for no-R2/dev/test mode.
+  if (env.NODE_ENV === 'production' && isSlipStorageMisconfigured(env)) {
+    return new UnconfiguredSlipStorage();
+  }
+  return new InlineBase64SlipStorage();
 }
 
 /**

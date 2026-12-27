@@ -34,3 +34,22 @@ export async function withTenantContext(pool, context, fn) {
     client.release();
   }
 }
+
+/**
+ * Drop platform-admin RLS bypass mid-transaction and continue as
+ * a tenant-scoped context for a shop whose identity has already
+ * been verified server-side (e.g. acceptInvite: platform flag is
+ * used only for the token-hash invite lookup, then all writes run
+ * under tenant RLS — audit P1-3). set_config(..., true) is
+ * transaction-local, so re-setting it affects only subsequent
+ * statements in this transaction and cannot leak via the pool.
+ * shopId must come from a verified DB row, never client input.
+ */
+export async function downgradeToTenantContext(client, { shopId, userId = null }) {
+  await client.query(
+    `SELECT set_config('app.shop_id', $1, true),
+            set_config('app.user_id', $2, true),
+            set_config('app.is_platform_admin', 'false', true)`,
+    [shopId, userId ?? ''],
+  );
+}

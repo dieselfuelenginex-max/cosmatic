@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { ServiceError } from './errors.js';
 import { writeAuditLog } from './audit.js';
 import { getSubscriptionStatus } from './subscriptions.js';
+import { downgradeToTenantContext } from '../db/tenant-context.js';
 
 /**
  * Shop membership (spec §5.1, OD-07).
@@ -17,9 +18,10 @@ import { getSubscriptionStatus } from './subscriptions.js';
  *   outside production (see members-routes.js).
  *
  * All functions assume a tenant-context transaction for the shop,
- * except acceptInvite, which the route runs in platform context
- * after authentication because the invitee is not a member yet
- * (token-hash lookup + email match is the authorization).
+ * except acceptInvite, which starts in platform context only for
+ * the token-hash invite lookup (invitee is not a member yet),
+ * then downgrades to tenant context for the verified shop before
+ * any write (audit P1-3).
  */
 
 export const PERMISSION_MATRIX = Object.freeze({
@@ -256,9 +258,10 @@ export async function inviteMember(
 }
 
 /**
- * Accept an invite. Runs in platform context (see header). The
- * authenticated user's verified email must match the invite email;
- * the token alone is never sufficient.
+ * Accept an invite. Starts in platform context for the invite
+ * lookup only, then downgrades to tenant RLS for all writes
+ * (see header). The authenticated user's verified email must
+ * match the invite email; the token alone is never sufficient.
  */
 export async function acceptInvite(
   client,
@@ -298,6 +301,11 @@ export async function acceptInvite(
     );
     throw new ServiceError('INVALID_TRANSITION', 'invite has expired');
   }
+
+  // Invite verified (token hash + shop + email + pending + not
+  // expired) under platform context; from here every statement
+  // runs under tenant RLS scoped to the verified shop (P1-3).
+  await downgradeToTenantContext(client, { shopId: invite.shop_id, userId });
 
   const existing = await client.query(
     `SELECT id, role, status FROM shop_members
