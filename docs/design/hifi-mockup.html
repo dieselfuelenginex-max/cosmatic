@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GLOVERA — Hi-fi UI Mockups</title>
+<style>
+:root{
+ --green-900:#14261e;--green-800:#1f382e;--green-700:#2e5a44;--green-100:#e8f0e0;--green-50:#f2f6ec;
+ --lime:#c7e08c;--bg:#f6f5f2;--surface:#fffffb;--ink:#1c2b23;--muted:#5f6b62;--faint:#8a958c;
+ --line:#e7e5dc;--amber-bg:#f7ead3;--amber:#8a5a12;--rose-bg:#f6e0da;--rose:#9c3d2e;
+ --blue-bg:#e2eaf2;--blue:#33526e;--radius:16px;--radius-s:10px;
+ --shadow:0 1px 2px rgba(20,38,30,.05),0 12px 32px -16px rgba(20,38,30,.18);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+ background:#eceae3;color:var(--ink);-webkit-font-smoothing:antialiased;padding:48px 24px 80px}
+.page-head{max-width:1280px;margin:0 auto 40px}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--green-700)}
+h1{font-size:32px;font-weight:700;letter-spacing:-.02em;margin:8px 0}
+.sub{font-size:14px;color:var(--muted);max-width:720px;line-height:1.6}
+.tokens{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.token{background:var(--surface);border:1px solid var(--line);border-radius:999px;
+ padding:6px 12px;font-size:12px;color:var(--muted)}
+.token b{color:var(--ink);font-weight:600}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+.row{display:flex;flex-wrap:wrap;gap:40px;justify-content:center;max-width:1440px;margin:0 auto}
+figure{display:flex;flex-direction:column;gap:12px}
+figcaption{max-width:390px}
+figcaption .t{font-size:15px;font-weight:700}
+figcaption .d{font-size:12.5px;color:var(--muted);line-height:1.55;margin-top:4px}
+figcaption .cite{font-size:11px;color:var(--faint);margin-top:6px;line-height:1.5}
+.phone{width:390px;height:844px;background:var(--bg);border-radius:40px;overflow:hidden;
+ border:1px solid #d8d5ca;box-shadow:var(--shadow);display:flex;flex-direction:column;position:relative}
+.notch{height:28px;display:flex;align-items:center;justify-content:space-between;
+ padding:0 24px;font-size:12px;font-weight:600;color:var(--ink);flex:none}
+.screen{flex:1;overflow:hidden;padding:8px 20px 16px;display:flex;flex-direction:column;gap:16px}
+.topbar{display:flex;align-items:center;justify-content:space-between;flex:none}
+.wordmark{font-size:17px;font-weight:800;letter-spacing:.06em;color:var(--green-800)}
+.wordmark small{display:block;font-size:8.5px;font-weight:700;letter-spacing:.22em;color:var(--faint);margin-top:1px}
+.avatar{width:40px;height:40px;border-radius:50%;background:var(--lime);color:var(--green-800);
+ display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex:none}
+.iconbtn{width:44px;height:44px;border-radius:50%;background:var(--surface);border:1px solid var(--line);
+ display:flex;align-items:center;justify-content:center;color:var(--green-800);flex:none}
+svg{display:block}
+.greet h2{font-size:24px;font-weight:700;letter-spacing:-.015em;line-height:1.2}
+.greet p{font-size:13px;color:var(--muted);margin-top:4px}
+/* summary panel — one surface, divided stats, no icon KPI cards */
+.panel{background:var(--green-800);border-radius:20px;padding:20px;color:#f2f6ec}
+.panel .label{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#b9cdb2}
+.panel .big{font-size:34px;font-weight:700;letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}
+.panel .big small{font-size:14px;font-weight:600;color:#b9cdb2}
+.delta{display:inline-flex;align-items:center;gap:4px;background:rgba(199,224,140,.18);color:var(--lime);
+ font-size:12px;font-weight:600;border-radius:999px;padding:3px 9px;margin-top:8px}
+.panel .stats{display:grid;grid-template-columns:1fr 1fr 1fr;margin-top:20px;
+ border-top:1px solid rgba(242,246,236,.16);padding-top:16px}
+.panel .stat+.stat{border-left:1px solid rgba(242,246,236,.16);padding-left:16px}
+.panel .stat .v{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.panel .stat .k{font-size:11px;color:#b9cdb2;margin-top:2px}
+.panel .stat .v.warn{color:#f2c98a}
+.section{display:flex;align-items:baseline;justify-content:space-between}
+.section h3{font-size:16px;font-weight:700}
+.section a{font-size:13px;font-weight:600;color:var(--green-700);text-decoration:none}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.list{padding:4px 16px}
+.item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.thumb{width:44px;height:44px;border-radius:12px;flex:none;display:flex;align-items:center;
+ justify-content:center;font-size:16px;font-weight:700;color:var(--green-800)}
+.t1{background:#e9dfd2}.t2{background:#dfe9dc}.t3{background:#f0e2e6}.t4{background:#e3e8ef}.t5{background:#f3ecd4}
+.item .main{flex:1;min-width:0}
+.item .name{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .meta{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .amt{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;
+ border-radius:999px;padding:3px 9px;white-space:nowrap}
+.chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.chip.green{background:var(--green-100);color:var(--green-700)}
+.chip.amber{background:var(--amber-bg);color:var(--amber)}
+.chip.rose{background:var(--rose-bg);color:var(--rose)}
+.chip.blue{background:var(--blue-bg);color:var(--blue)}
+.alert{display:flex;gap:12px;align-items:flex-start;background:#fbf3e2;border:1px solid #efdfba;
+ border-radius:var(--radius);padding:14px 16px}
+.alert .ic{color:var(--amber);flex:none;margin-top:1px}
+.alert p{font-size:13px;line-height:1.5}
+.alert p b{font-weight:700}
+.alert a{color:var(--green-700);font-weight:600;text-decoration:none}
+.bottomnav{flex:none;background:var(--surface);border-top:1px solid var(--line);
+ display:grid;grid-template-columns:repeat(5,1fr);padding:8px 8px 20px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:500;
+ color:var(--faint);padding:6px 0;border-radius:12px;position:relative}
+.tab.active{color:var(--green-800);font-weight:700}
+.tab.active .pill{background:var(--green-100)}
+.tab .pill{width:52px;height:28px;border-radius:999px;display:flex;align-items:center;justify-content:center}
+.badge{position:absolute;top:2px;right:calc(50% - 24px);background:#c2503c;color:#fff;font-size:10px;
+ font-weight:700;min-width:18px;height:18px;border-radius:999px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+/* search + segmented */
+.search{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);
+ border-radius:12px;height:48px;padding:0 14px;color:var(--faint);font-size:14px}
+.search span{color:var(--muted)}
+.seg{display:flex;background:#edece4;border-radius:12px;padding:4px;gap:4px}
+.seg div{flex:1;text-align:center;font-size:13px;font-weight:600;color:var(--muted);
+ padding:9px 0;border-radius:9px}
+.seg div.on{background:var(--surface);color:var(--green-800);box-shadow:0 1px 3px rgba(20,38,30,.12)}
+.chips{display:flex;gap:8px;overflow:hidden}
+.fchip{font-size:13px;font-weight:600;color:var(--muted);background:var(--surface);
+ border:1px solid var(--line);border-radius:999px;padding:8px 14px;white-space:nowrap}
+.fchip.on{background:var(--green-800);color:#fff;border-color:var(--green-800)}
+.btn{height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px;
+ font-size:15px;font-weight:600}
+.btn.primary{background:var(--green-800);color:#fff}
+.btn.lime{background:var(--lime);color:var(--green-900)}
+.btn.ghost{background:var(--surface);border:1px solid var(--line);color:var(--green-800)}
+.btn.disabled{background:#e3e1d6;color:var(--faint)}
+.fab{position:absolute;right:20px;bottom:104px;height:52px;border-radius:999px;background:var(--green-800);
+ color:#fff;display:flex;align-items:center;gap:8px;padding:0 20px;font-size:14px;font-weight:600;
+ box-shadow:0 12px 24px -8px rgba(20,38,30,.45)}
+.stock{font-size:12px;font-weight:600}
+.stock.ok{color:var(--green-700)}.stock.low{color:var(--amber)}.stock.out{color:var(--rose)}
+/* orders */
+.order{padding:16px}
+.order+.order{margin-top:12px}
+.order .head{display:flex;justify-content:space-between;align-items:center}
+.order .id{font-size:13px;font-weight:700}
+.order .when{font-size:12px;color:var(--faint)}
+.order .who{display:flex;align-items:center;gap:10px;margin-top:12px}
+.order .who .avatar{width:36px;height:36px;font-size:13px}
+.order .who .name{font-size:14px;font-weight:600}
+.order .who .meta{font-size:12px;color:var(--muted);margin-top:1px}
+.order .lines{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);
+ display:flex;flex-direction:column;gap:6px}
+.order .line{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+.order .line b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.order .total{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+.order .total .k{font-size:12px;color:var(--muted)}
+.order .total .v{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.order .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.order .actions .btn{height:44px;font-size:14px}
+.slip{display:flex;align-items:center;gap:10px;background:var(--green-50);border-radius:12px;
+ padding:10px 12px;margin-top:12px;font-size:12.5px;color:var(--green-700)}
+.slip b{font-weight:700}
+/* storefront */
+.shophead{text-align:left}
+.shophead .name{font-size:26px;font-weight:800;letter-spacing:-.01em}
+.shophead .tag{font-size:13px;color:var(--muted);margin-top:3px}
+.hero{background:linear-gradient(135deg,var(--green-800),var(--green-700));border-radius:20px;
+ padding:20px;color:#f2f6ec;display:flex;justify-content:space-between;align-items:center}
+.hero .k{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--lime)}
+.hero .t{font-size:19px;font-weight:700;line-height:1.3;margin-top:6px;max-width:200px}
+.hero .btn{height:40px;padding:0 16px;font-size:13px;margin-top:14px;display:inline-flex}
+.hero .disc{width:84px;height:84px;border-radius:50%;background:rgba(199,224,140,.16);
+ display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none}
+.hero .disc b{font-size:22px;color:var(--lime)}
+.hero .disc span{font-size:10px;color:#cfe0c4}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.pcard .img{height:104px;display:flex;align-items:center;justify-content:center;position:relative}
+.pcard .img .glyph{font-size:34px;font-weight:800;color:rgba(31,56,46,.35)}
+.pcard .soldout{position:absolute;inset:0;background:rgba(246,245,242,.72);display:flex;
+ align-items:center;justify-content:center}
+.pcard .body{padding:12px}
+.pcard .brand{font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.pcard .name{font-size:13.5px;font-weight:600;line-height:1.35;margin-top:3px;min-height:36px}
+.pcard .price{font-size:15px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
+.pcard .price small{font-size:11px;color:var(--muted);font-weight:500}
+.pcard .add{margin-top:10px;height:40px;border-radius:10px;background:var(--green-100);
+ color:var(--green-800);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
+.pcard .add.off{background:#efeee6;color:var(--faint)}
+.cartbar{flex:none;margin:0 20px 20px;background:var(--green-800);color:#fff;border-radius:16px;
+ height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;
+ box-shadow:0 16px 32px -12px rgba(20,38,30,.5)}
+.cartbar .l{font-size:13px;color:#cfe0c4}
+.cartbar .l b{display:block;font-size:15px;color:#fff}
+.cartbar .r{font-size:14px;font-weight:700;color:var(--lime)}
+/* login */
+.login{justify-content:center;gap:0;padding:8px 28px 28px}
+.login .mark{width:64px;height:64px;border-radius:20px;background:var(--green-800);color:var(--lime);
+ display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800}
+.login h2{font-size:27px;font-weight:800;letter-spacing:-.02em;margin-top:24px}
+.login .sub2{font-size:14px;color:var(--muted);margin-top:8px;line-height:1.55}
+.field{margin-top:20px}
+.field label{display:block;font-size:13px;font-weight:600;margin-bottom:8px}
+.input{height:52px;background:var(--surface);border:1.5px solid var(--line);border-radius:12px;
+ display:flex;align-items:center;padding:0 16px;font-size:15px;color:var(--ink);justify-content:space-between}
+.input.focus{border-color:var(--green-700);box-shadow:0 0 0 4px var(--green-100)}
+.input .ph{color:var(--faint)}
+.input .eye{color:var(--faint)}
+.hint{font-size:12px;color:var(--muted);margin-top:8px}
+.hint.err{color:var(--rose);font-weight:500}
+.login .btn{margin-top:24px;height:52px}
+.login .alt{text-align:center;font-size:13.5px;color:var(--muted);margin-top:20px}
+.login .alt b{color:var(--green-700)}
+.forgot{text-align:right;font-size:13px;font-weight:600;color:var(--green-700);margin-top:12px}
+/* states strip */
+.states{max-width:1280px;margin:64px auto 0}
+.states h2{font-size:20px;font-weight:700}
+.states .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:20px}
+.state{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+.state .k{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+.state .body{margin-top:14px}
+.skel{height:14px;border-radius:7px;background:linear-gradient(90deg,#eceade,#f6f4ec,#eceade)}
+.empty{text-align:center;padding:8px 0}
+.empty .ring{width:56px;height:56px;border-radius:50%;background:var(--green-50);margin:0 auto;
+ display:flex;align-items:center;justify-content:center;color:var(--green-700)}
+.empty p{font-size:13px;color:var(--muted);margin-top:12px;line-height:1.55}
+.toast{display:flex;gap:10px;align-items:center;background:var(--green-800);color:#f2f6ec;
+ border-radius:12px;padding:13px 16px;font-size:13.5px}
+.toast b{color:var(--lime)}
+.errbox{display:flex;gap:10px;background:#fbf0ec;border:1px solid #efd2c8;border-radius:12px;
+ padding:13px 16px;font-size:13px;color:var(--rose);line-height:1.5}
+.spin{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--green-100);
+ border-top-color:var(--green-700)}
+/* desktop */
+.desktop-wrap{max-width:1280px;margin:64px auto 0}
+.desktop{background:var(--bg);border:1px solid #d8d5ca;border-radius:20px;overflow:hidden;
+ box-shadow:var(--shadow);display:grid;grid-template-columns:240px 1fr;min-height:720px}
+.side{background:var(--surface);border-right:1px solid var(--line);padding:24px 16px;display:flex;flex-direction:column}
+.side .nav{margin-top:32px;display:flex;flex-direction:column;gap:2px}
+.side .nav .cap{font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+ color:var(--faint);margin:18px 12px 8px}
+.side .nav a{display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border-radius:10px;
+ font-size:14px;font-weight:500;color:var(--muted);text-decoration:none}
+.side .nav a.on{background:var(--green-100);color:var(--green-800);font-weight:700}
+.side .nav a .n{margin-left:auto;background:#c2503c;color:#fff;font-size:11px;font-weight:700;
+ border-radius:999px;padding:1px 8px}
+.plan{margin-top:auto;background:var(--green-800);border-radius:16px;padding:18px;color:#f2f6ec}
+.plan .k{font-size:10.5px;font-weight:700;letter-spacing:.14em;color:var(--lime)}
+.plan p{font-size:14px;font-weight:600;margin-top:6px;line-height:1.45}
+.plan a{font-size:13px;font-weight:600;color:var(--lime);text-decoration:none;display:inline-block;margin-top:10px}
+.main{padding:32px 40px;display:flex;flex-direction:column;gap:24px}
+.main .head{display:flex;justify-content:space-between;align-items:center}
+.main h2{font-size:26px;font-weight:700;letter-spacing:-.015em}
+.main .head p{font-size:13.5px;color:var(--muted);margin-top:4px}
+.who{display:flex;align-items:center;gap:12px}
+.who .name{font-size:14px;font-weight:600;text-align:right}
+.who .role{font-size:12px;color:var(--muted);text-align:right}
+.cols{display:grid;grid-template-columns:1.9fr 1fr;gap:20px;align-items:start}
+.chart{padding:20px}
+.chart .head2{display:flex;justify-content:space-between;align-items:center}
+.chart h3,.sidecard h3{font-size:16px;font-weight:700}
+.range{display:flex;gap:4px;background:#edece4;border-radius:10px;padding:3px}
+.range div{font-size:12px;font-weight:600;color:var(--muted);padding:6px 12px;border-radius:8px}
+.range div.on{background:var(--surface);color:var(--green-800)}
+.sidecard{padding:20px}
+.bar-row{margin-top:16px}
+.bar-row .lab{display:flex;justify-content:space-between;font-size:13px}
+.bar-row .lab span{color:var(--muted)}
+.bar{height:8px;border-radius:99px;background:#edece4;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--green-700)}
+.bar i.amber{background:#d99a3d}.bar i.blue{background:#7d9bb8}.bar i.rose{background:#cf7a66}
+table{width:100%;border-collapse:collapse}
+th{font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);
+ text-align:left;padding:14px 20px 10px}
+td{font-size:13.5px;padding:13px 20px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+td b{font-weight:600}
+td.r,th.r{text-align:right}
+.foot{max-width:1280px;margin:56px auto 0;font-size:12px;color:var(--faint);line-height:1.7}
+@media(max-width:900px){.desktop{grid-template-columns:1fr}.side{display:none}.cols{grid-template-columns:1fr}}
+</style></head><body>
+
+<header class="page-head">
+ <div class="eyebrow">Glovera · Hi-fi mockups · English UI</div>
+ <h1>One calm system, five screens</h1>
+ <p class="sub">Built on your reference library: hierarchy through weight and colour, not size alone;
+ one primary action per screen; familiar patterns; generous white space; every state designed.
+ Sample data only — no app code changed.</p>
+ <div class="tokens">
+  <span class="token"><span class="sw" style="background:#1f382e"></span><b>Primary</b> #1F382E</span>
+  <span class="token"><span class="sw" style="background:#c7e08c"></span><b>Accent</b> #C7E08C</span>
+  <span class="token"><span class="sw" style="background:#f6f5f2;border:1px solid #ddd"></span><b>Background</b> #F6F5F2</span>
+  <span class="token"><b>Spacing</b> 4 · 8 · 12 · 16 · 24 · 32</span>
+  <span class="token"><b>Type</b> 11 · 12 · 13 · 14 · 16 · 20 · 28</span>
+  <span class="token"><b>Tap target</b> ≥ 44px</span>
+  <span class="token"><b>Radius</b> card 16 · control 12</span>
+ </div>
+</header>
+
+<div class="row">
+
+<!-- ============ DASHBOARD ============ -->
+<figure>
+ <div class="phone">
+  <div class="notch"><span>9:41</span><span>●●●○</span></div>
+  <div class="screen">
+   <div class="topbar">
+    <div class="wordmark">GLOVERA<small>SHOP MANAGEMENT</small></div>
+    <div class="avatar">M</div>
+   </div>
+   <div class="greet"><h2>Good evening, May</h2><p>Moon Cosmetics · Tuesday, 29 December</p></div>
+
+   <div class="panel">
+    <div class="label">Sales today</div>
+    <div class="big">371,000 <small>MMK</small></div>
+    <span class="delta">▲ 12.5% vs yesterday</span>
+    <div class="stats">
+     <div class="stat"><div class="v">14</div><div class="k">Orders</div></div>
+     <div class="stat"><div class="v">26,500</div><div class="k">Avg. order</div></div>
+     <div class="stat"><div class="v warn">3</div><div class="k">Low stock</div></div>
+    </div>
+   </div>
+
+   <div class="alert">
+    <svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 8v5M12 16.5v.5"/><path d="M10.3 3.9 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+    <p><b>2 payments to verify.</b> KBZPay slips are waiting for your review. <a href="#">Review now</a></p>
+   </div>
+
+   <div class="section"><h3>Recent orders</h3><a href="#">See all</a></div>
+   <div class="card list">
+    <div class="item"><div class="thumb t2">A</div>
+     <div class="main"><div class="name">Aye Chan Moe</div><div class="meta">ORD-20261229-000214 · 2 items</div></div>
+     <div><div class="amt">48,500</div><div style="margin-top:4px;text-align:right"><span class="chip amber">Verify slip</span></div></div></div>
+    <div class="item"><div class="thumb t3">T</div>
+     <div class="main"><div class="name">Thiri Nanda</div><div class="meta">ORD-20261229-000213 · 1 item · COD</div></div>
+     <div><div class="amt">32,000</div><div style="margin-top:4px;text-align:right"><span class="chip blue">Delivering</span></div></div></div>
+    <div class="item"><div class="thumb t1">K</div>
+     <div class="main"><div class="name">Khin Myat Noe</div><div class="meta">ORD-20261229-000212 · 3 items</div></div>
+     <div><div class="amt">96,000</div><div style="margin-top:4px;text-align:right"><span class="chip green">Completed</span></div></div></div>
+   </div>
+  </div>
+  <nav class="bottomnav">
+   <div class="tab active"><span class="pill"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/></svg></span>Home</div>
+   <div class="tab"><span class="pill"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>Products</div>
+   <div class="tab"><span class="badge">2</span><span class="pill"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 7h15l-1.5 9h-12Z"/><path d="M6 7 5 3H2M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm9 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/></svg></span>Orders</div>
+   <div class="tab"><span class="pill"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2"/><circle cx="12" cy="12" r="3.2"/></svg></span>Assistant</div>
+   <div class="tab"><span class="pill"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></span>More</div>
+  </nav>
+ </div>
+ <figcaption><div class="t">1 · Dashboard</div>
+ <p class="d">One summary panel instead of four identical KPI cards. Today's sales leads;
+ orders, average and low stock sit quietly underneath. The one thing needing action —
+ slip verification — is impossible to miss.</p>
+ <p class="cite">Dashboard pattern, Titled Sections (BOOK-05, Ch.2 p.78; Ch.4 p.238) ·
+ hierarchy by weight + colour (BOOK-04, pp.38–40) · Von Restorff, one standout (BOOK-02, Ch.8 p.93)</p></figcaption>
+</figure>
+
+<!-- ============ PRODUCTS ============ -->
+<figure>
+ <div class="phone">
+  <div class="notch"><span>9:41</span><span>●●●○</span></div>
+  <div class="screen">
+   <div class="topbar">
+    <div class="greet"><h2 style="font-size:22px">Products</h2><p>100 products · 3 low on stock</p></div>
+    <div class="iconbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+   </div>
+   <div class="search">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <span>Search name, brand or SKU</span>
+   </div>
+   <div class="chips">
+    <span class="fchip on">All</span><span class="fchip">Serums</span><span class="fchip">Cleansers</span>
+    <span class="fchip">Moisturizers</span><span class="fchip">Sunscreen</span>
+   </div>
+   <div class="card list">
+    <div class="item"><div class="thumb t2">S</div>
+     <div class="main"><div class="name">Some By Mi — AHA-BHA-PHA Toner</div>
+     <div class="meta">SRM-014 · <span class="stock ok">24 in stock</span></div></div>
+     <div class="amt">28,500</div></div>
+    <div class="item"><div class="thumb t3">C</div>
+     <div class="main"><div class="name">COSRX — Advanced Snail 96 Essence</div>
+     <div class="meta">SRM-021 · <span class="stock low">Only 3 left</span></div></div>
+     <div class="amt">42,000</div></div>
+    <div class="item"><div class="thumb t5">B</div>
+     <div class="main"><div class="name">Beauty of Joseon — Relief Sun SPF50+</div>
+     <div class="meta">SUN-008 · <span class="stock ok">41 in stock</span></div></div>
+     <div class="amt">31,500</div></div>
+    <div class="item"><div class="thumb t1">A</div>
+     <div class="main"><div class="name">Anua — Heartleaf 77% Toner</div>
+     <div class="meta">CLN-003 · <span class="stock ok">18 in stock</span></div></div>
+     <div class="amt">36,000</div></div>
+    <div class="item"><div class="thumb t4">R</div>
+     <div class="main"><div class="name">The Ordinary — Retinol 0.5% in Squalane</div>
+     <div class="meta">SRM-032 · <span class="stock out">Out of stock</span></div></div>
+     <div class="amt">24,500</div></div>
+    <div class="item"><div class="thumb t2">L</div>
+     <div class="main"><div class="name">Laneige — Water Sleeping Mask</div>
+     <div class="meta">MST-011 · <span class="stock ok">12 in stock</span></div></div>
+     <div class="amt">45,000</div></div>
+   </div>
+   <p style="font-size:12px;color:var(--faint);text-align:center">Prices in MMK · Tap a product to edit price, stock and photos</p>
+  </div>
+  <div class="fab"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add product</div>
+  <nav class="bottomnav">
+   <div class="tab"><span class="pill"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/></svg></span>Home</div>
+   <div class="tab active"><span class="pill"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>Products</div>
+   <div class="tab"><span class="badge">2</span><span class="pill"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 7h15l-1.5 9h-12Z"/><path d="M6 7 5 3H2M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm9 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/></svg></span>Orders</div>
+   <div class="tab"><span class="pill"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></span>Assistant</div>
+   <div class="tab"><span class="pill"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></span>More</div>
+  </nav>
+ </div>
+ <figcaption><div class="t">2 · Products</div>
+ <p class="d">Search first, category chips second, then a scannable list. Stock state is written
+ in words with colour — never colour alone. One clear way to add: the floating button.</p>
+ <p class="cite">Feature, Search, and Browse (BOOK-05, Ch.2 p.39) · don't rely on colour alone
+ (BOOK-04, p.166) · Fitts's Law, thumb-reach action (BOOK-02, Ch.2 p.15)</p></figcaption>
+</figure>
+
+<!-- ============ ORDERS ============ -->
+<figure>
+ <div class="phone">
+  <div class="notch"><span>9:41</span><span>●●●○</span></div>
+  <div class="screen">
+   <div class="greet"><h2 style="font-size:22px">Orders</h2><p>2 need your attention today</p></div>
+   <div class="seg"><div class="on">To verify · 2</div><div>Delivering · 5</div><div>All</div></div>
+
+   <div class="card order">
+    <div class="head"><span class="id">ORD-20261229-000214</span><span class="when">Today · 18:24</span></div>
+    <div class="who"><div class="avatar">A</div>
+     <div><div class="name">Aye Chan Moe</div><div class="meta">09 777 123 456 · Yangon</div></div>
+     <span class="chip amber" style="margin-left:auto">Verify slip</span></div>
+    <div class="lines">
+     <div class="line"><span>COSRX Snail 96 Essence × 1</span><b>42,000</b></div>
+     <div class="line"><span>Delivery</span><b>3,000</b></div>
+    </div>
+    <div class="slip">
+     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="m5 19 5-5 3 3 3-3 3 3"/></svg>
+     <span><b>KBZPay slip attached</b> · 45,000 MMK</span>
+     <a href="#" style="margin-left:auto;color:var(--green-700);font-weight:700;text-decoration:none">View</a>
+    </div>
+    <div class="total"><span class="k">Total to collect</span><span class="v">45,000 MMK</span></div>
+    <div class="actions"><div class="btn ghost">Reject</div><div class="btn primary">Confirm order</div></div>
+   </div>
+
+   <div class="card order">
+    <div class="head"><span class="id">ORD-20261229-000209</span><span class="when">Today · 15:02</span></div>
+    <div class="who"><div class="avatar" style="background:#e9dfd2">N</div>
+     <div><div class="name">Nandar Win</div><div class="meta">09 425 888 210 · Mandalay</div></div>
+     <span class="chip amber" style="margin-left:auto">Verify slip</span></div>
+    <div class="lines">
+     <div class="line"><span>Beauty of Joseon Relief Sun × 2</span><b>63,000</b></div>
+     <div class="line"><span>Delivery</span><b>4,500</b></div>
+    </div>
+    <div class="total"><span class="k">Total to collect</span><span class="v">67,500 MMK</span></div>
+    <div class="actions"><div class="btn ghost">Reject</div><div class="btn primary">Confirm order</div></div>
+   </div>
+  </div>
+  <nav class="bottomnav">
+   <div class="tab"><span class="pill"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/></svg></span>Home</div>
+   <div class="tab"><span class="pill"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>Products</div>
+   <div class="tab active"><span class="badge">2</span><span class="pill"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 7h15l-1.5 9h-12Z"/><path d="M6 7 5 3H2M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm9 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/></svg></span>Orders</div>
+   <div class="tab"><span class="pill"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></span>Assistant</div>
+   <div class="tab"><span class="pill"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></span>More</div>
+  </nav>
+ </div>
+ <figcaption><div class="t">3 · Orders</div>
+ <p class="d">Work queue, not a report. The tab that needs action comes first with its count.
+ Each card carries everything needed to decide — customer, items, slip, total — so confirming
+ never requires opening another screen.</p>
+ <p class="cite">Mindless choices (BOOK-01, Ch.4 p.42) · knowledge in the world (BOOK-03, Ch.3 p.109) ·
+ Prominent Done Button (BOOK-05, Ch.8 p.396)</p></figcaption>
+</figure>
+
+<!-- ============ STOREFRONT ============ -->
+<figure>
+ <div class="phone">
+  <div class="notch"><span>9:41</span><span>●●●○</span></div>
+  <div class="screen">
+   <div class="topbar">
+    <div class="shophead"><div class="name">Moon Cosmetics</div>
+    <div class="tag">Korean skincare · Yangon · COD available</div></div>
+    <div class="iconbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 7h15l-1.5 9h-12Z"/><path d="M6 7 5 3H2"/></svg></div>
+   </div>
+   <div class="search">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <span>Search “vitamin C serum”</span>
+   </div>
+   <div class="hero">
+    <div><div class="k">This week</div><div class="t">Sunscreen essentials for dry season</div>
+    <span class="btn lime">Shop sunscreen</span></div>
+    <div class="disc"><b>−15%</b><span>selected</span></div>
+   </div>
+   <div class="chips">
+    <span class="fchip on">All</span><span class="fchip">Serums</span><span class="fchip">Cleansers</span>
+    <span class="fchip">Moisturizers</span><span class="fchip">Makeup</span>
+   </div>
+   <div class="grid">
+    <div class="pcard"><div class="img t2"><span class="glyph">C</span></div>
+     <div class="body"><div class="brand">COSRX</div>
+     <div class="name">Advanced Snail 96 Essence</div>
+     <div class="price">42,000 <small>MMK</small></div>
+     <div class="add">Add to cart</div></div></div>
+    <div class="pcard"><div class="img t5"><span class="glyph">B</span></div>
+     <div class="body"><div class="brand">Beauty of Joseon</div>
+     <div class="name">Relief Sun SPF50+ PA++++</div>
+     <div class="price">31,500 <small>MMK</small></div>
+     <div class="add">Add to cart</div></div></div>
+    <div class="pcard"><div class="img t3"><span class="glyph">A</span></div>
+     <div class="body"><div class="brand">Anua</div>
+     <div class="name">Heartleaf 77% Soothing Toner</div>
+     <div class="price">36,000 <small>MMK</small></div>
+     <div class="add">Add to cart</div></div></div>
+    <div class="pcard"><div class="img t4"><span class="glyph">R</span>
+     <div class="soldout"><span class="chip rose">Sold out</span></div></div>
+     <div class="body"><div class="brand">The Ordinary</div>
+     <div class="name">Retinol 0.5% in Squalane</div>
+     <div class="price">24,500 <small>MMK</small></div>
+     <div class="add off">Notify me</div></div></div>
+   </div>
+  </div>
+  <div class="cartbar">
+   <div class="l"><b>2 items · 73,500 MMK</b>Delivery calculated at checkout</div>
+   <div class="r">View cart →</div>
+  </div>
+ </div>
+ <figcaption><div class="t">4 · Storefront</div>
+ <p class="d">Answers in five seconds: whose shop, what it sells, where to start. Equal cards,
+ equal heights, one action each. Sold-out items stay visible with a next step instead of vanishing.</p>
+ <p class="cite">Home page answers fast (BOOK-01, Ch.7 p.84) · Grid of Equals (BOOK-05, Ch.4 p.235) ·
+ empty/sold-out state with next action (BOOK-04, p.234)</p></figcaption>
+</figure>
+
+<!-- ============ LOGIN ============ -->
+<figure>
+ <div class="phone">
+  <div class="notch"><span>9:41</span><span>●●●○</span></div>
+  <div class="screen login">
+   <div class="mark">G</div>
+   <h2>Welcome back</h2>
+   <p class="sub2">Sign in to manage your shop — orders, products and customers in one place.</p>
+
+   <div class="field"><label>Email</label>
+    <div class="input"><span>may@mooncosmetics.shop</span></div></div>
+
+   <div class="field"><label>Password</label>
+    <div class="input focus"><span>••••••••••</span>
+     <svg class="eye" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/></svg></div>
+    <div class="hint">Use the password you set for Glovera.</div></div>
+
+   <div class="forgot">Forgot password?</div>
+   <div class="btn primary">Sign in</div>
+   <p class="alt">New to Glovera? <b>Create your shop</b></p>
+  </div>
+ </div>
+ <figcaption><div class="t">5 · Login</div>
+ <p class="d">One column, labels above fields, visible focus ring, hint that stays put instead of
+ disappearing placeholder text. Nothing competes with the single primary button.</p>
+ <p class="cite">Top-aligned labels (BOOK-05, Ch.10 p.472) · Input Hints (BOOK-05, Ch.10 p.489) ·
+ omit needless words (BOOK-01, Ch.5 p.48)</p></figcaption>
+</figure>
+</div>
+
+<!-- ============ STATES ============ -->
+<section class="states">
+ <div class="eyebrow">Interaction states</div>
+ <h2 style="margin-top:8px">Every state, designed</h2>
+ <div class="grid2">
+  <div class="state"><div class="k">Loading</div><div class="body">
+   <div class="skel" style="width:55%"></div>
+   <div class="skel" style="width:85%;margin-top:10px"></div>
+   <div class="skel" style="width:70%;margin-top:10px"></div>
+   <p style="font-size:12.5px;color:var(--muted);margin-top:14px">Skeleton keeps layout stable while data loads.</p></div></div>
+  <div class="state"><div class="k">Empty</div><div class="body"><div class="empty">
+   <div class="ring"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></div>
+   <p><b style="color:var(--ink)">No products yet</b><br>Add your first product, or pick from the shared catalog.</p>
+   <div class="btn primary" style="height:44px;font-size:14px;margin-top:14px">Add product</div>
+  </div></div></div>
+  <div class="state"><div class="k">Success</div><div class="body">
+   <div class="toast"><b>✓</b><span>Order confirmed. The customer has been notified.</span></div>
+   <p style="font-size:12.5px;color:var(--muted);margin-top:14px">Immediate feedback, then it gets out of the way.</p></div></div>
+  <div class="state"><div class="k">Error</div><div class="body">
+   <div class="errbox"><span><b>Payment slip couldn't be uploaded.</b> Check your connection and try again — your order details are saved.</span></div>
+   <p style="font-size:12.5px;color:var(--muted);margin-top:14px">Says what happened and how to recover. Never blames the user.</p></div></div>
+  <div class="state"><div class="k">Disabled</div><div class="body">
+   <div class="btn disabled">Confirm order</div>
+   <p style="font-size:12.5px;color:var(--muted);margin-top:14px">Disabled until a slip is viewed — with the reason shown beside it in the real UI.</p></div></div>
+  <div class="state"><div class="k">In progress</div><div class="body">
+   <div class="btn primary" style="gap:10px"><span class="spin"></span>Saving product…</div>
+   <p style="font-size:12.5px;color:var(--muted);margin-top:14px">Feedback within ~400ms; the button can't be double-tapped.</p></div></div>
+ </div>
+</section>
+
+<!-- ============ DESKTOP ============ -->
+<section class="desktop-wrap">
+ <div class="eyebrow">Desktop · 1280px</div>
+ <h2 style="font-size:20px;font-weight:700;margin:8px 0 20px">Dashboard — same system, more room</h2>
+ <div class="desktop">
+  <aside class="side">
+   <div class="wordmark">GLOVERA<small>SHOP MANAGEMENT</small></div>
+   <nav class="nav">
+    <div class="cap">Workspace</div>
+    <a class="on" href="#"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/></svg>Overview</a>
+    <a href="#"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>Products</a>
+    <a href="#"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>Inventory</a>
+    <a href="#"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 7h15l-1.5 9h-12Z"/><path d="M6 7 5 3H2"/></svg>Orders<span class="n">2</span></a>
+    <a href="#"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5M16 5.2a3.5 3.5 0 0 1 0 6.3M18.5 15.4c1.6.7 2.7 2.2 3.1 4.6"/></svg>Customers</a>
+    <a href="#"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>AI Assistant</a>
+    <div class="cap">Manage</div>
+    <a href="#"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg>Shop settings</a>
+    <a href="#"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m3 8 4.5 4L12 5l4.5 7L21 8l-1.8 10H4.8Z"/></svg>Subscription</a>
+   </nav>
+   <div class="plan"><div class="k">GROWTH PLAN</div>
+    <p>Your shop is growing.</p><a href="#">Manage plan →</a></div>
+  </aside>
+
+  <div class="main">
+   <div class="head">
+    <div><h2>Good evening, May</h2><p>Moon Cosmetics · Tuesday, 29 December</p></div>
+    <div class="who"><div><div class="name">Moon Cosmetics</div><div class="role">Shop owner</div></div>
+     <div class="avatar">M</div></div>
+   </div>
+
+   <div class="panel" style="display:grid;grid-template-columns:1.2fr 2fr;align-items:center;gap:32px">
+    <div><div class="label">Sales today</div>
+     <div class="big">371,000 <small>MMK</small></div>
+     <span class="delta">▲ 12.5% vs yesterday</span></div>
+    <div class="stats" style="border-top:0;padding-top:0;margin-top:0">
+     <div class="stat"><div class="v">14</div><div class="k">Orders today</div></div>
+     <div class="stat"><div class="v">26,500</div><div class="k">Avg. order value</div></div>
+     <div class="stat"><div class="v warn">3 items</div><div class="k">Low stock</div></div>
+    </div>
+   </div>
+
+   <div class="cols">
+    <div class="card chart">
+     <div class="head2"><h3>Sales overview</h3>
+      <div class="range"><div>7D</div><div class="on">30D</div><div>90D</div><div>12M</div></div></div>
+     <svg viewBox="0 0 560 200" style="width:100%;margin-top:16px" role="img" aria-label="Sales trending upward over the last 30 days">
+      <defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+       <stop offset="0" stop-color="#2e5a44" stop-opacity=".28"/>
+       <stop offset="1" stop-color="#2e5a44" stop-opacity="0"/></linearGradient></defs>
+      <g stroke="#e7e5dc"><line x1="0" y1="50" x2="560" y2="50"/><line x1="0" y1="100" x2="560" y2="100"/><line x1="0" y1="150" x2="560" y2="150"/></g>
+      <path d="M0 168 C60 160 90 138 140 142 S230 118 290 104 S410 84 470 58 S540 40 560 34 L560 200 L0 200 Z" fill="url(#fill)"/>
+      <path d="M0 168 C60 160 90 138 140 142 S230 118 290 104 S410 84 470 58 S540 40 560 34" fill="none" stroke="#1f382e" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="470" cy="58" r="5" fill="#1f382e" stroke="#fffffb" stroke-width="2"/>
+     </svg>
+     <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--faint)">
+      <span>1 Dec</span><span>8 Dec</span><span>15 Dec</span><span>22 Dec</span><span>29 Dec</span></div>
+    </div>
+
+    <div class="card sidecard"><h3>Order status</h3>
+     <div class="bar-row"><div class="lab"><span>To verify</span><b>2</b></div>
+      <div class="bar"><i class="amber" style="width:14%"></i></div></div>
+     <div class="bar-row"><div class="lab"><span>Delivering</span><b>5</b></div>
+      <div class="bar"><i class="blue" style="width:36%"></i></div></div>
+     <div class="bar-row"><div class="lab"><span>Completed</span><b>7</b></div>
+      <div class="bar"><i style="width:50%"></i></div></div>
+     <div class="bar-row"><div class="lab"><span>Cancelled</span><b>1</b></div>
+      <div class="bar"><i class="rose" style="width:7%"></i></div></div>
+     <div class="alert" style="margin-top:20px">
+      <svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 8v5M12 16.5v.5"/><path d="M10.3 3.9 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+      <p><b>Low stock:</b> COSRX Snail 96 — 3 left. <a href="#">Restock</a></p></div>
+    </div>
+   </div>
+
+   <div class="card" style="padding-bottom:8px">
+    <div class="section" style="padding:20px 20px 0"><h3>Recent orders</h3><a href="#">See all orders</a></div>
+    <table>
+     <tr><th>Order</th><th>Customer</th><th>Payment</th><th>Status</th><th class="r">Total (MMK)</th></tr>
+     <tr><td><b>ORD-20261229-000214</b></td><td>Aye Chan Moe</td><td>KBZPay slip</td>
+      <td><span class="chip amber">Verify slip</span></td><td class="r"><b>45,000</b></td></tr>
+     <tr><td><b>ORD-20261229-000213</b></td><td>Thiri Nanda</td><td>Cash on delivery</td>
+      <td><span class="chip blue">Delivering</span></td><td class="r"><b>35,000</b></td></tr>
+     <tr><td><b>ORD-20261229-000212</b></td><td>Khin Myat Noe</td><td>WavePay slip</td>
+      <td><span class="chip green">Completed</span></td><td class="r"><b>99,000</b></td></tr>
+     <tr><td><b>ORD-20261229-000211</b></td><td>Su Myat Aung</td><td>Cash on delivery</td>
+      <td><span class="chip rose">Cancelled</span></td><td class="r"><b>28,500</b></td></tr>
+    </table>
+   </div>
+  </div>
+ </div>
+ <p style="font-size:12px;color:var(--faint);margin-top:14px;line-height:1.6">
+  Persistent navigation with “you are here” (BOOK-01, Ch.6 p.54) · Visual Framework across screens
+  (BOOK-05, Ch.4 p.228) · status shown by label + colour, never colour alone (BOOK-04, p.166).</p>
+</section>
+
+<p class="foot">Glovera hi-fi mockups · 2026-12-29 · English UI per owner direction · sample data ·
+design system #1F382E / #F6F5F2 / lime · principles cited from Bernard's UI/UX Reference Knowledge Base
+(Krug, Yablonski, Norman, Wathan &amp; Schoger, Tidwell). Mockup only — no app code changed, nothing deployed.</p>
+
+</body></html>

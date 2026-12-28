@@ -166,8 +166,8 @@ function OrderList({ shopId, shop }) {
             onClick={() => setStatus(value)}
             className={
               status === value
-                ? 'min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full bg-primary px-4 py-2 text-meta font-medium text-on-primary'
-                : 'min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-meta text-muted'
+                ? 'min-h-12 shrink-0 snap-start whitespace-nowrap rounded-full bg-primary px-4 py-2 text-meta font-medium text-on-primary'
+                : 'min-h-12 shrink-0 snap-start whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-meta text-muted'
             }
           >
             {t(label)}
@@ -186,7 +186,7 @@ function OrderList({ shopId, shop }) {
               <li key={o.id}>
                 <Link
                   to={`/shops/${shopId}/orders/${o.id}`}
-                  className="flex min-h-11 items-center gap-3 py-3.5 sm:gap-3"
+                  className="flex min-h-12 items-center gap-3 py-3.5 sm:gap-3"
                 >
                   <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-control bg-tint text-primary min-[420px]:inline-flex">
                     <IconBag className="h-5 w-5" />
@@ -281,7 +281,7 @@ export function Orders() {
   const countBy = (st) => allOrders.filter((o) => o.status === st).length;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader title={t('အော်ဒါများ')} subtitle={t('အော်ဒါ စာရင်းနဲ့ ငွေပေးချေမှု')} />
       <KpiGrid cols={3}>
         <KpiCard label={t('ငွေလွှဲ စစ်ဆေးဆဲ')}
@@ -442,7 +442,7 @@ export function OrderDetail() {
   ));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <Link to={`/shops/${shopId}/orders`}
         className="inline-flex items-center gap-1 text-sm font-medium text-brand">
         <IconChevronRight className="h-4 w-4 rotate-180" />
@@ -619,7 +619,7 @@ export function OrderDetail() {
             <div className="mb-3 flex items-center justify-between">
               <h3 className={sectionTitleCls}>{t('ငွေလွှဲ slip')}</h3>
               <button type="button" aria-label={t('ပိတ်မယ်')} onClick={() => setShowSlip(false)}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted hover:bg-background">
+                className="flex h-12 w-11 shrink-0 items-center justify-center rounded-control text-muted hover:bg-background">
                 <IconX className="h-5 w-5" />
               </button>
             </div>

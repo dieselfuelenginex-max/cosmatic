@@ -124,7 +124,7 @@ export default function PlatformLayout() {
       <MfaChallengeModal />
       <header className="mb-5">
         <div className="flex items-center justify-between gap-2">
-          <Link to="/shops" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand">
+          <Link to="/shops" className="inline-flex min-h-12 items-center gap-1 text-sm font-medium text-brand">
             <IconChevronRight className="h-4 w-4 rotate-180" />
             {t('ဆိုင်များ')}
           </Link>
@@ -154,8 +154,8 @@ export default function PlatformLayout() {
                 to={path ? `/platform/${path}` : '/platform'}
                 end={path === ''}
                 className={({ isActive }) => (isActive
-                  ? 'inline-flex min-h-11 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-meta font-medium text-on-primary'
-                  : 'inline-flex min-h-11 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-meta text-muted')}
+                  ? 'inline-flex min-h-12 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-meta font-medium text-on-primary'
+                  : 'inline-flex min-h-12 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-meta text-muted')}
               >
                 <Icon className="h-4 w-4" />
                 {t(label)}
@@ -191,7 +191,7 @@ export function PlatformOverview() {
   const rest = entries.filter(([key]) => !known.some(([k]) => k === key));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader title={t('အကျဉ်း')} subtitle={t('Platform အခြေအနေ')} />
       {entries.length === 0 && <Empty text={t('အချက်အလက် မရှိသေးပါ')} />}
       {known.length > 0 && (
@@ -229,7 +229,7 @@ export function PlatformShops() {
       .toLowerCase().includes(search.trim().toLowerCase()));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader title={t('ဆိုင်များ')} subtitle={t('ဆိုင် အခြေအနေ စီမံမယ်')} />
       <input className={inputCls} placeholder={t('ဆိုင် ရှာမယ်…')} value={search}
         onChange={(e) => setSearch(e.target.value)} />
@@ -343,7 +343,7 @@ function CatalogKind({ kind }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <section className={cardCls}>
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
@@ -537,14 +537,14 @@ export function PlatformCatalog() {
   const { t } = useI18n();
   const [kind, setKind] = useState('categories');
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader title="Catalog" subtitle={t('အလယ်ပစ္စည်းစာရင်း စီမံမယ်')} />
       <div className="flex flex-wrap gap-2">
         {CATALOG_KINDS.map(([value, label]) => (
           <button key={value} type="button" onClick={() => setKind(value)}
             className={kind === value
-              ? 'min-h-11 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-meta font-medium text-on-primary'
-              : 'min-h-11 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-meta text-muted'}>
+              ? 'min-h-12 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-meta font-medium text-on-primary'
+              : 'min-h-12 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-meta text-muted'}>
             {t(label)}
           </button>
         ))}
@@ -591,7 +591,7 @@ export function PlatformPlans() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader title={t('Plan များ')} subtitle={t('Subscription plan များ စီမံမယ်')} />
       <section className={cardCls}>
         {loading && <Loading />}
@@ -713,7 +713,7 @@ export function PlatformSubscriptions() {
   const subs = asList(data?.subs, 'subscriptions');
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader title={t('Subscription များ')} subtitle={t('ဆိုင်တိုင်းရဲ့ subscription')} />
       <section className={cardCls}>
         {loading && <Loading />}
@@ -789,7 +789,7 @@ export function PlatformInvoices() {
   const setPayField = (k) => (e) => setPay((f) => ({ ...f, [k]: e.target.value }));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader title={t('Invoice များ')} subtitle={t('Subscription invoice နဲ့ ငွေပေးချေမှု')} />
       <section className={cardCls}>
         {loading && <Loading />}
@@ -936,7 +936,7 @@ export function PlatformAudit() {
     JSON.stringify(log).toLowerCase().includes(search.trim().toLowerCase()));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader title={t('Audit မှတ်တမ်း')} subtitle={t('Platform လုပ်ဆောင်ချက်များ')} />
       <input className={inputCls} placeholder={t('ရှာမယ်…')} value={search}
         onChange={(e) => setSearch(e.target.value)} />
@@ -1037,7 +1037,7 @@ export function PlatformMfa() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader title="MFA" subtitle={t('Authenticator app ဖြင့် နှစ်ဆင့် အတည်ပြုမှု')} />
       <section className={cardCls}>
         <h2 className={`mb-3 flex items-center gap-2 ${sectionTitleCls}`}>

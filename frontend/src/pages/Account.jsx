@@ -7,7 +7,7 @@ import { HeaderControls } from '../lib/theme.jsx';
 import { asList, fmtDateTime, pick } from '../lib/shape.js';
 import { IconChevronRight, IconKey, IconLogout, IconShield, IconUser } from '../components/icons.jsx';
 import {
-  Empty, ErrorBox, Field, Loading, PageHeader, SubmitFeedback,
+  Empty, ErrorBox, Field, Loading, PageHeader, ProfileCard, SubmitFeedback,
   btnCls, btnGhostCls, cardCls, chipCls, inputCls, sectionTitleCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
 
@@ -57,10 +57,10 @@ export default function Account() {
   const sessionList = asList(sessions.data, 'sessions');
 
   return (
-    <main className="mx-auto w-full max-w-2xl space-y-4 px-4 sm:px-5 py-6 lg:px-10">
+    <main className="mx-auto w-full max-w-2xl space-y-5 px-4 sm:px-5 py-6 lg:px-10">
       <header>
         <div className="flex items-center justify-between gap-2">
-          <Link to="/shops" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand">
+          <Link to="/shops" className="inline-flex min-h-12 items-center gap-1 text-sm font-medium text-brand">
             <IconChevronRight className="h-4 w-4 rotate-180" />
             {t('ဆိုင်များ')}
           </Link>
@@ -79,6 +79,14 @@ export default function Account() {
         </div>
         </div>
       </header>
+
+      <ProfileCard
+        name={user.displayName || user.email}
+        email={user.email}
+        phone={user.phone}
+        roleLabel={isPlatformAdmin ? 'Platform admin' : t('ပိုင်ရှင်')}
+        planLabel={user.emailVerified ? t('အတည်ပြုပြီး') : t('အတည်မပြုရသေး')}
+      />
 
       {isPlatformAdmin && (
         <Link to="/platform" className={`${cardCls} flex min-h-12 items-center gap-3 hover:border-brand/40`}>

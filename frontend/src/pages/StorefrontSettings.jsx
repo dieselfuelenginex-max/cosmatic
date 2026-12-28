@@ -83,7 +83,7 @@ export default function StorefrontSettings() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader
         title={t('ဆိုင် လင့်ခ် နဲ့ ငွေလွှဲ')}
         subtitle={t('ဝယ်သူတွေ ဝင်ကြည့်ပြီး အော်ဒါတင်နိုင်တဲ့ ဆိုင်စာမျက်နှာ')}
@@ -115,7 +115,7 @@ export default function StorefrontSettings() {
         </div>
       </section>
 
-      <form className="space-y-4" onSubmit={submit}>
+      <form className="space-y-5" onSubmit={submit}>
         <section className={cardCls}>
           <h2 className={sectionTitleCls}>{t('Slug ပြောင်းမယ်')}</h2>
           <div className="mt-3">

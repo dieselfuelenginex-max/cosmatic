@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="my"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GLOVERA Wireframes — 2026-12-29</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#F6F5F2;color:#1C2B23;margin:0;padding:20px}
+h1{font-size:22px}h2{font-size:17px;margin:28px 0 10px}
+.row{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:300px;border:2px solid #1F382E;border-radius:24px;background:#fff;padding:14px;box-sizing:border-box}
+.desk{width:560px;max-width:100%;border:2px solid #1F382E;border-radius:12px;background:#fff;padding:0;overflow:hidden;box-sizing:border-box}
+.box{border:1.5px dashed #7A857C;border-radius:10px;padding:10px;margin:8px 0;text-align:center;color:#44524a;font-size:14px}
+.solid{background:#1F382E;color:#fff;border:none;font-weight:600}
+.tint{background:#E8F0E0;border-color:#1F382E}
+.warn{background:#F5E3CE}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.nav{display:flex;justify-content:space-around;border-top:1.5px solid #E7E5DC;padding-top:8px;font-size:13px}
+.badge{background:#C0392B;color:#fff;border-radius:99px;padding:0 6px;font-size:11px}
+.side{width:140px;background:#FFFFFB;border-right:1.5px solid #E7E5DC;padding:12px;font-size:14px}
+.main{flex:1;padding:14px}
+.flex{display:flex}
+small{color:#7A857C}
+</style></head><body>
+<h1>GLOVERA Wireframe Mockup <small>2026-12-29 · low-fi · code မပြင်ထားဘူး</small></h1>
+
+<h2>၁။ Dashboard — Mobile / Desktop</h2>
+<div class="row">
+<div class="phone">
+ <div class="box">GLOVERA &nbsp; [EN|မြန်မာ] ◐</div>
+ <p><b>မင်္ဂလာပါ, Moon ဆိုင်</b></p>
+ <div class="box solid">ဒီနေ့ အရောင်း<br><span style="font-size:22px">371,000 ကျပ်</span><br><small style="color:#C7E08C">အော်ဒါ ၂ · ပျမ်းမျှ 185,500</small></div>
+ <div class="box warn">⚠ Stock နည်းနေတယ် — ၁ ခု [ကြည့်မယ်]</div>
+ <div class="box">နောက်ဆုံး အော်ဒါများ<br>ORD-… · 45,000 ကျပ် · စောင့်ဆိုင်း</div>
+ <div class="nav"><span><b>ပင်မ</b></span><span>အော်ဒါ <span class="badge">2</span></span><span>ပစ္စည်း</span><span>ငွေစာရင်း</span><span>နောက်ထပ်</span></div>
+</div>
+<div class="desk"><div class="flex">
+ <div class="side"><b>GLOVERA</b><br><br>နေ့စဉ်အလုပ်<br>· ပင်မ<br>· အော်ဒါ <span class="badge">2</span><br>· ပစ္စည်း<br><br>ဆိုင်စီမံ<br>· Stock<br>· ဖောက်သည်<br>· ငွေစာရင်း<br>· AI အကူ<br><br>ဆက်တင်<br>· ဆိုင် link<br>· အဖွဲ့ဝင် · Plan</div>
+ <div class="main"><b>မင်္ဂလာပါ</b> <small>avatar ▾</small>
+  <div class="grid4"><div class="box">အရောင်း</div><div class="box">အော်ဒါ</div><div class="box">ပျမ်းမျှ</div><div class="box warn">Stock နည်း</div></div>
+  <div class="grid2"><div class="box" style="height:90px">အရောင်း chart</div><div class="box" style="height:90px">အော်ဒါ အခြေအနေ</div></div>
+  <div class="grid2"><div class="box">နောက်ဆုံး အော်ဒါ</div><div class="box warn">Stock alert</div></div>
+ </div></div></div>
+</div>
+
+<h2>၂။ Products — ပစ္စည်းများ</h2>
+<div class="row"><div class="phone">
+ <div class="box">🔍 ရှာရန်…</div>
+ <div class="box solid">+ ပစ္စည်း ထည့်မယ်</div>
+ <p><small>[အားလုံး] [Serum] [Cleanser] [Sunscreen] →</small></p>
+ <div class="grid2">
+  <div class="box">ပုံ<br><b>Serum A</b><br>25,000 ကျပ်<br>● stock ရှိ</div>
+  <div class="box">ပုံ<br><b>Cream B</b><br>18,000 ကျပ်<br>● stock ကုန်</div>
+ </div>
+ <div class="box tint">Empty state: ပစ္စည်း မရှိသေးဘူး —<br>central catalog က ရွေးပါ [+]</div>
+</div></div>
+
+<h2>၃။ Orders — အော်ဒါများ</h2>
+<div class="row"><div class="phone">
+ <p><small><b>[စောင့်ဆိုင်း•]</b> [အတည်ပြု] [ပို့ဆောင်နေ] [ပြီးဆုံး]</small></p>
+ <div class="box" style="text-align:left">ORD-20261229-000001<br><b>ဖောက်သည်အမည်</b> · 45,000 ကျပ်<br>KBZPay · slip ပါတယ်<br><span class="box solid" style="display:block">ကြည့်ပြီး အတည်ပြုမယ်</span></div>
+ <div class="box" style="text-align:left">ORD-… · COD · 30,000 ကျပ်</div>
+</div></div>
+
+<h2>၄။ Storefront — ဆိုင် (glovera.app/s/moon)</h2>
+<div class="row"><div class="phone">
+ <div class="box"><b>Moon ဆိုင်</b> &nbsp; 🧺 ခြင်း <span class="badge">2</span></div>
+ <div class="box">🔍 ပစ္စည်း ရှာရန်…</div>
+ <p><small>[အားလုံး] [Serum] [Makeup] →</small></p>
+ <div class="grid2">
+  <div class="box">ပုံ<br><b>Serum A</b><br>25,000 ကျပ်<br><span class="box solid" style="display:block">ခြင်းထဲ ထည့်မယ်</span></div>
+  <div class="box">ပုံ<br><b>Cream B</b><br>18,000 ကျပ်<br><span class="box solid" style="display:block">ခြင်းထဲ ထည့်မယ်</span></div>
+ </div>
+ <div class="box tint">💬 AI အကူ (floating)</div>
+</div></div>
+
+<h2>၅။ Login — အကောင့် ဝင်ရန်</h2>
+<div class="row"><div class="phone">
+ <p style="text-align:right"><small>[EN|မြန်မာ] ◐</small></p>
+ <p style="text-align:center"><b style="font-size:20px;color:#1F382E">GLOVERA</b></p>
+ <div class="box" style="text-align:left">Email<br>[______________]</div>
+ <div class="box" style="text-align:left">Password<br>[______________]</div>
+ <div class="box solid">ဝင်မယ်</div>
+ <p style="text-align:center"><small>password မေ့သွားလား · အကောင့် မရှိသေးဘူးလား</small></p>
+</div></div>
+
+<p><small>အသေးစိတ်: IA-AND-WIREFRAMES-2026-12-29.md · approval စောင့်နေတယ်</small></p>
+</body></html>

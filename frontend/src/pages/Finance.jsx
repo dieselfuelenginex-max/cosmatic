@@ -132,7 +132,7 @@ export default function Finance() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader title={t('ငွေစာရင်း')} subtitle={t('ဝင်ငွေ / ထွက်ငွေ မှတ်တမ်း')} />
       {data && (
         <KpiGrid cols={3}>

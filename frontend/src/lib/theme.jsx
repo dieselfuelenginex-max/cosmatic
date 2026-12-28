@@ -54,7 +54,7 @@ export function ThemeToggle({ className = '' }) {
       aria-pressed={dark}
       aria-label={t(dark ? 'အလင်း theme' : 'အမှောင် theme')}
       title={t(dark ? 'အလင်း theme' : 'အမှောင် theme')}
-      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:bg-background ${className}`}
+      className={`inline-flex h-12 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:bg-background ${className}`}
     >
       {dark ? <IconSun className="h-5 w-5" /> : <IconMoon className="h-5 w-5" />}
     </button>

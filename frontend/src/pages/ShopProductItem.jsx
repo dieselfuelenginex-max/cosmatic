@@ -3,7 +3,7 @@ import { api } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { formatMinor, minorToMajorInput, parseMajorToMinor } from '../lib/money.js';
 import {
-  Empty, Field, Loading, SubmitFeedback,
+  BottomSheet, Empty, Field, Loading, SubmitFeedback,
   btnCls, btnGhostCls, chipCls, inputCls, useSubmit,
 } from '../components/ui.jsx';
 import {
@@ -346,6 +346,7 @@ export function ShopProductItem({
   const { t } = useI18n();
   const [published, setPublished] = useState(() => isPublished(product));
   const [imagesOpen, setImagesOpen] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const { busy, error, done, run } = useSubmit();
 
@@ -392,7 +393,10 @@ export function ShopProductItem({
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 break-words font-medium text-ink">{name}</p>
+          <button type="button" onClick={() => setDetailOpen(true)}
+            className="block min-h-12 w-full text-left" aria-haspopup="dialog">
+            <span className="line-clamp-2 break-words font-medium leading-relaxed text-ink">{name}</span>
+          </button>
           <p className="mt-2 flex flex-wrap items-center gap-2">
             <BrandCategoryChips product={product}
               categoryLabel={categoryName(product)
@@ -478,6 +482,21 @@ export function ShopProductItem({
           )}
         </div>
       ))}
+      <BottomSheet open={detailOpen} title={name} onClose={() => setDetailOpen(false)}>
+        {image && <img src={image} alt="" className="mb-4 aspect-square w-full rounded-card object-cover" />}
+        <dl className="divide-y divide-line text-sm">
+          <div className="flex justify-between gap-3 py-3"><dt className="text-muted">{t('ဈေးနှုန်း')}</dt>
+            <dd className="font-semibold text-ink">{formatMinor(productPriceMinor(product), currency)}</dd></div>
+          <div className="flex justify-between gap-3 py-3"><dt className="text-muted">Stock</dt>
+            <dd className="font-semibold text-ink">{stock ?? 0}</dd></div>
+          <div className="flex justify-between gap-3 py-3"><dt className="text-muted">{t('အခြေအနေ')}</dt>
+            <dd className="font-semibold text-ink">{soldOut ? t('Stock ကုန်') : t('ရောင်းချနေ')}</dd></div>
+          {variants.length > 0 && (
+            <div className="py-3"><dt className="text-muted">Variants</dt>
+              <dd className="mt-1 text-ink">{variants.map((v) => v.name || v.variant_name || v.sku || v.id).join(', ')}</dd></div>
+          )}
+        </dl>
+      </BottomSheet>
     </div>
   );
 }

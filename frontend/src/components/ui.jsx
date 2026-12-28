@@ -19,7 +19,14 @@ export function useLoad(loader, deps = []) {
 
 export function Loading() {
   const { t } = useI18n();
-  return <p className="py-8 text-center text-muted">{t('ခဏစောင့်ပါ…')}</p>;
+  return (
+    <div role="status" aria-label={t('ခဏစောင့်ပါ…')} className="space-y-3 py-4">
+      <div className="h-24 animate-pulse rounded-card bg-line/50" />
+      <div className="h-16 animate-pulse rounded-card bg-line/40" />
+      <div className="h-16 animate-pulse rounded-card bg-line/30" />
+      <p className="pt-1 text-center text-sm text-muted">{t('ခဏစောင့်ပါ…')}</p>
+    </div>
+  );
 }
 
 export function ErrorBox({ error, onRetry }) {
@@ -29,7 +36,7 @@ export function ErrorBox({ error, onRetry }) {
       <p>{error?.message || t('အမှားဖြစ်သွားတယ်')}</p>
       {onRetry && (
         <button onClick={onRetry}
-          className="mt-2 inline-flex h-11 items-center rounded-control bg-primary px-4 text-sm font-medium text-on-primary">
+          className="mt-2 inline-flex h-12 items-center rounded-control bg-primary px-4 text-sm font-medium text-on-primary">
           {t('ပြန်ကြိုးစားမယ်')}
         </button>
       )}
@@ -47,18 +54,23 @@ export function PermissionBox({ text }) {
   );
 }
 
-export function Empty({ text }) {
-  return <p className="py-8 text-center text-muted">{text}</p>;
+export function Empty({ text, action }) {
+  return (
+    <div className="rounded-card border border-dashed border-line bg-surface px-4 py-10 text-center">
+      <p className="text-sm leading-relaxed text-muted">{text}</p>
+      {action && <div className="mt-4 flex justify-center">{action}</div>}
+    </div>
+  );
 }
 
 export const inputCls =
-  'h-11 w-full rounded-control border border-line bg-surface px-3 text-base text-ink placeholder:text-muted focus:border-brand disabled:bg-background';
+  'h-12 w-full rounded-control border border-line bg-surface px-3 text-base text-ink placeholder:text-muted focus:border-brand disabled:bg-background';
 export const labelCls = 'mb-1 block text-meta font-medium text-ink';
 export const btnCls =
-  'inline-flex h-11 min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-primary px-4 text-sm font-medium text-on-primary transition-colors hover:bg-brand active:bg-brand disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-12 min-h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-primary px-4 text-sm font-medium text-on-primary transition-colors hover:bg-brand active:bg-brand disabled:cursor-not-allowed disabled:opacity-40';
 export const btnGhostCls =
-  'inline-flex h-11 min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-40';
-export const cardCls = 'min-w-0 rounded-card border border-line bg-surface p-4';
+  'inline-flex h-12 min-h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-40';
+export const cardCls = 'min-w-0 rounded-card border border-line bg-surface p-5';
 
 export function Field({ label, children }) {
   return (
@@ -93,15 +105,15 @@ export function useSubmit() {
 export function SubmitFeedback({ error, done }) {
   return (
     <>
-      {error && <p className="text-sm text-danger">{error.message}</p>}
-      {done && <p className="text-sm text-success">{done}</p>}
+      {error && <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{error.message}</p>}
+      {done && <p role="status" className="rounded-control bg-success-soft px-3 py-2 text-sm text-success">{done}</p>}
     </>
   );
 }
 
 /** Design-system helpers (Figma: COSMATIC — Shop Management Dashboard). */
 export const eyebrowCls = 'text-eyebrow font-medium uppercase tracking-[0.08em] text-muted';
-export const pageTitleCls = 'text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-[28px]';
+export const pageTitleCls = 'text-2xl font-semibold leading-snug tracking-tight text-ink sm:text-[28px]';
 export const sectionTitleCls = 'text-[17px] font-semibold text-ink';
 export const chipCls =
   'inline-flex max-w-full items-center truncate whitespace-nowrap rounded-full px-2.5 py-0.5 text-eyebrow font-medium';
@@ -148,6 +160,113 @@ export function KpiCard({ label, value, sub, icon }) {
   );
 }
 
+
+/** v3 summary panel: one panel, hero number + divided stats.
+ *  Replaces generic KPI icon cards on the dashboard. */
+export function SummaryPanel({ eyebrow, heroLabel, heroValue, heroSub, stats = [], alert }) {
+  return (
+    <section className="overflow-hidden rounded-card bg-primary-deep p-5 text-white sm:p-6">
+      {eyebrow && <p className="text-eyebrow font-semibold uppercase tracking-[0.08em] text-lime">{eyebrow}</p>}
+      <p className="mt-3 text-meta text-white/80">{heroLabel}</p>
+      <p className="mt-1 text-4xl font-bold leading-tight tracking-tight">{heroValue}</p>
+      {heroSub && <p className="mt-1 text-sm text-white/80">{heroSub}</p>}
+      {stats.length > 0 && (
+        <div className="mt-5 grid grid-cols-3 divide-x divide-white/20 border-t border-white/20 pt-4">
+          {stats.map((st) => (
+            <div key={st.label} className="min-w-0 px-3 first:pl-0">
+              <p className="truncate text-eyebrow font-medium uppercase tracking-[0.08em] text-white/70">{st.label}</p>
+              <p className="mt-1 truncate text-xl font-semibold leading-snug">{st.value}</p>
+              {st.sub && <p className="truncate text-meta text-white/70">{st.sub}</p>}
+            </div>
+          ))}
+        </div>
+      )}
+      {alert}
+    </section>
+  );
+}
+
+/** v3 profile component — one component, header/settings/sheet. */
+export function ProfileCard({ name, email, phone, roleLabel, planLabel, action }) {
+  const initial = (name || email || 'C').trim().charAt(0).toUpperCase();
+  return (
+    <section className={cardCls}>
+      <div className="flex items-center gap-4">
+        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-lime text-2xl font-bold text-primary-deep" aria-hidden="true">{initial}</span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-lg font-semibold leading-snug text-ink">{name || email}</p>
+          {email && name && <p className="truncate text-sm text-muted">{email}</p>}
+          {phone && <p className="truncate text-sm text-muted">{phone}</p>}
+          <p className="mt-2 flex flex-wrap gap-1.5">
+            {roleLabel && <span className={`${chipCls} bg-tint text-primary`}>★ {roleLabel}</span>}
+            {planLabel && <span className={`${chipCls} bg-success-soft text-success`}>{planLabel}</span>}
+          </p>
+        </div>
+      </div>
+      {action && <div className="mt-4 flex flex-wrap gap-2">{action}</div>}
+    </section>
+  );
+}
+
+/** v3 Growth/plan card — dark green, usage bar, manage action. */
+export function PlanCard({ planName, priceLabel, statusLabel, usage, renewLabel, action, emptyLabel }) {
+  return (
+    <section className="rounded-card bg-primary-deep p-5 text-white sm:p-6">
+      <p className="text-eyebrow font-semibold uppercase tracking-[0.08em] text-lime">
+        {planName ? `${planName} plan` : 'Plan'}
+      </p>
+      {planName ? (
+        <>
+          <p className="mt-2 text-2xl font-bold leading-snug">{priceLabel}</p>
+          {statusLabel && <p className="mt-1 text-sm text-white/80">{statusLabel}</p>}
+          {usage && (
+            <div className="mt-4">
+              <div className="flex justify-between text-meta text-white/80">
+                <span>{usage.label}</span><span>{usage.used} / {usage.limit ?? '∞'}</span>
+              </div>
+              {usage.limit != null && (
+                <div className="mt-2 h-2 rounded-full bg-white/20">
+                  <div className="h-2 rounded-full bg-lime" style={{ width: `${Math.min(100, (usage.used / Math.max(usage.limit,1)) * 100)}%` }} />
+                </div>
+              )}
+            </div>
+          )}
+          {renewLabel && <p className="mt-3 text-meta text-white/70">{renewLabel}</p>}
+        </>
+      ) : <p className="mt-2 text-sm text-white/80">{emptyLabel}</p>}
+      {action && <div className="mt-4">{action}</div>}
+    </section>
+  );
+}
+
+/** v3 mobile bottom sheet: row tap -> detail sheet (full-screen
+ *  section on larger screens as centered dialog). */
+export function BottomSheet({ open, title, onClose, children }) {
+  const { t } = useI18n();
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 sm:items-center" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
+      <div className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-card bg-surface p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-card" onClick={(e) => e.stopPropagation()}>
+        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line sm:hidden" aria-hidden="true" />
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="min-w-0 text-lg font-semibold leading-snug text-ink">{title}</h3>
+          <button type="button" onClick={onClose} aria-label={t('ပိတ်မယ်')}
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-muted hover:bg-background">
+            <span aria-hidden="true" className="text-xl leading-none">×</span>
+          </button>
+        </div>
+        <div className="mt-3">{children}</div>
+      </div>
+    </div>
+  );
+}
+
 /** Last-resort boundary: a page crash shows a message, never a blank app. */
 export class ErrorBoundary extends Component {
   constructor(props) { super(props); this.state = { failed: false }; }
@@ -166,7 +285,7 @@ export class ErrorBoundary extends Component {
           {en ? 'Please reload the page.' : 'Page ကို ပြန် load လုပ်ပေးပါ။'}
         </p>
         <button
-          className="mt-4 inline-flex h-11 items-center rounded-control bg-primary px-4 text-sm font-medium text-on-primary"
+          className="mt-4 inline-flex h-12 items-center rounded-control bg-primary px-4 text-sm font-medium text-on-primary"
           onClick={() => window.location.reload()}
         >
           {en ? 'Reload' : 'ပြန် load မယ်'}

@@ -68,7 +68,7 @@ function CheckGroup({ label, options, value, onChange, disabled }) {
       <div className="flex flex-wrap gap-2">
         {options.map(([v, text]) => (
           <label key={v}
-            className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-3 py-2 text-sm has-[:checked]:border-brand has-[:checked]:bg-tint">
+            className="flex min-h-12 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-3 py-2 text-sm has-[:checked]:border-brand has-[:checked]:bg-tint">
             <input type="checkbox" disabled={disabled} checked={value.includes(v)}
               onChange={(e) => onChange(e.target.checked
                 ? [...value, v] : value.filter((x) => x !== v))} />
@@ -227,7 +227,7 @@ export default function Products() {
     !(p.central_product_id || p.centralProductId)).length;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader title={t('ပစ္စည်းများ')} subtitle={t('ဆိုင်ပစ္စည်း စာရင်းနဲ့ stock')} />
       <KpiGrid>
         <KpiCard label={t('စုစုပေါင်း')} value={all.length} sub={t('ပစ္စည်း စုစုပေါင်း')}
@@ -328,7 +328,7 @@ export function Inventory() {
     }));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader title="Stock" subtitle={t('ပစ္စည်း လက်ကျန်နဲ့ အဝင်/အထွက်')} />
       <KpiGrid>
         <KpiCard label="Variants" value={variants.length} sub={t('variant စုစုပေါင်း')}

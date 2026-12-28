@@ -85,7 +85,7 @@ function AiSettings({ shopId, readOnly }) {
         </dl>
       )}
       {data && (
-        <label className="mt-3 flex min-h-11 items-center gap-2 text-sm text-ink">
+        <label className="mt-3 flex min-h-12 items-center gap-2 text-sm text-ink">
           <input
             type="checkbox"
             checked={enabled}
@@ -144,7 +144,7 @@ export default function Assistant() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader
         title={(
           <span className="inline-flex items-center gap-3">
@@ -163,7 +163,7 @@ export default function Assistant() {
         <div className="mt-2.5 space-y-2">
           {QUICK_PROMPTS.map((q) => (
             <button key={q} type="button" disabled={busy}
-              className="flex min-h-11 w-full items-center gap-3 rounded-control bg-tint px-4 py-2.5 text-left text-sm font-medium text-primary disabled:opacity-40"
+              className="flex min-h-12 w-full items-center gap-3 rounded-control bg-tint px-4 py-2.5 text-left text-sm font-medium text-primary disabled:opacity-40"
               onClick={() => send(q)}>
               <IconSparkles className="h-4 w-4 shrink-0" />
               <span className="min-w-0 flex-1">{t(q)}</span>

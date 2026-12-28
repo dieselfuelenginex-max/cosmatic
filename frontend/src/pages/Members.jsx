@@ -44,7 +44,7 @@ export default function Members() {
   const invites = asList(data, 'invites', 'pendingInvites', 'pending_invites');
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <PageHeader title={t('ဆိုင်အဖွဲ့ဝင်များ')} subtitle={t('အဖွဲ့ဝင်များ နဲ့ ခွင့်ပြုချက်များ')} />
 
       {error && error.status === 403 && (

@@ -547,7 +547,7 @@ export function LangToggle({ className = '' }) {
     </button>
   );
   return (
-    <div className={`inline-flex h-11 shrink-0 items-center gap-1 rounded-full border border-line bg-surface p-1 ${className}`}>
+    <div className={`inline-flex h-12 shrink-0 items-center gap-1 rounded-full border border-line bg-surface p-1 ${className}`}>
       <IconGlobe className="ml-1 h-5 w-5 shrink-0 text-muted" />
       {seg('en', 'EN')}
       {seg('mm', 'မြန်မာ')}
