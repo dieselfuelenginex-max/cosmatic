@@ -4,13 +4,15 @@ import { api } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { formatMinor, parseMajorToMinor } from '../lib/money.js';
 import {
-  Empty, ErrorBox, Field, KpiCard, KpiGrid, Loading, PageHeader, SubmitFeedback,
+  Empty, ErrorBox, Field, Loading, PageHeader, SubmitFeedback, SummaryPanel,
   btnCls, btnGhostCls, cardCls, chipCls, inputCls, sectionTitleCls,
   useLoad, useSubmit,
 } from '../components/ui.jsx';
 import {
-  IconChart, IconMoney, IconPlus, IconReceipt, IconTag, IconWallet,
+  IconChart, IconChevronDown, IconChevronUp, IconMoney, IconPlus,
+  IconReceipt, IconTag, IconWallet,
 } from '../components/icons.jsx';
+import { SegTabs } from './Products.jsx';
 import { asList, pick, pickMinor } from '../lib/shape.js';
 
 function SectionHeading({ icon, children }) {
@@ -25,19 +27,46 @@ function SectionHeading({ icon, children }) {
 }
 
 
-function monthRange() {
+const isoDay = (d) => {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+function presetRange(preset) {
   const now = new Date();
-  const from = new Date(now.getFullYear(), now.getMonth(), 1);
-  const to = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-  const iso = (d) => d.toISOString().slice(0, 10);
-  return { from: iso(from), to: iso(to) };
+  if (preset === 'week') {
+    const from = new Date(now); from.setDate(now.getDate() - 6);
+    return { from: isoDay(from), to: isoDay(now) };
+  }
+  if (preset === 'year') {
+    return { from: isoDay(new Date(now.getFullYear(), 0, 1)), to: isoDay(now) };
+  }
+  return {
+    from: isoDay(new Date(now.getFullYear(), now.getMonth(), 1)),
+    to: isoDay(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
+  };
 }
 
-/** GET /shops/:id/finance/report?from&to — server totals by category. */
+/** Mockup .fin-ic: direction is arrow + sign + colour, never colour alone. */
+function FinIcon({ direction }) {
+  const income = direction === 'income';
+  return (
+    <span aria-hidden="true"
+      className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[13px] ${
+        income ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'}`}>
+      {income
+        ? <IconChevronUp className="h-[18px] w-[18px]" />
+        : <IconChevronDown className="h-[18px] w-[18px]" />}
+    </span>
+  );
+}
+
+/** GET /shops/:id/finance/report?from&to — server totals by category.
+ *  Mockup screen 6: Week/Month/Year seg, dark net panel, category rows. */
 function FinanceReport({ shopId, currency }) {
   const { t } = useI18n();
-  const [range, setRange] = useState(monthRange);
-  const [applied, setApplied] = useState(monthRange);
+  const [preset, setPreset] = useState('month');
+  const [range, setRange] = useState(() => presetRange('month'));
+  const [applied, setApplied] = useState(() => presetRange('month'));
   const { loading, data, error, reload } = useLoad(
     () => api.get(`/shops/${shopId}/finance/report?from=${applied.from}&to=${applied.to}`),
     [shopId, applied.from, applied.to]);
@@ -47,64 +76,147 @@ function FinanceReport({ shopId, currency }) {
   const netMinor = pickMinor(report, 'netMinor', 'net_minor', 'balanceMinor', 'balance_minor')
     ?? (incomeMinor != null && expenseMinor != null ? incomeMinor - expenseMinor : undefined);
   const byCategory = asList(report, 'byCategory', 'by_category', 'categories');
+  const maxCategory = Math.max(1, ...byCategory.map(
+    (row) => Math.abs(pickMinor(row, 'totalMinor', 'total_minor', 'amountMinor', 'amount_minor') || 0)));
+
+  function choosePreset(next) {
+    setPreset(next);
+    const nextRange = presetRange(next);
+    setRange(nextRange);
+    setApplied(nextRange);
+  }
 
   return (
-    <section className={`${cardCls} sm:p-5`}>
-      <SectionHeading icon={<IconChart className="h-[18px] w-[18px]" />}>
-        {t('ငွေစာရင်း အစီရင်ခံစာ')}
-      </SectionHeading>
-      <form
-        className="mb-3 flex flex-wrap items-end gap-2"
-        onSubmit={(e) => { e.preventDefault(); setApplied(range); }}
-      >
-        <Field label={t('စတင်ရက်')}>
-          <input className={inputCls} type="date" required value={range.from}
-            onChange={(e) => setRange({ ...range, from: e.target.value })} />
-        </Field>
-        <Field label={t('ပြီးဆုံးရက်')}>
-          <input className={inputCls} type="date" required value={range.to}
-            onChange={(e) => setRange({ ...range, to: e.target.value })} />
-        </Field>
-        <button className={btnGhostCls}>{t('ကြည့်မယ်')}</button>
-      </form>
+    <div className="space-y-5">
+      <SegTabs label={t('ငွေစာရင်း အစီရင်ခံစာ')} value={preset} onChange={choosePreset} tabs={[
+        { value: 'week', label: t('အပတ်') },
+        { value: 'month', label: t('လ') },
+        { value: 'year', label: t('နှစ်') },
+      ]} />
       {loading && <Loading />}
       {error && <ErrorBox error={error} onRetry={reload} />}
       {data && incomeMinor == null && expenseMinor == null && byCategory.length === 0 && (
         <Empty text={t('ဒီကာလအတွက် အချက်အလက် မရှိသေးပါ')} />
       )}
       {data && (incomeMinor != null || expenseMinor != null) && (
-        <KpiGrid cols={3}>
-          <KpiCard label={t('ဝင်ငွေ')} value={incomeMinor != null ? formatMinor(incomeMinor, currency) : '—'}
-            sub={t('ဝင်ငွေ စုစုပေါင်း')} icon={<IconMoney className="h-5 w-5" />} />
-          <KpiCard label={t('ထွက်ငွေ')} value={expenseMinor != null ? formatMinor(expenseMinor, currency) : '—'}
-            sub={t('ထွက်ငွေ စုစုပေါင်း')} icon={<IconReceipt className="h-5 w-5" />} />
-          <KpiCard label={t('လက်ကျန်ငွေ')} value={netMinor != null ? formatMinor(netMinor, currency) : '—'}
-            sub={t('ဝင်ငွေ − ထွက်ငွေ')} icon={<IconWallet className="h-5 w-5" />} />
-        </KpiGrid>
+        <SummaryPanel
+          heroLabel={t('ဒီကာလ လက်ကျန်ငွေ')}
+          heroValue={netMinor != null ? formatMinor(netMinor, currency) : '—'}
+          heroSub={`${applied.from} → ${applied.to}`}
+          stats={[
+            {
+              label: `${t('ဝင်ငွေ')} · ${currency}`,
+              value: incomeMinor != null
+                ? formatMinor(incomeMinor, currency).replace(` ${currency}`, '') : '—',
+            },
+            {
+              label: `${t('ထွက်ငွေ')} · ${currency}`,
+              value: expenseMinor != null
+                ? formatMinor(expenseMinor, currency).replace(` ${currency}`, '') : '—',
+            },
+            { label: 'Category', value: String(byCategory.length) },
+          ]} />
       )}
       {byCategory.length > 0 && (
-        <ul className="mt-3 divide-y divide-line text-sm">
-          {byCategory.map((row, i) => {
-            const total = pickMinor(row, 'totalMinor', 'total_minor', 'amountMinor', 'amount_minor');
-            return (
-              <li key={row.id || row.categoryId || i} className="flex items-center justify-between gap-3 py-2.5">
-                <span className="min-w-0 truncate text-ink">
-                  {pick(row, 'categoryName', 'category_name', 'name') || '—'}
-                  <span className="text-muted">
-                    {' '}· {row.direction === 'income' ? t('ဝင်ငွေ') : row.direction === 'expense' ? t('ထွက်ငွေ') : ''}
-                  </span>
-                </span>
-                <span className="shrink-0 font-medium text-ink">
-                  {total != null ? formatMinor(total, currency) : '—'}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        <section className="rounded-card border border-line bg-surface px-4 py-1">
+          <ul className="divide-y divide-line">
+            {byCategory.map((row, i) => {
+              const total = pickMinor(row, 'totalMinor', 'total_minor', 'amountMinor', 'amount_minor');
+              const income = row.direction === 'income';
+              return (
+                <li key={row.id || row.categoryId || i} className="py-[13px]">
+                  <div className="flex items-center gap-3">
+                    <FinIcon direction={row.direction} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold leading-[1.45] text-ink">
+                        {pick(row, 'categoryName', 'category_name', 'name') || '—'}
+                      </span>
+                      <span className="mt-[3px] block text-xs leading-[1.5] text-muted">
+                        {income ? t('ဝင်ငွေ') : row.direction === 'expense' ? t('ထွက်ငွေ') : ''}
+                      </span>
+                    </span>
+                    <span className={`shrink-0 whitespace-nowrap text-sm font-extrabold tabular-nums ${
+                      income ? 'text-success' : 'text-danger'}`}>
+                      {total != null
+                        ? `${income ? '+' : '−'}${formatMinor(Math.abs(total), currency)}`
+                        : '—'}
+                    </span>
+                  </div>
+                  <div className="ml-[54px] mt-2 h-[7px] overflow-hidden rounded-full bg-surface-2"
+                    aria-hidden="true">
+                    <i className={`block h-full rounded-full ${income ? 'bg-brand' : 'bg-danger'}`}
+                      style={{ width: `${Math.max(2, Math.round((Math.abs(total || 0) / maxCategory) * 100))}%` }} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
-      <p className="mt-3 text-xs text-muted">
-        {t('ကိုယ်တိုင် မှတ်ထားတဲ့ ဝင်ငွေ/ထွက်ငွေသာ ဖြစ်ပြီး အော်ဒါ ငွေပေးချေမှုနဲ့ မရောပါ။')}
-      </p>
+      <section className={`${cardCls} sm:p-5`}>
+        <SectionHeading icon={<IconChart className="h-[18px] w-[18px]" />}>
+          {t('ငွေစာရင်း အစီရင်ခံစာ')}
+        </SectionHeading>
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => { e.preventDefault(); setPreset(''); setApplied(range); }}
+        >
+          <Field label={t('စတင်ရက်')}>
+            <input className={inputCls} type="date" required value={range.from}
+              onChange={(e) => setRange({ ...range, from: e.target.value })} />
+          </Field>
+          <Field label={t('ပြီးဆုံးရက်')}>
+            <input className={inputCls} type="date" required value={range.to}
+              onChange={(e) => setRange({ ...range, to: e.target.value })} />
+          </Field>
+          <button className={btnGhostCls}>{t('ကြည့်မယ်')}</button>
+        </form>
+        <p className="mt-3 text-xs leading-[1.6] text-muted">
+          {t('ကိုယ်တိုင် မှတ်ထားတဲ့ ဝင်ငွေ/ထွက်ငွေသာ ဖြစ်ပြီး အော်ဒါ ငွေပေးချေမှုနဲ့ မရောပါ။')}
+        </p>
+      </section>
+    </div>
+  );
+}
+
+/** Income by week of the current month, from loaded transactions. */
+function WeeklyIncome({ transactions, currency }) {
+  const { t } = useI18n();
+  const now = new Date();
+  const weeks = [0, 0, 0, 0];
+  for (const item of transactions || []) {
+    if (item.direction !== 'income') continue;
+    const d = new Date(item.occurred_at);
+    if (d.getFullYear() !== now.getFullYear() || d.getMonth() !== now.getMonth()) continue;
+    weeks[Math.min(3, Math.floor((d.getDate() - 1) / 7))] += item.amount_minor;
+  }
+  const max = Math.max(...weeks);
+  if (max <= 0) return null;
+  const best = weeks.indexOf(max);
+  const shades = ['bg-brand/30', 'bg-brand/50', 'bg-brand/75', 'bg-primary'];
+  return (
+    <section className="rounded-card border border-line bg-surface p-[18px]">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-[15px] font-extrabold text-ink">{t('အပတ်အလိုက် ဝင်ငွေ')}</h3>
+        <span className={`${chipCls} bg-success-soft text-success`}>
+          {t('အကောင်းဆုံး')}: W{best + 1}
+        </span>
+      </div>
+      <div className="mt-4 grid grid-cols-4 items-end gap-3" role="img"
+        aria-label={weeks.map((w, i) => `W${i + 1} ${formatMinor(w, currency)}`).join(', ')}>
+        {weeks.map((amount, i) => (
+          <div key={i} className="flex flex-col items-center gap-2">
+            <div className="flex h-24 w-full items-end">
+              <i aria-hidden="true"
+                className={`block w-full rounded-t-[7px] ${i === best ? 'bg-primary' : shades[i]}`}
+                style={{ height: `${Math.max(4, Math.round((amount / max) * 100))}%` }} />
+            </div>
+            <span className="text-center text-[10.5px] leading-[1.4] text-faint">
+              W{i + 1} · {formatMinor(amount, currency).replace(` ${currency}`, '')}
+            </span>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
@@ -126,30 +238,23 @@ export default function Finance() {
   const [catDirection, setCatDirection] = useState('expense');
   const [tx, setTx] = useState({ direction: 'expense', categoryId: '', amount: '', description: '' });
 
-  const totals = (data?.transactions || []).reduce(
-    (acc, item) => ({ ...acc, [item.direction]: acc[item.direction] + item.amount_minor }),
-    { income: 0, expense: 0 },
-  );
+  const monthLabel = new Date().toLocaleDateString(
+    lang === 'en' ? 'en-GB' : 'my-MM', { month: 'long', year: 'numeric' });
+  const categoryName = (id) => (data?.categories || []).find((c) => c.id === id)?.name;
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t('ငွေစာရင်း')} subtitle={t('ဝင်ငွေ / ထွက်ငွေ မှတ်တမ်း')} />
-      {data && (
-        <KpiGrid cols={3}>
-          <KpiCard label={t('ဝင်ငွေ')} value={formatMinor(totals.income, cur)}
-            sub={t('ဝင်ငွေ စုစုပေါင်း')} icon={<IconMoney className="h-5 w-5" />} />
-          <KpiCard label={t('ထွက်ငွေ')} value={formatMinor(totals.expense, cur)}
-            sub={t('ထွက်ငွေ စုစုပေါင်း')} icon={<IconReceipt className="h-5 w-5" />} />
-          <KpiCard label={t('လက်ကျန်ငွေ')}
-            value={formatMinor(totals.income - totals.expense, cur)}
-            sub={t('ဝင်ငွေ − ထွက်ငွေ')} icon={<IconWallet className="h-5 w-5" />} />
-        </KpiGrid>
-      )}
+      <PageHeader title={t('ငွေစာရင်း')} subtitle={monthLabel} />
       <FinanceReport shopId={shopId} currency={cur} />
-      <section className={`${cardCls} sm:p-5`}>
-        <SectionHeading icon={<IconReceipt className="h-[18px] w-[18px]" />}>
+      {data && <WeeklyIncome transactions={data.transactions} currency={cur} />}
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-base font-extrabold text-ink">{t('မကြာသေးမီ လှုပ်ရှားမှု')}</h3>
+        <a href="#record-transaction"
+          className="px-1 py-2.5 text-[13px] font-bold text-brand">
           {t('မှတ်တမ်းများ')}
-        </SectionHeading>
+        </a>
+      </div>
+      <section className="rounded-card border border-line bg-surface px-4 py-1">
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
         {data && (
@@ -162,27 +267,25 @@ export default function Finance() {
                 <p className="text-sm text-muted">{t('မှတ်တမ်း မရှိသေးပါ')}</p>
               </div>
             )}
-            <ul className="divide-y divide-line text-sm">
+            <ul className="divide-y divide-line">
               {data.transactions.map((item) => (
-                <li key={item.id} className="flex items-center gap-3 py-3">
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-                    item.direction === 'income'
-                      ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'
-                  }`}>
-                    {item.direction === 'income'
-                      ? <IconMoney className="h-[18px] w-[18px]" />
-                      : <IconReceipt className="h-[18px] w-[18px]" />}
-                  </span>
+                <li key={item.id} className="flex items-center gap-3 py-[13px]">
+                  <FinIcon direction={item.direction} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-ink">
-                      {item.direction === 'income' ? t('ဝင်ငွေ') : t('ထွက်ငွေ')}
-                      {item.description ? ` — ${item.description}` : ''}
+                    <span className="block truncate text-sm font-semibold leading-[1.45] text-ink">
+                      {item.description
+                        || categoryName(item.category_id)
+                        || (item.direction === 'income' ? t('ဝင်ငွေ') : t('ထွက်ငွေ'))}
                     </span>
-                    <span className="text-muted">
+                    <span className="mt-[3px] block truncate text-xs leading-[1.5] text-muted">
                       {new Date(item.occurred_at).toLocaleDateString(lang === 'en' ? 'en-GB' : 'my-MM')}
+                      {categoryName(item.category_id) && item.description
+                        ? ` · ${categoryName(item.category_id)}` : ''}
+                      {' · '}{item.direction === 'income' ? t('ဝင်ငွေ') : t('ထွက်ငွေ')}
                     </span>
                   </span>
-                  <span className={`shrink-0 font-medium ${item.direction === 'income' ? 'text-success' : 'text-danger'}`}>
+                  <span className={`shrink-0 whitespace-nowrap text-sm font-extrabold tabular-nums ${
+                    item.direction === 'income' ? 'text-success' : 'text-danger'}`}>
                     {item.direction === 'income' ? '+' : '−'}{formatMinor(item.amount_minor, cur)}
                   </span>
                 </li>
@@ -192,7 +295,11 @@ export default function Finance() {
         )}
       </section>
 
-      <section className={`${cardCls} sm:p-5`}>
+      <a href="#record-transaction" className={`${btnGhostCls} w-full gap-2`}>
+        <IconPlus className="h-[18px] w-[18px]" />
+        {t('ဝင်ငွေ သို့မဟုတ် ထွက်ငွေ မှတ်မယ်')}
+      </a>
+      <section className={`${cardCls} sm:p-5`} id="record-transaction">
         <SectionHeading icon={<IconPlus className="h-[18px] w-[18px]" />}>
           {t('မှတ်တမ်း အသစ်')}
         </SectionHeading>

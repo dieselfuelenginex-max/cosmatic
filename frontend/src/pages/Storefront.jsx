@@ -10,19 +10,19 @@ import {
 } from '../lib/cart.js';
 import { CATEGORIES } from './Products.jsx';
 import {
-  Empty, ErrorBox, Field, Loading, SubmitFeedback,
-  btnCls, btnGhostCls, cardCls, chipCls, eyebrowCls, inputCls,
-  sectionTitleCls, useSubmit,
+  ErrorBox, Field, Loading, SubmitFeedback,
+  btnCls, btnGhostCls, cardCls, chipCls, inputCls, useSubmit,
 } from '../components/ui.jsx';
 import {
-  IconCart, IconCheck, IconChevronRight, IconCopy, IconImage, IconMinus,
-  IconPlus, IconSearch, IconSend, IconSparkles, IconStore, IconTrash, IconX,
+  IconAlert, IconCart, IconCheck, IconChevronRight, IconCopy, IconImage,
+  IconMinus, IconPlus, IconSearch, IconSend, IconShield, IconSparkles,
+  IconStar, IconStore, IconTrash, IconTruck, IconX,
 } from '../components/icons.jsx';
 import {
   BrandCategoryChips, ImageGallery, Modal, SoldOutBadge,
 } from '../components/catalog-ui.jsx';
 import {
-  categoryEnum, categoryName, explicitSoldOut, isSoldOut, primaryImageUrl, productDescription,
+  brandName, categoryEnum, categoryName, explicitSoldOut, isSoldOut, primaryImageUrl, productDescription,
   productDisplayName, productFromResponse, productHowToUse, productImages,
   productIngredients, productPriceMinor, productStock, productVariants,
   productWarnings, productsFromResponse,
@@ -54,6 +54,91 @@ const tagLabel = (t, key) => {
   const norm = String(key).toLowerCase().replace(/_/g, ' ');
   return TAG_MY[norm] ? t(TAG_MY[norm]) : key;
 };
+
+/* v3 interaction states (mockup: loading / empty / success / offline).
+   Visual only — no data or cart logic lives here. */
+function useOnline() {
+  const [online, setOnline] = useState(
+    () => typeof navigator === 'undefined' || navigator.onLine !== false);
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+    };
+  }, []);
+  return online;
+}
+
+function OfflineBanner() {
+  const { t } = useI18n();
+  if (useOnline()) return null;
+  return (
+    <div role="alert" className="flex items-center gap-3 rounded-card border border-warning-soft bg-warning-soft/60 p-4">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-warning-soft text-warning">
+        <IconAlert className="h-5 w-5" />
+      </span>
+      <p className="min-w-0 text-sm leading-relaxed text-ink">
+        <b className="font-extrabold">{t('အင်တာနက် ပြတ်နေပါတယ်')}</b>
+        {' — '}{t('ပြန်ချိတ်မိရင် ဆက်လုပ်နိုင်ပါတယ်')}
+      </p>
+    </div>
+  );
+}
+
+function ProductSkeletonGrid() {
+  const { t } = useI18n();
+  return (
+    <div role="status" aria-label={t('ခဏစောင့်ပါ…')}
+      className="grid grid-cols-2 items-stretch gap-3 md:grid-cols-3 lg:grid-cols-4">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} aria-hidden="true"
+          className="overflow-hidden rounded-card border border-line bg-surface">
+          <div className="h-[108px] bg-line/50 motion-safe:animate-pulse sm:aspect-square sm:h-auto" />
+          <div className="flex h-full flex-col p-3">
+            <div className="h-3 w-2/5 rounded-full bg-line/60 motion-safe:animate-pulse" />
+            <div className="mt-2.5 h-3.5 w-full rounded-full bg-line/50 motion-safe:animate-pulse" />
+            <div className="mt-2 h-3.5 w-3/5 rounded-full bg-line/40 motion-safe:animate-pulse" />
+            <div className="mt-4 h-4 w-1/2 rounded-full bg-line/60 motion-safe:animate-pulse" />
+            <div className="mt-3 h-12 w-full rounded-control bg-line/40 motion-safe:animate-pulse" />
+          </div>
+        </div>
+      ))}
+      <span className="sr-only">{t('ခဏစောင့်ပါ…')}</span>
+    </div>
+  );
+}
+
+function EmptyState({ text, action }) {
+  return (
+    <div className="rounded-card border border-line bg-surface px-5 py-10 text-center">
+      <span className="mx-auto flex h-[58px] w-[58px] items-center justify-center rounded-full bg-tint text-brand">
+        <IconSearch className="h-6 w-6" />
+      </span>
+      <p className="mx-auto mt-4 max-w-xs text-sm leading-relaxed text-muted">{text}</p>
+      {action && <div className="mt-5 flex justify-center">{action}</div>}
+    </div>
+  );
+}
+
+/** Real rating only: shown solely when the payload carries one. */
+function productRating(p) {
+  const rating = Number(p?.rating ?? p?.averageRating ?? p?.average_rating);
+  const reviews = Number(p?.reviewCount ?? p?.review_count ?? p?.reviewsCount);
+  if (!Number.isFinite(rating) || rating <= 0) return null;
+  return { rating, reviews: Number.isFinite(reviews) && reviews > 0 ? reviews : null };
+}
+
+/** Real compare-at price only, and only when above the selling price. */
+function compareAtMinor(p, priceMinor) {
+  const raw = p?.compareAtPriceMinor ?? p?.compare_at_price_minor
+    ?? p?.originalPriceMinor ?? p?.original_price_minor;
+  const value = Number(raw);
+  return Number.isFinite(value) && priceMinor != null && value > priceMinor ? value : null;
+}
 
 function loadCart(slug) {
   try {
@@ -220,9 +305,15 @@ export default function Storefront() {
       items: fn(prev.slug === slug ? prev.items : loadCart(slug)),
     }));
   }, [slug]);
-  const add = useCallback(
-    (product, quantity = 1) => updateCart((c) => addToCart(c, product, quantity)),
-    [updateCart]);
+  const [toast, setToast] = useState(null);
+  const toastTimer = useRef(null);
+  const add = useCallback((product, quantity = 1) => {
+    updateCart((c) => addToCart(c, product, quantity));
+    setToast(product?.name || '');
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 3500);
+  }, [updateCart]);
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   const [view, setView] = useState('shop'); // shop | checkout | confirmed
   const [cartOpen, setCartOpen] = useState(false);
@@ -280,16 +371,27 @@ export default function Storefront() {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_LIMIT));
   const count = cartCount(cart);
 
-  if (!shop && loading) return <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-5"><Loading /></main>;
+  if (!shop && loading) {
+    return (
+      <main className="mx-auto w-full max-w-6xl space-y-5 px-5 py-6">
+        <div aria-hidden="true" className="space-y-2.5">
+          <div className="h-7 w-52 max-w-full rounded-full bg-line/60 motion-safe:animate-pulse" />
+          <div className="h-3.5 w-72 max-w-full rounded-full bg-line/40 motion-safe:animate-pulse" />
+        </div>
+        <div aria-hidden="true" className="h-[50px] rounded-control border border-line bg-surface motion-safe:animate-pulse" />
+        <ProductSkeletonGrid />
+      </main>
+    );
+  }
   if (!shop && error?.status === 404) {
     return (
-      <main className="mx-auto w-full max-w-md px-4 pb-16 pt-24 sm:px-5 text-center">
+      <main className="mx-auto w-full max-w-md px-5 pb-16 pt-24 text-center">
         <HeaderControls corner />
-        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-tint text-primary">
+        <span className="mx-auto flex h-[58px] w-[58px] items-center justify-center rounded-full bg-tint text-brand">
           <IconStore className="h-7 w-7" />
         </span>
-        <h1 className="mt-4 text-xl font-semibold text-ink">{t('ဆိုင် မတွေ့ပါ')}</h1>
-        <p className="mt-2 text-sm text-muted">
+        <h1 className="mt-4 text-[23px] font-extrabold leading-tight tracking-tight text-ink">{t('ဆိုင် မတွေ့ပါ')}</h1>
+        <p className="mt-2 text-sm leading-relaxed text-muted">
           {t('ဒီဆိုင် လင့်ခ် မမှန်ပါ သို့မဟုတ် ဆိုင် မရှိတော့ပါ။')}
         </p>
       </main>
@@ -297,30 +399,47 @@ export default function Storefront() {
   }
   if (!shop && error) {
     return (
-      <main className="mx-auto w-full max-w-md px-4 py-16 sm:px-5">
+      <main className="mx-auto w-full max-w-md space-y-5 px-5 py-16">
+        <OfflineBanner />
         <ErrorBox error={error} onRetry={() => setReloadKey((k) => k + 1)} />
       </main>
     );
   }
 
+  // Real shop data only: tagline/payment/hero render when present.
+  const tagline = shop.description || shop.tagline || '';
+  const payInfo = shop.paymentInfo || shop.payment_info || {};
+  const payMethods = [payInfo.kbzpay && 'KBZPay', payInfo.wavepay && 'WavePay']
+    .filter(Boolean).join(' · ');
+  const hero = (!search && !category && page === 1)
+    ? products.find((p) => !isSoldOut(p) && primaryImageUrl(p)) || null
+    : null;
+
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-20 border-b border-line bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:gap-3 sm:px-5">
+        <div className="mx-auto flex min-h-[72px] max-w-6xl items-center gap-3 px-5 py-3">
           <div className="min-w-0 flex-1">
-            <p className={eyebrowCls}>COSMATIC</p>
-            <h1 className="truncate text-lg font-semibold leading-tight text-ink">{shop.name}</h1>
+            <p className="text-[8.5px] font-bold uppercase leading-tight tracking-[0.24em] text-faint">
+              GLOVERA
+            </p>
+            <h1 className="truncate text-[25px] font-extrabold leading-[1.15] tracking-tight text-ink">
+              {shop.name}
+            </h1>
+            {tagline && (
+              <p className="mt-0.5 truncate text-meta leading-relaxed text-muted">{tagline}</p>
+            )}
           </div>
           <HeaderControls />
           <button
             type="button"
-            aria-label={t('ဈေးခြင်း')}
-            className="relative flex h-12 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-primary"
+            aria-label={`${t('ဈေးခြင်း')}${count > 0 ? ` · ${count}` : ''}`}
+            className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-primary"
             onClick={() => setCartOpen(true)}
           >
-            <IconCart className="h-5 w-5" />
+            <IconCart className="h-[21px] w-[21px]" />
             {count > 0 && (
-              <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-eyebrow font-semibold text-on-primary">
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-surface bg-danger px-1 text-eyebrow font-extrabold text-surface">
                 {count}
               </span>
             )}
@@ -328,7 +447,7 @@ export default function Storefront() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-5 sm:px-5">
+      <main className="mx-auto w-full max-w-6xl px-5 pb-32 pt-5">
         {view === 'confirmed' && confirmation ? (
           <Confirmation
             order={confirmation}
@@ -349,25 +468,70 @@ export default function Storefront() {
             }}
           />
         ) : (
-          <>
+          <div className="space-y-5">
+            <OfflineBanner />
+            <div className="flex flex-wrap gap-x-3.5 gap-y-2 text-meta font-semibold text-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <IconCheck className="h-[15px] w-[15px] text-brand" />
+                {t('ပစ္စည်းရောက်မှ ငွေချေ (COD)')}
+              </span>
+              {payMethods && (
+                <span className="inline-flex items-center gap-1.5">
+                  <IconShield className="h-[15px] w-[15px] text-brand" />
+                  {payMethods}
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1.5">
+                <IconTruck className="h-[15px] w-[15px] text-brand" />
+                {total} {t('ပစ္စည်းများ')}
+              </span>
+            </div>
             <div className="relative">
-              <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
+              <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-faint" />
               <input
-                className={`${inputCls} pl-10`}
+                className={`${inputCls} h-[50px] border-line-strong pl-11`}
                 placeholder={t('ပစ္စည်း ရှာမယ်…')}
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
               />
             </div>
-            <div className="-mx-4 mt-3 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+            {hero && (
+              <section className="relative overflow-hidden rounded-[20px] bg-primary-deep p-5 text-white">
+                <span aria-hidden="true"
+                  className="pointer-events-none absolute -right-16 -top-24 h-52 w-52 rounded-full bg-lime/20 blur-2xl" />
+                <div className="relative flex items-center justify-between gap-3.5">
+                  <div className="min-w-0">
+                    <p className="text-eyebrow font-bold uppercase tracking-[0.13em] text-lime">
+                      {brandName(hero) || t('ပစ္စည်းများ')}
+                    </p>
+                    <p className="mt-1.5 line-clamp-2 max-w-[260px] text-[19px] font-extrabold leading-[1.3] tracking-tight">
+                      {productDisplayName(hero)}
+                    </p>
+                    <p className="mt-1.5 text-meta text-white/80">
+                      {formatMinor(productPriceMinor(hero), currency)}
+                      {productStock(hero) != null && ` · ${t('လက်ကျန်')} ${productStock(hero)}`}
+                    </p>
+                    <button type="button" onClick={() => openDetail(hero)}
+                      className="mt-3.5 inline-flex min-h-11 items-center gap-1.5 rounded-control bg-lime px-4 text-sm font-extrabold text-primary-deep">
+                      {t('အသေးစိတ် ကြည့်မယ်')}
+                      <IconChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <img src={primaryImageUrl(hero)} alt="" loading="lazy"
+                    className="h-28 w-[92px] shrink-0 rounded-card object-cover sm:h-32 sm:w-28" />
+                </div>
+              </section>
+            )}
+            <div className="-mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1.5 [mask-image:linear-gradient(90deg,#000_88%,transparent)] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:[mask-image:none]">
               {[['', 'အမျိုးအစား အားလုံး'], ...CATEGORIES].map(([value, label]) => (
                 <button
                   key={value || 'all'}
                   type="button"
+                  aria-pressed={category === value}
                   onClick={() => { setCategory(value); setPage(1); }}
                   className={category === value
-                    ? 'min-h-12 shrink-0 snap-start whitespace-nowrap rounded-full bg-primary px-4 py-2 text-meta font-medium text-on-primary'
-                    : 'min-h-12 shrink-0 snap-start whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-meta text-muted'}
+                    ? 'flex min-h-11 shrink-0 snap-start items-center whitespace-nowrap rounded-full border border-primary bg-primary px-4 py-2.5 text-meta font-semibold text-on-primary'
+                    : 'flex min-h-11 shrink-0 snap-start items-center whitespace-nowrap rounded-full border border-line-strong bg-surface px-4 py-2.5 text-meta font-semibold text-muted'}
                 >
                   {t(label)}
                 </button>
@@ -375,16 +539,20 @@ export default function Storefront() {
             </div>
 
             {error && (
-              <div className="mt-4">
-                <ErrorBox error={error} onRetry={() => setReloadKey((k) => k + 1)} />
-              </div>
+              <ErrorBox error={error} onRetry={() => setReloadKey((k) => k + 1)} />
             )}
-            {loading && <Loading />}
+            {loading && products.length === 0 && <ProductSkeletonGrid />}
             {!loading && !error && products.length === 0 && (
-              <Empty text={t('ရှာတွေ့တဲ့ ပစ္စည်း မရှိပါ')} />
+              <EmptyState text={t('ရှာတွေ့တဲ့ ပစ္စည်း မရှိပါ')}
+                action={(search || category) ? (
+                  <button type="button" className={btnCls}
+                    onClick={() => { setSearchInput(''); setSearch(''); setCategory(''); setPage(1); }}>
+                    {t('အမျိုးအစား အားလုံး')}
+                  </button>
+                ) : null} />
             )}
             {products.length > 0 && (
-              <div className="mt-4 grid grid-cols-2 items-stretch gap-3 md:grid-cols-3 lg:grid-cols-4">
+              <div className="grid grid-cols-2 items-stretch gap-3 md:grid-cols-3 lg:grid-cols-4">
                 {products.map((p) => {
                   const cartProduct = toCartProduct(p);
                   const inCart = cartProduct.variantId
@@ -395,45 +563,76 @@ export default function Storefront() {
                   const tags = [...(p.skinTypes || p.skin_types || []),
                     ...(p.targetConcerns || p.target_concerns || [])].slice(0, 3);
                   const name = productDisplayName(p);
+                  const brand = brandName(p);
+                  const cat = categoryText(p, t);
+                  const rating = productRating(p);
+                  const price = productPriceMinor(p);
+                  const compareAt = compareAtMinor(p, price);
+                  const low = !soldOut && stock != null && stock > 0 && stock <= 5;
                   return (
                     <article key={cartProduct.variantId || p.id}
-                      className={`${cardCls} flex h-full flex-col p-3`}>
-                      <button type="button" className="relative block w-full text-left"
+                      className="flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface">
+                      <button type="button" className="relative block w-full shrink-0 text-left"
                         onClick={() => openDetail(p)}
                         aria-label={`${t('အသေးစိတ် ကြည့်မယ်')} — ${name}`}>
                         <ProductImage product={p}
-                          className="aspect-square w-full rounded-control object-cover" />
-                        {soldOut && (
-                          <SoldOutBadge className="absolute left-2 top-2 shadow-sm" />
-                        )}
-                        <span className="mt-3 line-clamp-2 block min-h-12 text-sm font-medium leading-snug text-ink">
-                          {name}
-                        </span>
+                          className="aspect-square w-full max-h-[108px] object-cover sm:max-h-none" />
+                        {soldOut ? (
+                          <span className="absolute inset-0 flex items-center justify-center bg-background/70">
+                            <SoldOutBadge className="shadow-sm" />
+                          </span>
+                        ) : low ? (
+                          <span className={`${chipCls} absolute left-2.5 top-2.5 bg-warning-soft font-bold text-warning shadow-sm`}>
+                            {t('လက်ကျန်')} {stock}
+                          </span>
+                        ) : inCart > 0 ? (
+                          <span className={`${chipCls} absolute left-2.5 top-2.5 bg-success-soft font-bold text-success shadow-sm`}>
+                            {t('ခြင်းထဲမှာ')} {inCart}
+                          </span>
+                        ) : null}
                       </button>
-                      <p className="mt-0.5 h-5 truncate text-meta text-muted">
-                        {cartProduct.variantName || '\u00a0'}
-                      </p>
-                      <div className="mt-2 flex min-h-6 items-start overflow-hidden">
-                        <BrandCategoryChips product={p} categoryLabel={categoryText(p, t)} />
-                      </div>
-                      <span className="mt-2 flex min-h-12 flex-wrap content-start gap-1 overflow-hidden">
-                          {tags.map((tag) => (
-                            <span key={tag} className={`${chipCls} bg-tint text-primary`}>
-                              {tagLabel(t, tag)}
-                            </span>
-                          ))}
-                      </span>
-                      <p className="mt-auto pt-2 text-sm font-semibold text-ink">
-                        {formatMinor(productPriceMinor(p), currency)}
-                      </p>
-                      <p className="text-meta text-muted">
-                        {soldOut ? t('ကုန်သွားပြီ') : `${t('လက်ကျန်')} ${stock ?? '—'}`}
-                        {inCart > 0 && ` · ${t('ခြင်းထဲမှာ')} ${inCart}`}
-                      </p>
-                      <div className="mt-3 flex flex-col gap-2 min-[480px]:flex-row">
+                      <div className="flex h-full flex-col p-3">
+                        <p className="truncate text-[10.5px] font-extrabold uppercase leading-relaxed tracking-[0.11em] text-faint">
+                          {brand || cat || '\u00a0'}
+                        </p>
+                        <button type="button" onClick={() => openDetail(p)}
+                          className="mt-1 line-clamp-2 min-h-[41px] text-left text-[13.5px] font-semibold leading-[1.5] text-ink">
+                          {name}
+                        </button>
+                        {rating && (
+                          <p className="mt-1 flex items-center gap-1 text-eyebrow text-muted">
+                            <IconStar className="h-3.5 w-3.5 text-warning" />
+                            <b className="font-extrabold text-warning">{rating.rating.toFixed(1)}</b>
+                            {rating.reviews != null && <span>· {rating.reviews}</span>}
+                          </p>
+                        )}
+                        <p className="mt-0.5 truncate text-meta leading-relaxed text-muted">
+                          {cartProduct.variantName || (brand && cat ? cat : '\u00a0')}
+                        </p>
+                        {tags.length > 0 && (
+                          <span className="mt-2 flex flex-wrap content-start gap-1 overflow-hidden">
+                            {tags.map((tag) => (
+                              <span key={tag} className={`${chipCls} bg-tint font-semibold text-primary`}>
+                                {tagLabel(t, tag)}
+                              </span>
+                            ))}
+                          </span>
+                        )}
+                        <p className="mt-auto pt-2 text-[15.5px] font-extrabold tabular-nums leading-snug text-ink">
+                          {formatMinor(price, currency)}
+                          {compareAt && (
+                            <s className="ml-1.5 text-meta font-medium text-faint">
+                              {formatMinor(compareAt, currency)}
+                            </s>
+                          )}
+                        </p>
+                        <p className={`text-meta font-semibold leading-relaxed ${soldOut ? 'text-danger' : low ? 'text-warning' : 'text-brand'}`}>
+                          {soldOut ? t('ကုန်သွားပြီ') : `${t('လက်ကျန်')} ${stock ?? '—'}`}
+                          {inCart > 0 && ` · ${t('ခြင်းထဲမှာ')} ${inCart}`}
+                        </p>
                         <button
                           type="button"
-                          className={`${btnCls} min-w-0 flex-1 px-2 text-meta`}
+                          className={`${btnCls} mt-2.5 min-h-12 w-full px-2 text-meta font-extrabold disabled:border disabled:border-line-strong disabled:bg-surface-2 disabled:text-muted disabled:opacity-100`}
                           disabled={soldOut || atCap || !cartProduct.variantId}
                           onClick={() => add(cartProduct)}
                         >
@@ -441,10 +640,6 @@ export default function Storefront() {
                           <span className="truncate">
                             {soldOut ? t('ကုန်သွားပြီ') : t('ခြင်းထဲ ထည့်မယ်')}
                           </span>
-                        </button>
-                        <button type="button" className={`${btnGhostCls} shrink-0 px-3 text-meta`}
-                          onClick={() => openDetail(p)}>
-                          {t('အသေးစိတ်')}
                         </button>
                       </div>
                     </article>
@@ -454,7 +649,7 @@ export default function Storefront() {
             )}
 
             {totalPages > 1 && (
-              <div className="mt-5 flex items-center justify-center gap-3">
+              <div className="flex items-center justify-center gap-3">
                 <button type="button" className={btnGhostCls} disabled={page <= 1 || loading}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}>
                   <IconChevronRight className="h-4 w-4 rotate-180" />
@@ -470,7 +665,7 @@ export default function Storefront() {
                 </button>
               </div>
             )}
-          </>
+          </div>
         )}
       </main>
 
@@ -498,10 +693,46 @@ export default function Storefront() {
         />
       )}
 
+      {toast !== null && (
+        <div role="status"
+          className="fixed inset-x-5 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-start gap-2.5 rounded-control bg-primary-deep px-4 py-3.5 text-sm leading-relaxed text-white shadow-xl sm:inset-x-auto sm:right-5 sm:mx-0 sm:w-[420px]">
+          <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-lime text-primary-deep">
+            <IconCheck className="h-3.5 w-3.5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            {t('ခြင်းထဲ ထည့်ပြီးပြီ')}{toast ? ` — ${toast}` : ''}
+          </span>
+          <button type="button"
+            className="shrink-0 font-extrabold text-lime"
+            onClick={() => { setToast(null); setCartOpen(true); }}>
+            {t('ဈေးခြင်း')}
+          </button>
+        </div>
+      )}
+
+      {count > 0 && view === 'shop' && !cartOpen && (
+        <div className="fixed inset-x-5 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-30 mx-auto flex min-h-[62px] max-w-2xl items-center justify-between gap-3 rounded-[18px] bg-primary-deep py-2.5 pl-[18px] pr-2.5 text-white shadow-xl">
+          <div className="min-w-0 leading-snug">
+            <p className="truncate text-[15px] font-extrabold tabular-nums">
+              {count} · {formatMinor(cartSubtotal(cart), currency)}
+            </p>
+            <p className="truncate text-meta text-white/70">{t('စုစုပေါင်း')}</p>
+          </div>
+          <button type="button" onClick={() => setCartOpen(true)}
+            className="flex min-h-12 shrink-0 items-center gap-1.5 rounded-control bg-lime px-[18px] text-sm font-extrabold text-primary-deep">
+            {t('ဈေးခြင်း')}
+            <IconChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       <button
         type="button"
         aria-label={t('AI အကြံပေး')}
-        className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-30 flex h-14 w-14 items-center justify-center gap-2 rounded-full bg-primary text-sm font-medium text-on-primary shadow-lg sm:right-5 sm:w-auto sm:px-4"
+        className={`fixed right-5 z-30 flex h-14 w-14 items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-on-primary shadow-lg sm:w-auto sm:px-4 ${
+          count > 0 && view === 'shop'
+            ? 'bottom-[calc(6.5rem+env(safe-area-inset-bottom))]'
+            : 'bottom-[max(1.25rem,env(safe-area-inset-bottom))]'}`}
         onClick={() => setAdvisorOpen(true)}
       >
         <IconSparkles className="h-5 w-5" />
@@ -523,9 +754,9 @@ export default function Storefront() {
 function DetailSection({ title, children }) {
   if (!children) return null;
   return (
-    <div className="mt-4">
-      <h3 className="text-sm font-semibold text-ink">{title}</h3>
-      <div className="mt-1 whitespace-pre-line text-sm text-muted">{children}</div>
+    <div className="mt-5">
+      <h3 className="text-base font-extrabold tracking-tight text-ink">{title}</h3>
+      <div className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-muted">{children}</div>
     </div>
   );
 }
@@ -556,21 +787,29 @@ function ProductDetail({ product, loading, error, currency, cart, onAdd, onClose
 
   return (
     <Modal title={name} onClose={onClose}>
-      <div className="relative">
+      <div className="relative overflow-hidden rounded-[18px]">
         <ImageGallery images={productImages(product)} name={name} />
-        {soldOut && <SoldOutBadge className="absolute left-3 top-3 shadow-sm" />}
+        {soldOut && (
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-background/60">
+            <SoldOutBadge className="shadow-sm" />
+          </span>
+        )}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <p className="mt-4 text-[10.5px] font-extrabold uppercase leading-relaxed tracking-[0.11em] text-faint">
+        {brandName(product) || categoryText(product, t)}
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         <BrandCategoryChips product={product} categoryLabel={categoryText(product, t)} />
         {tags.map((tag) => (
-          <span key={tag} className={`${chipCls} bg-tint text-primary`}>
+          <span key={tag} className={`${chipCls} bg-tint font-semibold text-primary`}>
             {tagLabel(t, tag)}
           </span>
         ))}
       </div>
       {loading && <Loading />}
       {error && (
-        <p className="mt-3 text-sm text-warning">
+        <p role="alert" className="mt-4 flex items-start gap-2.5 rounded-control border border-warning-soft bg-warning-soft/60 px-4 py-3.5 text-sm leading-relaxed text-warning">
+          <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
           {t('အသေးစိတ် ဖတ်လို့မရပါ — အခြေခံအချက်အလက်ပဲ ပြထားပါတယ်')}
         </p>
       )}
@@ -581,19 +820,19 @@ function ProductDetail({ product, loading, error, currency, cart, onAdd, onClose
       <DetailSection title={t('အသုံးပြုနည်း')}>{productHowToUse(product)}</DetailSection>
       <DetailSection title={t('သတိပြုရန်')}>{productWarnings(product)}</DetailSection>
 
-      <div className="mt-5 border-t border-line pt-4">
+      <div className="mt-5 border-t border-line pt-5">
         {variants.length > 1 && (
           <>
-            <p className="text-sm font-semibold text-ink">{t('Variant ရွေးပါ')}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <p className="text-sm font-extrabold text-ink">{t('Variant ရွေးပါ')}</p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
               {variants.map((v) => (
                 <button key={v.id} type="button" disabled={v.soldOut}
                   aria-pressed={selected?.id === v.id}
                   onClick={() => chooseVariant(v)}
-                  className={`min-h-12 rounded-control border px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40 ${
+                  className={`flex min-h-11 items-center rounded-full border px-4 py-2.5 text-meta font-semibold disabled:cursor-not-allowed disabled:border-line disabled:bg-surface-2 disabled:text-muted ${
                     selected?.id === v.id
-                      ? 'border-brand bg-tint font-medium text-primary'
-                      : 'border-line bg-surface text-ink'}`}>
+                      ? 'border-primary bg-primary text-on-primary'
+                      : 'border-line-strong bg-surface text-muted'}`}>
                   {v.name || 'Variant'}
                   {v.priceMinor !== null && ` · ${formatMinor(v.priceMinor, currency)}`}
                   {v.soldOut && ` · ${t('ကုန်သွားပြီ')}`}
@@ -602,31 +841,31 @@ function ProductDetail({ product, loading, error, currency, cart, onAdd, onClose
             </div>
           </>
         )}
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-lg font-semibold text-ink">
+            <p className="text-xl font-extrabold tabular-nums leading-snug text-ink">
               {formatMinor(selected?.priceMinor ?? productPriceMinor(product), currency)}
             </p>
-            <p className="text-meta text-muted">
+            <p className={`text-meta font-semibold leading-relaxed ${soldOut ? 'text-danger' : 'text-brand'}`}>
               {soldOut ? t('ကုန်သွားပြီ') : `${t('လက်ကျန်')} ${stock ?? '—'}`}
               {inCart > 0 && ` · ${t('ခြင်းထဲမှာ')} ${inCart}`}
             </p>
           </div>
-          <div className="flex items-center gap-2" aria-label={t('အရေအတွက်')}>
-            <button type="button" aria-label="-" className={`${btnGhostCls} h-12 w-11 px-0`}
+          <div className="flex items-center gap-1 rounded-full bg-surface-2 p-1" aria-label={t('အရေအတွက်')}>
+            <button type="button" aria-label="-" className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-primary shadow-sm disabled:cursor-not-allowed disabled:opacity-40"
               disabled={soldOut || quantity <= 1}
               onClick={() => { setQuantity((q) => Math.max(1, q - 1)); setAdded(false); }}>
               <IconMinus className="h-4 w-4" />
             </button>
-            <span className="min-w-8 text-center text-sm font-medium">{quantity}</span>
-            <button type="button" aria-label="+" className={`${btnGhostCls} h-12 w-11 px-0`}
+            <span className="min-w-9 text-center text-sm font-extrabold tabular-nums">{quantity}</span>
+            <button type="button" aria-label="+" className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-primary shadow-sm disabled:cursor-not-allowed disabled:opacity-40"
               disabled={soldOut || (remaining !== null && quantity >= remaining)}
               onClick={() => { setQuantity((q) => q + 1); setAdded(false); }}>
               <IconPlus className="h-4 w-4" />
             </button>
           </div>
         </div>
-        <button type="button" className={`${btnCls} mt-4 w-full`}
+        <button type="button" className={`${btnCls} mt-4 min-h-12 w-full font-extrabold disabled:border disabled:border-line-strong disabled:bg-surface-2 disabled:text-muted disabled:opacity-100`}
           disabled={soldOut || !selected || (remaining !== null && remaining <= 0)}
           onClick={() => {
             onAdd(toCartProduct(product, selected), quantity);
@@ -636,8 +875,10 @@ function ProductDetail({ product, loading, error, currency, cart, onAdd, onClose
           {soldOut ? t('ကုန်သွားပြီ') : t('ခြင်းထဲ ထည့်မယ်')}
         </button>
         {added && (
-          <p className="mt-2 flex items-center gap-2 text-sm text-success">
-            <IconCheck className="h-4 w-4" />
+          <p role="status" className="mt-3 flex items-center gap-2.5 rounded-control bg-primary-deep px-4 py-3.5 text-sm leading-relaxed text-white">
+            <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-lime text-primary-deep">
+              <IconCheck className="h-3.5 w-3.5" />
+            </span>
             {t('ခြင်းထဲ ထည့်ပြီးပြီ')}
           </p>
         )}
@@ -649,50 +890,60 @@ function ProductDetail({ product, loading, error, currency, cart, onAdd, onClose
 function CartDrawer({ cart, currency, onClose, onQuantity, onRemove, onCheckout }) {
   const { t } = useI18n();
   return (
-    <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label={t('ဈေးခြင်း')}>
-      <button type="button" aria-label={t('ပိတ်မယ်')} className="absolute inset-0 bg-ink/40" onClick={onClose} />
-      <aside className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col bg-surface shadow-xl">
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <h2 className={sectionTitleCls}>{t('ဈေးခြင်း')}</h2>
+    <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label={t('ဈေးခြင်း')}>
+      <button type="button" aria-label={t('ပိတ်မယ်')} className="absolute inset-0 bg-ink/45" onClick={onClose} />
+      <aside className="relative flex max-h-[88dvh] w-full max-w-lg flex-col rounded-t-[26px] bg-surface shadow-xl sm:rounded-card">
+        <div aria-hidden="true" className="mx-auto mt-3 h-1.5 w-11 shrink-0 rounded-full bg-line-strong sm:hidden" />
+        <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-3">
+          <h2 className="text-[19px] font-extrabold leading-snug tracking-tight text-ink">{t('ဈေးခြင်း')}</h2>
           <button type="button" aria-label={t('ပိတ်မယ်')} onClick={onClose}
-            className="flex h-12 w-11 shrink-0 items-center justify-center rounded-control text-muted hover:bg-background">
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-primary">
             <IconX className="h-5 w-5" />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5">
-          {cart.length === 0 && <Empty text={t('ဈေးခြင်း ဗလာ ဖြစ်နေပါတယ်')} />}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-2">
+          {cart.length === 0 && (
+            <EmptyState text={t('ဈေးခြင်း ဗလာ ဖြစ်နေပါတယ်')}
+              action={(
+                <button type="button" className={btnCls} onClick={onClose}>
+                  {t('ဆက်ဝယ်မယ်')}
+                </button>
+              )} />
+          )}
           <ul className="divide-y divide-line">
             {cart.map((item) => (
-              <li key={item.variantId} className="flex gap-3 py-4">
+              <li key={item.variantId} className="flex min-h-[72px] gap-[13px] py-4">
                 <ProductImage product={item}
-                  className="h-16 w-16 shrink-0 rounded-control object-cover" />
+                  className="h-[46px] w-[46px] shrink-0 rounded-[13px] object-cover" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-ink">{item.name}</p>
+                  <p className="truncate text-sm font-semibold leading-relaxed text-ink">{item.name}</p>
                   {item.variantName && (
                     <p className="truncate text-meta text-muted">{item.variantName}</p>
                   )}
-                  <p className="mt-0.5 text-sm font-semibold text-ink">
+                  <p className="mt-0.5 text-sm font-extrabold tabular-nums text-ink">
                     {formatMinor(item.priceMinor, currency)}
                   </p>
                   <div className="mt-2 flex items-center gap-2">
-                    <button type="button" aria-label="-" className={`${btnGhostCls} w-11 px-0`}
+                    <span className="flex items-center gap-1 rounded-full bg-surface-2 p-1">
+                    <button type="button" aria-label="-" className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-primary shadow-sm"
                       onClick={() => onQuantity(item.variantId, item.quantity - 1)}>
                       <IconMinus className="h-4 w-4" />
                     </button>
-                    <span className="min-w-6 text-center text-sm font-medium">{item.quantity}</span>
-                    <button type="button" aria-label="+" className={`${btnGhostCls} w-11 px-0`}
+                    <span className="min-w-9 text-center text-sm font-extrabold tabular-nums">{item.quantity}</span>
+                    <button type="button" aria-label="+" className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-primary shadow-sm disabled:cursor-not-allowed disabled:opacity-40"
                       disabled={item.stock != null && item.quantity >= item.stock}
                       onClick={() => onQuantity(item.variantId, item.quantity + 1)}>
                       <IconPlus className="h-4 w-4" />
                     </button>
+                    </span>
                     <button type="button" aria-label={t('ဖယ်မယ်')}
-                      className="ml-auto flex h-12 w-11 items-center justify-center rounded-control text-danger hover:bg-danger-soft/50"
+                      className="ml-auto flex h-12 w-11 items-center justify-center rounded-full text-danger hover:bg-danger-soft/50"
                       onClick={() => onRemove(item.variantId)}>
                       <IconTrash className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
-                <span className="shrink-0 text-sm font-medium text-ink">
+                <span className="shrink-0 text-sm font-extrabold tabular-nums text-ink">
                   {formatMinor(item.priceMinor * item.quantity, currency)}
                 </span>
               </li>
@@ -700,17 +951,17 @@ function CartDrawer({ cart, currency, onClose, onQuantity, onRemove, onCheckout 
           </ul>
         </div>
         {cart.length > 0 && (
-          <div className="border-t border-line px-5 py-4">
-            <div className="mb-3 flex items-center justify-between text-sm">
+          <div className="border-t border-line px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <div className="mb-3.5 flex items-baseline justify-between gap-3 text-sm">
               <span className="text-muted">{t('စုစုပေါင်း')}</span>
-              <span className="text-base font-semibold text-ink">
+              <span className="text-lg font-extrabold tabular-nums text-ink">
                 {formatMinor(cartSubtotal(cart), currency)}
               </span>
             </div>
-            <button type="button" className={`${btnCls} w-full`} onClick={onCheckout}>
+            <button type="button" className={`${btnCls} min-h-12 w-full font-extrabold`} onClick={onCheckout}>
               {t('ငွေချေရန် ဆက်သွားမယ်')}
             </button>
-            <button type="button" className={`${btnGhostCls} mt-2 w-full`} onClick={onClose}>
+            <button type="button" className={`${btnGhostCls} mt-2.5 min-h-12 w-full border-line-strong font-semibold text-primary`} onClick={onClose}>
               {t('ဆက်ဝယ်မယ်')}
             </button>
           </div>
@@ -793,63 +1044,67 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-5">
-      <button type="button" onClick={onBack}
-        className="inline-flex items-center gap-1 text-sm font-medium text-brand">
-        <IconChevronRight className="h-4 w-4 rotate-180" />
-        {t('ဆိုင်သို့ ပြန်သွားမယ်')}
-      </button>
-      <h2 className={sectionTitleCls}>{t('အော်ဒါ အချက်အလက်')}</h2>
+      <OfflineBanner />
+      <div className="flex min-h-12 items-center gap-3">
+        <button type="button" onClick={onBack} aria-label={t('ဆိုင်သို့ ပြန်သွားမယ်')}
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-primary">
+          <IconChevronRight className="h-5 w-5 rotate-180" />
+        </button>
+        <h2 className="text-[23px] font-extrabold leading-tight tracking-tight text-ink">
+          {t('အော်ဒါ အချက်အလက်')}
+        </h2>
+      </div>
 
       <section className={cardCls}>
-        <ul className="divide-y divide-line text-sm">
+        <ul className="divide-y divide-dashed divide-line-strong text-sm">
           {cart.map((item) => (
-            <li key={item.variantId} className="flex items-center justify-between gap-3 py-2.5">
-              <span className="min-w-0 truncate text-ink">
+            <li key={item.variantId} className="flex min-h-[52px] items-center justify-between gap-3 py-3">
+              <span className="min-w-0 leading-relaxed text-muted">
                 {item.name}{item.variantName ? ` — ${item.variantName}` : ''} × {item.quantity}
               </span>
-              <span className="shrink-0 font-medium text-ink">
+              <span className="shrink-0 font-bold tabular-nums text-ink">
                 {formatMinor(item.priceMinor * item.quantity, currency)}
               </span>
             </li>
           ))}
         </ul>
-        <div className="flex items-center justify-between border-t border-line pt-3 text-sm">
+        <div className="flex items-baseline justify-between gap-3 border-t border-line pt-3.5 text-sm">
           <span className="text-muted">{t('စုစုပေါင်း')}</span>
-          <span className="text-base font-semibold text-ink">
+          <span className="text-lg font-extrabold tabular-nums text-ink">
             {formatMinor(cartSubtotal(cart), currency)}
           </span>
         </div>
-        {cart.length === 0 && <Empty text={t('ဈေးခြင်း ဗလာ ဖြစ်နေပါတယ်')} />}
+        {cart.length === 0 && <EmptyState text={t('ဈေးခြင်း ဗလာ ဖြစ်နေပါတယ်')} />}
       </section>
 
-      <form className={`${cardCls} space-y-3`} onSubmit={submit}>
+      <form className={`${cardCls} space-y-5`} onSubmit={submit}>
         <Field label={t('ဝယ်သူ အမည်')}>
-          <input className={inputCls} required value={form.name} onChange={set('name')}
+          <input className={`${inputCls} h-[54px] border-line-strong`} required value={form.name} onChange={set('name')}
             autoComplete="name" />
         </Field>
         <Field label={t('ဖုန်းနံပါတ်')}>
-          <input className={inputCls} required type="tel" value={form.phone} onChange={set('phone')}
+          <input className={`${inputCls} h-[54px] border-line-strong`} required type="tel" value={form.phone} onChange={set('phone')}
             autoComplete="tel" placeholder="09…" />
         </Field>
         <Field label={t('ပို့ဆောင်မည့် လိပ်စာ')}>
-          <textarea className={`${inputCls} h-auto min-h-20 py-2.5`} required
+          <textarea className={`${inputCls} h-auto min-h-20 border-line-strong py-3`} required
             value={form.address} onChange={set('address')} autoComplete="street-address" />
         </Field>
         <Field label={t('မှတ်ချက် (မထည့်လည်းရ)')}>
-          <input className={inputCls} value={form.note} onChange={set('note')} />
+          <input className={`${inputCls} h-[54px] border-line-strong`} value={form.note} onChange={set('note')} />
         </Field>
 
         <fieldset>
-          <legend className="mb-1 block text-meta font-medium text-ink">
+          <legend className="mb-2 block text-meta font-bold text-ink">
             {t('ငွေပေးချေနည်း')}
           </legend>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {methods.map(([value, label]) => (
               <label key={value}
-                className={`flex min-h-12 cursor-pointer items-center gap-2 rounded-control border px-3 py-2 text-sm ${
+                className={`flex min-h-[54px] cursor-pointer items-center gap-2.5 rounded-control border px-3.5 py-2.5 text-sm leading-relaxed ${
                   method === value
-                    ? 'border-brand bg-tint font-medium text-primary'
-                    : 'border-line bg-surface text-ink'}`}>
+                    ? 'border-brand bg-tint font-bold text-primary shadow-[0_0_0_3px_var(--color-tint)]'
+                    : 'border-line-strong bg-surface text-ink'}`}>
                 <input type="radio" name="paymentMethod" value={value}
                   checked={method === value} onChange={() => setMethod(value)} />
                 {label}
@@ -859,7 +1114,7 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
         </fieldset>
 
         {method !== 'cod' && (
-          <div className="space-y-3 rounded-control bg-tint/60 p-4">
+          <div className="space-y-4 rounded-card border border-dashed border-line-strong bg-tint/50 p-4">
             {account ? (
               <div className="text-sm">
                 <p className="text-muted">{t('ငွေလွှဲရန် အကောင့်')}</p>
@@ -872,7 +1127,8 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-warning">
+              <p role="alert" className="flex items-start gap-2.5 rounded-control border border-warning-soft bg-warning-soft/60 px-4 py-3.5 text-sm leading-relaxed text-warning">
+                <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
                 {t('ဒီနည်းလမ်းအတွက် ဆိုင်က အကောင့် မသတ်မှတ်ရသေးပါ')}
               </p>
             )}
@@ -901,9 +1157,18 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
         )}
 
         <SubmitFeedback error={error} />
-        <button className={`${btnCls} w-full`} disabled={busy || slipBusy || cart.length === 0}>
+        <button className={`${btnCls} min-h-[54px] w-full text-base font-extrabold disabled:bg-surface-2 disabled:text-muted disabled:opacity-100`}
+          disabled={busy || slipBusy || cart.length === 0}>
+          {(busy || slipBusy) && (
+            <span aria-hidden="true" className="h-[18px] w-[18px] shrink-0 rounded-full border-[2.5px] border-current/30 border-t-current motion-safe:animate-spin" />
+          )}
           {busy ? t('အော်ဒါ တင်နေပါတယ်…') : t('အော်ဒါ တင်မယ်')}
         </button>
+        {cart.length === 0 && (
+          <p className="text-center text-meta leading-relaxed text-muted">
+            {t('ခြင်းထဲမှာ ပစ္စည်း မရှိပါ')}
+          </p>
+        )}
       </form>
     </div>
   );
@@ -914,29 +1179,29 @@ function Confirmation({ order, currency, onBack }) {
   const cur = order.currencyCode || currency;
   return (
     <div className="mx-auto w-full max-w-md py-10 text-center">
-      <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-tint text-primary">
+      <span className="mx-auto flex h-[58px] w-[58px] items-center justify-center rounded-full bg-lime text-primary-deep">
         <IconCheck className="h-7 w-7" />
       </span>
-      <h2 className="mt-4 text-xl font-semibold text-ink">{t('ကျေးဇူးတင်ပါတယ်')}</h2>
-      <p className="mt-1 text-sm text-muted">{t('အော်ဒါ ရရှိပြီးပါပြီ')}</p>
+      <h2 className="mt-4 text-[23px] font-extrabold leading-tight tracking-tight text-ink">{t('ကျေးဇူးတင်ပါတယ်')}</h2>
+      <p className="mt-1.5 text-sm leading-relaxed text-muted">{t('အော်ဒါ ရရှိပြီးပါပြီ')}</p>
       <section className={`${cardCls} mt-5 text-left`}>
         <dl className="divide-y divide-line text-sm">
-          <div className="flex items-center justify-between py-3">
+          <div className="flex min-h-[52px] items-center justify-between gap-4 py-3">
             <dt className="text-muted">{t('အော်ဒါ နံပါတ်')}</dt>
-            <dd className="font-semibold text-ink">{order.orderNumber}</dd>
+            <dd className="text-right font-bold tabular-nums text-ink">{order.orderNumber}</dd>
           </div>
-          <div className="flex items-center justify-between py-3">
+          <div className="flex min-h-[52px] items-center justify-between gap-4 py-3">
             <dt className="text-muted">{t('စုစုပေါင်း')}</dt>
-            <dd className="font-semibold text-ink">{formatMinor(order.totalMinor, cur)}</dd>
+            <dd className="text-right text-lg font-extrabold tabular-nums text-ink">{formatMinor(order.totalMinor, cur)}</dd>
           </div>
         </dl>
-        <p className="mt-3 text-sm text-muted">
+        <p className="mt-3.5 text-sm leading-relaxed text-muted">
           {order.paymentMethod && order.paymentMethod !== 'cod'
             ? t('ဆိုင်က ငွေလွှဲ slip ကို စစ်ဆေးပြီး အတည်ပြုပေးပါမယ်။')
             : t('ဆိုင်က အော်ဒါကို အတည်ပြုပြီး ဆက်သွယ်ပေးပါမယ်။')}
         </p>
       </section>
-      <button type="button" className={`${btnCls} mt-5 w-full`} onClick={onBack}>
+      <button type="button" className={`${btnCls} mt-5 min-h-[54px] w-full font-extrabold`} onClick={onBack}>
         {t('ဆိုင်သို့ ပြန်သွားမယ်')}
       </button>
     </div>
@@ -975,32 +1240,35 @@ function Advisor({ slug, currency, cart, onAdd, onClose }) {
 
   return (
     <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label={t('AI အကြံပေး')}>
-      <button type="button" aria-label={t('ပိတ်မယ်')} className="absolute inset-0 bg-ink/40" onClick={onClose} />
-      <section className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-card bg-surface shadow-xl sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[420px] sm:rounded-card">
-        <div className="flex items-center justify-between border-b border-line px-4 py-3">
-          <h2 className={`flex items-center gap-2 ${sectionTitleCls}`}>
-            <IconSparkles className="h-5 w-5 text-primary" />
+      <button type="button" aria-label={t('ပိတ်မယ်')} className="absolute inset-0 bg-ink/45" onClick={onClose} />
+      <section className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-[26px] bg-surface shadow-xl sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[420px] sm:rounded-card">
+        <div aria-hidden="true" className="mx-auto mt-3 h-1.5 w-11 shrink-0 rounded-full bg-line-strong sm:hidden" />
+        <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-3">
+          <h2 className="flex items-center gap-2 text-[19px] font-extrabold leading-snug tracking-tight text-ink">
+            <span className="flex h-10 w-10 items-center justify-center rounded-control bg-tint text-brand">
+              <IconSparkles className="h-5 w-5" />
+            </span>
             {t('AI အကြံပေး')}
           </h2>
           <button type="button" aria-label={t('ပိတ်မယ်')} onClick={onClose}
-            className="flex h-12 w-11 shrink-0 items-center justify-center rounded-control text-muted hover:bg-background">
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-primary">
             <IconX className="h-5 w-5" />
           </button>
         </div>
-        <div className="flex gap-2 overflow-x-auto px-4 pt-3">
+        <div className="flex gap-2 overflow-x-auto px-5 pb-1.5 pt-2 [mask-image:linear-gradient(90deg,#000_88%,transparent)]">
           {QUICK_PROMPTS.map((q) => (
             <button key={q} type="button" disabled={busy} onClick={() => send(q)}
-              className="min-h-12 shrink-0 whitespace-nowrap rounded-full bg-tint px-4 py-2 text-meta font-medium text-primary disabled:opacity-40">
+              className="flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border border-line-strong bg-surface px-4 py-2.5 text-meta font-semibold text-muted disabled:bg-surface-2 disabled:opacity-60">
               {t(q)}
             </button>
           ))}
         </div>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
           {messages.map((m, i) => (
             <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
-              <div className={`max-w-[92%] rounded-card p-4 text-sm ${
+              <div className={`max-w-[92%] rounded-card p-4 text-sm leading-relaxed ${
                 m.role === 'user' ? 'border border-line bg-surface text-ink' : 'bg-tint text-ink'}`}>
-                <p className="whitespace-pre-line">{displayContent(m, i)}</p>
+                <p className="whitespace-pre-line leading-relaxed">{displayContent(m, i)}</p>
                 {m.products?.length > 0 && (
                   <div className="mt-3 space-y-2">
                     {m.products.map((p) => {
@@ -1012,14 +1280,14 @@ function Advisor({ slug, currency, cart, onAdd, onClose }) {
                       const atCap = stock != null && inCart >= stock;
                       return (
                         <div key={cartProduct.variantId || p.id}
-                          className="flex items-center gap-3 rounded-card border border-line bg-surface p-3">
+                          className="flex min-h-[72px] items-center gap-[13px] rounded-card border border-line bg-surface p-3">
                           <ProductImage product={p}
-                            className="h-14 w-14 shrink-0 rounded-control object-cover" />
+                            className="h-[46px] w-[46px] shrink-0 rounded-[13px] object-cover" />
                           <div className="min-w-0 flex-1">
-                            <p className="truncate font-medium text-ink">
+                            <p className="truncate font-semibold leading-relaxed text-ink">
                               {productDisplayName(p)}
                             </p>
-                            <p className="font-semibold text-ink">
+                            <p className="font-extrabold tabular-nums text-ink">
                               {formatMinor(productPriceMinor(p), currency)}
                               <span className="font-normal text-muted">
                                 {' '}· {soldOut
@@ -1030,7 +1298,7 @@ function Advisor({ slug, currency, cart, onAdd, onClose }) {
                           </div>
                           {cartProduct.variantId && (
                             <button type="button" disabled={soldOut || atCap}
-                              className={`${btnCls} shrink-0 px-3 text-meta`}
+                              className={`${btnCls} min-h-12 shrink-0 px-3 text-meta font-extrabold disabled:border disabled:border-line-strong disabled:bg-surface-2 disabled:text-muted disabled:opacity-100`}
                               onClick={() => onAdd(cartProduct)}>
                               <IconCart className="h-4 w-4" />
                               {soldOut ? t('ကုန်သွားပြီ') : t('ခြင်းထဲ ထည့်မယ်')}
@@ -1044,19 +1312,24 @@ function Advisor({ slug, currency, cart, onAdd, onClose }) {
               </div>
             </div>
           ))}
-          {busy && <p className="text-sm text-muted">{t('ရှာနေပါတယ်…')}</p>}
+          {busy && (
+            <p role="status" className="flex items-center gap-2.5 text-sm text-muted">
+              <span aria-hidden="true" className="h-[18px] w-[18px] shrink-0 rounded-full border-[2.5px] border-line border-t-brand motion-safe:animate-spin" />
+              {t('ရှာနေပါတယ်…')}
+            </p>
+          )}
           <SubmitFeedback error={error} />
           <div ref={bottomRef} />
         </div>
-        <form className="flex gap-2 border-t border-line p-3"
+        <form className="flex gap-2 border-t border-line p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
           onSubmit={(e) => { e.preventDefault(); send(input); }}>
           <input
-            className={`${inputCls} min-w-0 flex-1`}
+            className={`${inputCls} h-[50px] min-w-0 flex-1 border-line-strong`}
             placeholder={t('ဥပမာ — ဝက်ခြံအတွက် ၃ သောင်းအောက်')}
             value={input}
             onChange={(e) => setInput(e.target.value)}
           />
-          <button className={`${btnCls} shrink-0 px-4`} disabled={busy || !input.trim()}>
+          <button className={`${btnCls} min-h-12 shrink-0 px-4 font-extrabold disabled:bg-surface-2 disabled:text-muted disabled:opacity-100`} disabled={busy || !input.trim()}>
             <IconSend className="h-4 w-4" />
             {t('မေးမယ်')}
           </button>

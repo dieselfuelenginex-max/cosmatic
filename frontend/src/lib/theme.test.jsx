@@ -20,8 +20,8 @@ describe('dark theme (UI/UX audit + owner request)', () => {
   it('dark palette overrides tokens, light contrast is AA', () => {
     const css = read('../index.css');
     expect(css).toContain(':root[data-theme="dark"]');
-    expect(css).toContain('--color-muted: #5f6b62');
-    expect(css).toContain('--color-warning: #7a5210');
+    expect(css).toContain('--color-muted: #4f5e54');
+    expect(css).toContain('--color-warning: #7c4d0a');
     expect(css).toContain(':focus-visible');
   });
   it('toggle is wired in header, sidebar, account and storefront', () => {
@@ -62,7 +62,7 @@ describe('avatar menu (audit U4)', () => {
   });
   it('KPI grids use the shared KpiGrid (Customers gains lg)', () => {
     expect(read('../components/ui.jsx')).toContain('export function KpiGrid');
-    expect(read('../pages/Customers.jsx')).toContain('<KpiGrid>');
-    expect(read('../pages/Orders.jsx')).toContain('<KpiGrid cols={3}>');
+    expect(read('../pages/Customers.jsx')).toContain('sm:grid-cols-2'); // v3 kpi-row
+    expect(read('../pages/Orders.jsx')).not.toContain('grid-cols-3');
   });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { formatMinor, minorToMajorInput, parseMajorToMinor } from '../lib/money.js';
@@ -10,12 +11,13 @@ import {
   IconBox, IconChevronDown, IconChevronUp, IconEye, IconEyeOff, IconImage,
   IconPlus, IconStar, IconTrash, IconUpload,
 } from '../components/icons.jsx';
-import { BrandCategoryChips, SoldOutBadge } from '../components/catalog-ui.jsx';
+import { SoldOutBadge } from '../components/catalog-ui.jsx';
 import {
-  categoryEnum, categoryName, imagesFromResponse, isPublished, isSoldOut,
-  isStorageNotConfiguredError, moveImage, primaryImageUrl, productDisplayName,
-  productImages, productPriceMinor, productStock, productVariants,
-  scaledDimensions, uploadPayloadFromDataUrl,
+  brandName, categoryEnum, categoryName, imagesFromResponse, isPublished,
+  isSoldOut, isStorageNotConfiguredError, moveImage, primaryImageUrl,
+  productDescription, productDisplayName, productImages, productIngredients,
+  productPriceMinor, productStock, productVariants, scaledDimensions,
+  uploadPayloadFromDataUrl,
 } from '../lib/catalog.js';
 
 export const MAX_PRODUCT_IMAGES = 8;
@@ -223,7 +225,7 @@ function ImageManager({ shopId, product, readOnly, onChanged }) {
     }, t('ပုံ ဖျက်ပြီးပြီ'));
   }
 
-  const iconBtn = `${btnGhostCls} w-11 px-0`;
+  const iconBtn = `${btnGhostCls} w-12 px-0`;
 
   return (
     <div className="mt-3 rounded-card border border-line bg-background/60 p-3">
@@ -336,9 +338,46 @@ function ImageManager({ shopId, product, readOnly, onChanged }) {
   );
 }
 
+/** Stock in words (mockup v3 screen 2): colour never alone. */
+export function stockWords(stock, soldOut, t) {
+  if (soldOut || stock === 0) return { text: t('Stock ကုန်'), cls: 'text-danger' };
+  if (stock !== null && stock <= 5) {
+    return { text: `${t('Stock နည်း')} · ${stock} ${t('ခုသာ ကျန်')}`, cls: 'text-warning' };
+  }
+  if (stock !== null) return { text: `${stock} ${t('ခု လက်ကျန်ရှိ')}`, cls: 'text-success' };
+  return { text: t('ရောင်းချနေ'), cls: 'text-success' };
+}
+
+/** "42,000" + small currency, mockup .amt grammar. */
+function Amount({ minor, currency }) {
+  const text = formatMinor(minor, currency);
+  const number = text.endsWith(` ${currency}`) ? text.slice(0, -currency.length - 1) : text;
+  return (
+    <span className="shrink-0 text-right">
+      <span className="block whitespace-nowrap text-sm font-extrabold tabular-nums text-ink">
+        {number}
+      </span>
+      <span className="block text-[10.5px] font-semibold tracking-[0.06em] text-faint">
+        {currency}
+      </span>
+    </span>
+  );
+}
+
+function KvRow({ label, children, valueCls = 'text-ink' }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 border-b border-line py-3 text-[13.5px] last:border-b-0">
+      <dt className="shrink-0 text-muted">{label}</dt>
+      <dd className={`min-w-0 text-right font-bold tabular-nums ${valueCls}`}>{children}</dd>
+    </div>
+  );
+}
+
 /**
- * One shop listing: thumbnail, brand/category, sold-out + publish
- * state, publish toggle, archive, image manager, variant prices.
+ * One shop listing (mockup v3 screens 2 + 10): 72px list row —
+ * 46px thumb, name, SKU · stock-in-words meta, right-aligned price —
+ * tap opens the product bottom sheet. Publish / images / archive /
+ * variant price management stays below the row, unchanged.
  */
 export function ShopProductItem({
   shopId, product, currency, readOnly, categoryText, onChanged,
@@ -356,8 +395,23 @@ export function ShopProductItem({
   const image = primaryImageUrl(product);
   const stock = productStock(product);
   const soldOut = isSoldOut(product);
+  const words = stockWords(stock, soldOut, t);
   const imageCount = Array.isArray(product.images) ? product.images.length : null;
   const variants = productVariants(product);
+  const brand = brandName(product);
+  const category = categoryName(product) || (categoryEnum(product) ? categoryText : '');
+  const sku = variants.find((v) => v.sku)?.sku || '';
+  const meta = [sku, brand && !name.includes(brand) ? brand : '', category]
+    .filter(Boolean).join(' · ');
+  const description = productDescription(product);
+  const ingredients = productIngredients(product);
+  const skinTypes = product.skin_types || product.skinTypes || [];
+  const concerns = product.target_concerns || product.targetConcerns || [];
+  const detailChips = [
+    ...(Array.isArray(skinTypes) ? skinTypes : []),
+    ...(Array.isArray(concerns) ? concerns : []),
+    ...ingredients.slice(0, 3),
+  ].filter(Boolean);
 
   function togglePublished() {
     const next = !published;
@@ -382,48 +436,103 @@ export function ShopProductItem({
   }
 
   return (
-    <div className="py-4 first:pt-2 last:pb-1">
-      <div className="flex items-start gap-3">
-        {image ? (
-          <img src={image} alt="" loading="lazy"
-            className="aspect-square h-16 w-16 shrink-0 rounded-control object-cover" />
-        ) : (
-          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-control bg-tint text-primary">
-            <IconBox className="h-7 w-7" />
+    <div className="py-1 first:pt-1 last:pb-1">
+      {/* Mockup row: min-height 72px, 46px thumb, price right. */}
+      <div className="flex min-h-[72px] items-center gap-[13px] py-3">
+        <button type="button" onClick={() => setDetailOpen(true)} aria-haspopup="dialog"
+          aria-label={name} className="shrink-0 rounded-[13px]">
+          {image ? (
+            <img src={image} alt="" loading="lazy"
+              className="h-[46px] w-[46px] rounded-[13px] object-cover" />
+          ) : (
+            <span className="relative flex h-[46px] w-[46px] items-center justify-center overflow-hidden rounded-[13px] bg-gradient-to-br from-primary-soft to-tint text-primary">
+              <IconBox className="h-5 w-5" />
+            </span>
+          )}
+        </button>
+        <button type="button" onClick={() => setDetailOpen(true)} aria-haspopup="dialog"
+          className="min-w-0 flex-1 py-1 text-left">
+          <span className="block truncate text-sm font-semibold leading-[1.45] text-ink">
+            {name}
           </span>
-        )}
-        <div className="min-w-0 flex-1">
-          <button type="button" onClick={() => setDetailOpen(true)}
-            className="block min-h-12 w-full text-left" aria-haspopup="dialog">
-            <span className="line-clamp-2 break-words font-medium leading-relaxed text-ink">{name}</span>
-          </button>
-          <p className="mt-2 flex flex-wrap items-center gap-2">
-            <BrandCategoryChips product={product}
-              categoryLabel={categoryName(product)
-                || (categoryEnum(product) ? categoryText : '')} />
-            {soldOut ? (
-              <SoldOutBadge />
-            ) : stock !== null && stock <= 5 ? (
-              <span className={`${chipCls} bg-warning-soft text-warning`}>{t('Stock နည်း')}</span>
-            ) : (
-              <span className={`${chipCls} bg-success-soft text-success`}>{t('ရောင်းချနေ')}</span>
-            )}
+          <span className="mt-[3px] block truncate text-xs leading-[1.5] text-muted">
+            {meta && <>{meta} · </>}
+            <span className={`font-bold ${words.cls}`}>{words.text}</span>
             {!published && (
-              <span className={`${chipCls} bg-warning-soft text-warning`}>
+              <span className={`${chipCls} ml-2 bg-warning-soft text-warning`}>
                 {t('ဆိုင်မျက်နှာမှာ မပြထား')}
               </span>
             )}
-          </p>
-          <p className="mt-2 text-sm">
-            <span className="font-semibold text-ink">
-              {formatMinor(productPriceMinor(product), currency)}
-            </span>
-            <span className="text-muted">{' · '}Stock: {stock ?? 0}</span>
-          </p>
-        </div>
+          </span>
+        </button>
+        <Amount minor={productPriceMinor(product)} currency={currency} />
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      {/* Screen 10: product detail bottom sheet. */}
+      <BottomSheet open={detailOpen} title={name} onClose={() => setDetailOpen(false)}>
+        <div className="relative mb-[18px] h-[190px] overflow-hidden rounded-[18px] bg-gradient-to-br from-primary-soft to-tint">
+          {image ? (
+            <img src={image} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <span className="flex h-full items-center justify-center text-primary">
+              <IconBox className="h-14 w-14" />
+            </span>
+          )}
+          <span className={`${chipCls} absolute left-3.5 top-3.5 ${
+            soldOut ? 'bg-danger-soft text-danger'
+              : stock !== null && stock <= 5 ? 'bg-warning-soft text-warning'
+                : 'bg-success-soft text-success'}`}>
+            {words.text}
+          </span>
+        </div>
+        {(brand || category) && (
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.11em] text-faint">
+            {[brand, category].filter(Boolean).join(' · ')}
+          </p>
+        )}
+        {description && (
+          <p className="mt-2 text-[13.5px] leading-[1.65] text-muted">{description}</p>
+        )}
+        {detailChips.length > 0 && (
+          <p className="mt-3.5 flex flex-wrap gap-[7px]">
+            {detailChips.map((chip, i) => (
+              <span key={`${chip}-${i}`}
+                className={`${chipCls} ${i < 2 ? 'bg-success-soft text-success' : 'bg-surface-2 text-muted'}`}>
+                {t(String(chip))}
+              </span>
+            ))}
+          </p>
+        )}
+        <dl className="mt-4">
+          <KvRow label={t('ဈေးနှုန်း')}>
+            {formatMinor(productPriceMinor(product), currency)}
+          </KvRow>
+          <KvRow label={t('လက်ကျန်')} valueCls={words.cls}>{words.text}</KvRow>
+          {sku && <KvRow label="SKU">{sku}</KvRow>}
+          <KvRow label={t('ဆိုင်မျက်နှာ')}>
+            {published ? t('ဆိုင်မျက်နှာမှာ ပြထားတယ်') : t('ဆိုင်မျက်နှာမှာ မပြထား')}
+          </KvRow>
+          {variants.length > 0 && (
+            <KvRow label={t('Variant များ')}>
+              {variants.map((v) => v.name || v.sku || v.id).filter(Boolean).join(', ')}
+            </KvRow>
+          )}
+        </dl>
+        <div className="mt-5 grid grid-cols-[1fr_1.5fr] gap-2.5">
+          <button type="button" className={btnGhostCls}
+            onClick={() => setImagesOpen(true)}>
+            {t('ပြင်မယ်')}
+          </button>
+          <Link to={`/shops/${shopId}/inventory`} className={btnCls}>
+            {t('Stock ထပ်ဖြည့်မယ်')}
+          </Link>
+        </div>
+
+        <div className="mt-5 border-t border-dashed border-line-strong pt-4">
+          <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.13em] text-faint">
+            {t('စီမံခန့်ခွဲမှု')}
+          </p>
+      <div className="flex flex-wrap items-center gap-2 pb-3">
         <button type="button" role="switch" aria-checked={published}
           aria-label={t('ဆိုင်မျက်နှာမှာ ပြမယ်')}
           className={`${published ? btnCls : btnGhostCls} gap-2`}
@@ -448,7 +557,7 @@ export function ShopProductItem({
       </div>
 
       {confirmArchive && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-card border border-danger-soft bg-danger-soft/50 p-3">
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-card border border-danger-soft bg-danger-soft/50 p-3">
           <p className="min-w-0 flex-1 text-sm text-danger">
             {t('ဒီပစ္စည်းကို ဆိုင်စာရင်းမှ ဖယ်ရှားမှာ သေချာလား?')}{' '}
             {t('အော်ဒါမှတ်တမ်းများ မပျက်ပါ။')}
@@ -469,12 +578,17 @@ export function ShopProductItem({
       )}
 
       {(product.variants || []).map((v, i) => (
-        <div key={v.id || i} className="mt-2 border-t border-line pt-2 text-sm">
-          <p>
-            {variants[i]?.name || 'Variant'} · {t('ဈေးနှုန်း')}:{' '}
-            {formatMinor(variants[i]?.priceMinor, currency)} ·
-            Stock: {variants[i]?.stock ?? 0}
-            {variants[i]?.soldOut && <> · <SoldOutBadge /></>}
+        <div key={v.id || i} className="border-t border-dashed border-line-strong py-2.5 text-sm">
+          <p className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="min-w-0 text-muted">
+              {variants[i]?.name || t('Variant')}
+              {variants[i]?.sku ? ` · ${variants[i].sku}` : ''}
+              {' · '}{t('လက်ကျန်')} {variants[i]?.stock ?? 0}
+              {variants[i]?.soldOut && <> · <SoldOutBadge /></>}
+            </span>
+            <span className="font-bold tabular-nums text-ink">
+              {formatMinor(variants[i]?.priceMinor, currency)}
+            </span>
           </p>
           {v.id && (
             <PriceEditor shopId={shopId} variant={{ ...v, priceMinor: variants[i]?.priceMinor }}
@@ -482,20 +596,8 @@ export function ShopProductItem({
           )}
         </div>
       ))}
-      <BottomSheet open={detailOpen} title={name} onClose={() => setDetailOpen(false)}>
-        {image && <img src={image} alt="" className="mb-4 aspect-square w-full rounded-card object-cover" />}
-        <dl className="divide-y divide-line text-sm">
-          <div className="flex justify-between gap-3 py-3"><dt className="text-muted">{t('ဈေးနှုန်း')}</dt>
-            <dd className="font-semibold text-ink">{formatMinor(productPriceMinor(product), currency)}</dd></div>
-          <div className="flex justify-between gap-3 py-3"><dt className="text-muted">Stock</dt>
-            <dd className="font-semibold text-ink">{stock ?? 0}</dd></div>
-          <div className="flex justify-between gap-3 py-3"><dt className="text-muted">{t('အခြေအနေ')}</dt>
-            <dd className="font-semibold text-ink">{soldOut ? t('Stock ကုန်') : t('ရောင်းချနေ')}</dd></div>
-          {variants.length > 0 && (
-            <div className="py-3"><dt className="text-muted">Variants</dt>
-              <dd className="mt-1 text-ink">{variants.map((v) => v.name || v.variant_name || v.sku || v.id).join(', ')}</dd></div>
-          )}
-        </dl>
+
+        </div>
       </BottomSheet>
     </div>
   );

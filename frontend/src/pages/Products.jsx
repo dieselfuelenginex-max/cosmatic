@@ -2,21 +2,22 @@ import { useState } from 'react';
 import { useOutletContext, useParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
-import { parseMajorToMinor } from '../lib/money.js';
+import { formatMinor, parseMajorToMinor } from '../lib/money.js';
 import {
-  Empty, ErrorBox, Field, KpiCard, KpiGrid, Loading, PageHeader, SubmitFeedback,
-  btnCls, cardCls, chipCls, inputCls, sectionTitleCls,
+  Empty, ErrorBox, Field, Loading, PageHeader, SubmitFeedback,
+  btnCls, btnGhostCls, cardCls, inputCls, sectionTitleCls,
   useLoad, useSubmit,
 } from '../components/ui.jsx';
 import {
-  IconAlert, IconBox, IconLayers, IconPlus, IconReceipt, IconSearch, IconTag,
+  IconAlert, IconBox, IconLayers, IconMinus, IconPlus, IconReceipt, IconSearch,
 } from '../components/icons.jsx';
 import {
-  brandName, categoryEnum, categoryName, filterOptions, productDisplayName,
-  productStock, productsFromResponse,
+  brandName, categoryEnum, categoryName, filterOptions, isPublished,
+  primaryImageUrl, productDisplayName, productStock, productsFromResponse,
+  variantPriceMinor,
 } from '../lib/catalog.js';
 import { AddCentral } from './CentralCatalog.jsx';
-import { ShopProductItem } from './ShopProductItem.jsx';
+import { ShopProductItem, stockWords } from './ShopProductItem.jsx';
 import { DemoSeedButton } from './ShopLayout.jsx';
 
 export const CATEGORIES = [
@@ -43,7 +44,7 @@ function SearchInput({ value, onChange, placeholder, className = '' }) {
   return (
     <div className={`relative min-w-0 ${className}`}>
       <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
-      <input className={`${inputCls} pl-10`} placeholder={placeholder}
+      <input className={`${inputCls} h-[50px] min-h-[50px] pl-10`} placeholder={placeholder}
         value={value} onChange={onChange} />
     </div>
   );
@@ -201,6 +202,58 @@ function AddCustom({ shopId, currency, readOnly, onAdded }) {
   );
 }
 
+/** Mockup .chips: scroll row with a fade edge so "more" is visible. */
+export const chipsRowCls =
+  '-mx-4 flex gap-2 overflow-x-auto px-4 pb-1.5 pt-0.5 [scrollbar-width:none] '
+  + '[mask-image:linear-gradient(90deg,#000_88%,transparent)] '
+  + 'sm:-mx-5 sm:px-5 [&::-webkit-scrollbar]:hidden';
+
+export function FilterChip({ active, count, onClick, children }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={active}
+      className={`flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-[13px] ${
+        active
+          ? 'border-primary bg-primary font-bold text-on-primary'
+          : 'border-line-strong bg-surface font-semibold text-muted'}`}>
+      {children}
+      {count !== undefined && (
+        <span className="ml-[5px] font-semibold tabular-nums opacity-75">{count}</span>
+      )}
+    </button>
+  );
+}
+
+/** Mockup .seg: segmented tabs, rose count badge (amber when active). */
+export function SegTabs({ tabs, value, onChange, label }) {
+  return (
+    <div role="tablist" aria-label={label}
+      className="flex gap-1 overflow-x-auto rounded-[14px] bg-surface-2 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {tabs.map((tab) => {
+        const active = value === tab.value;
+        return (
+          <button key={tab.value || 'all'} type="button" role="tab" aria-selected={active}
+            onClick={() => onChange(tab.value)}
+            className={`flex min-h-11 min-w-[104px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-2 text-[13px] ${
+              active
+                ? 'bg-surface font-extrabold text-ink shadow-[0_1px_4px_rgba(20,38,30,0.14)]'
+                : 'font-semibold text-muted'}`}>
+            {tab.label}
+            {tab.count !== undefined && tab.count > 0 && (
+              <span className={`rounded-full px-[7px] text-[11px] font-extrabold leading-[18px] tabular-nums ${
+                active ? 'bg-warning-soft text-warning' : 'bg-danger text-on-primary'}`}>
+                {tab.count}
+              </span>
+            )}
+            {tab.countText && (
+              <span className="font-semibold tabular-nums opacity-75">{tab.countText}</span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function Products() {
   const { t } = useI18n();
   const { shopId } = useParams();
@@ -211,10 +264,13 @@ export default function Products() {
   const [category, setCategory] = useState('');
   const all = productsFromResponse(data);
   const needle = search.trim().toLowerCase();
+  const matchesCategory = (p, value) => !value || categoryEnum(p) === value
+    || (value.startsWith('name:') && categoryName(p) === value.slice(5));
   const visible = all.filter((p) =>
-    `${productName(p)} ${brandName(p)} ${categoryName(p)}`.toLowerCase().includes(needle)
-    && (!category || categoryEnum(p) === category
-      || (category.startsWith('name:') && categoryName(p) === category.slice(5))));
+    `${productName(p)} ${brandName(p)} ${categoryName(p)} ${
+      (p.variants || []).map((v) => v.sku || '').join(' ')}`
+      .toLowerCase().includes(needle)
+    && matchesCategory(p, category));
   // Central-catalog categories (names, not the legacy enum) join the
   // filter once products carrying them are in the shop list.
   const extraCategories = filterOptions(all, 'category')
@@ -223,65 +279,76 @@ export default function Products() {
     const stock = productStock(p) ?? 0;
     return stock > 0 && stock <= 5;
   }).length;
-  const customCount = all.filter((p) =>
-    !(p.central_product_id || p.centralProductId)).length;
+  const categoryChips = [
+    { value: '', label: t('အမျိုးအစား အားလုံး'), count: all.length },
+    ...CATEGORIES
+      .map(([v, label]) => ({
+        value: v, label: t(label),
+        count: all.filter((p) => matchesCategory(p, v)).length,
+      }))
+      .filter((c) => c.count > 0 || category === c.value),
+    ...extraCategories.map((o) => ({
+      value: `name:${o.label}`, label: o.label,
+      count: all.filter((p) => matchesCategory(p, `name:${o.label}`)).length,
+    })),
+  ];
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t('ပစ္စည်းများ')} subtitle={t('ဆိုင်ပစ္စည်း စာရင်းနဲ့ stock')} />
-      <KpiGrid>
-        <KpiCard label={t('စုစုပေါင်း')} value={all.length} sub={t('ပစ္စည်း စုစုပေါင်း')}
-          icon={<IconBox className="h-5 w-5" />} />
-        <KpiCard label={t('ရောင်းချနေ')}
-          value={all.filter((p) => (productStock(p) ?? 0) > 0).length}
-          sub={t('stock ရှိတဲ့ ပစ္စည်း')} icon={<IconTag className="h-5 w-5" />} />
-        <KpiCard label={t('Stock နည်း')} value={lowCount} sub={t('stock ၁–၅ ခု')}
-          icon={<IconAlert className="h-5 w-5" />} />
-        <KpiCard label={t('ကိုယ်ပိုင်')} value={customCount} sub={t('ကိုယ်ပိုင်ပစ္စည်း')}
-          icon={<IconLayers className="h-5 w-5" />} />
-      </KpiGrid>
-      <section className={`${cardCls} sm:p-5`}>
-        <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <SearchInput className="flex-1 sm:min-w-52" placeholder={t('ပစ္စည်း ရှာမယ်…')}
-            value={search} onChange={(e) => setSearch(e.target.value)} />
-          <div className="flex gap-2">
-            <select className={`${inputCls} min-w-0 flex-1 sm:w-52 sm:flex-none`} value={category}
-              onChange={(e) => setCategory(e.target.value)} aria-label={t('အမျိုးအစား')}>
-              <option value="">{t('အမျိုးအစား အားလုံး')}</option>
-              {CATEGORIES.map(([v, label]) => <option key={v} value={v}>{t(label)}</option>)}
-              {extraCategories.map((o) => (
-                <option key={o.value} value={`name:${o.label}`}>{o.label}</option>
-              ))}
-            </select>
-            <a href="#add-custom" className={`${btnCls} gap-2`}>
-              <IconPlus className="h-4 w-4" />
-              {t('ထည့်မယ်')}
-            </a>
-          </div>
+      <PageHeader
+        title={t('ပစ္စည်းများ')}
+        subtitle={`${all.length} ${t('ပစ္စည်း')}${lowCount ? ` · ${lowCount} ${t('ခု Stock နည်း')}` : ''}`}
+        action={(
+          <a href="#add-custom" aria-label={t('ပစ္စည်း ထည့်မယ်')}
+            className="flex h-12 w-12 items-center justify-center rounded-full border border-line bg-surface text-primary">
+            <IconPlus className="h-5 w-5" />
+          </a>
+        )} />
+      <SearchInput placeholder={t('နာမည်၊ brand သို့မဟုတ် SKU ရှာမယ်')}
+        value={search} onChange={(e) => setSearch(e.target.value)} />
+      <div className={chipsRowCls} role="group" aria-label={t('အမျိုးအစား')}>
+        {categoryChips.map((chip) => (
+          <FilterChip key={chip.value || 'all'} active={category === chip.value}
+            count={chip.count} onClick={() => setCategory(chip.value)}>
+            {chip.label}
+          </FilterChip>
+        ))}
+      </div>
+      {loading && <Loading />}
+      {error && <ErrorBox error={error} onRetry={reload} />}
+      {data && all.length === 0 && (
+        <div className="rounded-card border border-line bg-surface px-5 py-8 text-center">
+          <span className="mx-auto mb-3 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-primary-soft text-brand">
+            <IconBox className="h-6 w-6" />
+          </span>
+          <p className="mb-3 text-sm text-muted">{t('ပစ္စည်း မရှိသေးပါ — နမူနာပစ္စည်းများဖြင့် စမ်းကြည့်ပါ')}</p>
+          <DemoSeedButton shopId={shopId} readOnly={readOnly} onSeeded={reload} />
         </div>
-        {loading && <Loading />}
-        {error && <ErrorBox error={error} onRetry={reload} />}
-        {data && all.length === 0 && (
-          <div className="py-6 text-center">
-            <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-tint text-primary">
-              <IconBox className="h-6 w-6" />
-            </span>
-            <p className="mb-3 text-sm text-muted">{t('ပစ္စည်း မရှိသေးပါ — နမူနာပစ္စည်းများဖြင့် စမ်းကြည့်ပါ')}</p>
-            <DemoSeedButton shopId={shopId} readOnly={readOnly} onSeeded={reload} />
+      )}
+      {data && all.length > 0 && visible.length === 0 && (
+        <Empty text={t('ရှာတွေ့တဲ့ ပစ္စည်း မရှိပါ')} />
+      )}
+      {visible.length > 0 && (
+        <section className="rounded-card border border-line bg-surface px-4 py-1">
+          <div className="divide-y divide-line">
+            {visible.map((p) => (
+              <ShopProductItem key={p.id} shopId={shopId} product={p}
+                currency={shop.currency_code} readOnly={readOnly}
+                categoryText={categoryEnum(p) ? t(categoryLabel(categoryEnum(p))) : ''}
+                onChanged={reload} />
+            ))}
           </div>
-        )}
-        {data && all.length > 0 && visible.length === 0 && (
-          <Empty text={t('ရှာတွေ့တဲ့ ပစ္စည်း မရှိပါ')} />
-        )}
-        <div className="divide-y divide-line">
-          {visible.map((p) => (
-            <ShopProductItem key={p.id} shopId={shopId} product={p}
-              currency={shop.currency_code} readOnly={readOnly}
-              categoryText={categoryEnum(p) ? t(categoryLabel(categoryEnum(p))) : ''}
-              onChanged={reload} />
-          ))}
-        </div>
-      </section>
+        </section>
+      )}
+      <div>
+        <a href="#add-custom" className={`${btnCls} w-full gap-2`}>
+          <IconPlus className="h-[18px] w-[18px]" />
+          {t('ပစ္စည်း ထည့်မယ်')}
+        </a>
+        <p className="mt-2 text-center text-xs text-faint">
+          {t('ဒါမှမဟုတ် ပစ္စည်းစာရင်းမှ ရွေးထည့်ပါ — ပုံနဲ့ အချက်အလက် ပါလာမယ်။')}
+        </p>
+      </div>
       <section className={`${cardCls} sm:p-5`}>
         <SectionHeading icon={<IconLayers className="h-[18px] w-[18px]" />}>
           {t('ပစ္စည်းစာရင်းမှ ထည့်မယ်')}
@@ -306,15 +373,73 @@ const MOVEMENT_TYPES = [
   ['sale', 'ရောင်း (−)'],
 ];
 
+/** Mockup screen 4 row: thumb, name/meta, − count + stepper, meter. */
+function InventoryRow({ variant, readOnly, busy, onStep }) {
+  const { t } = useI18n();
+  const stock = variant.quantityOnHand;
+  const words = stockWords(stock, stock <= 0, t);
+  const pct = stock <= 0 ? 2 : Math.min(100, Math.round((stock / (stock + 10)) * 100));
+  const meterCls = stock <= 0 ? 'bg-danger' : stock <= 5 ? 'bg-warning' : 'bg-brand';
+  const stepBtn = 'flex h-[38px] w-[38px] items-center justify-center rounded-full bg-surface '
+    + 'font-extrabold text-primary shadow-[0_1px_3px_rgba(20,38,30,0.1)] '
+    + 'disabled:cursor-not-allowed disabled:opacity-40';
+  return (
+    <li className="py-3.5">
+      <div className="flex items-center gap-3">
+        {variant.image ? (
+          <img src={variant.image} alt="" loading="lazy"
+            className="h-[46px] w-[46px] shrink-0 rounded-[13px] object-cover" />
+        ) : (
+          <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] bg-gradient-to-br from-primary-soft to-tint text-primary">
+            <IconBox className="h-5 w-5" />
+          </span>
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold leading-[1.45] text-ink">
+            {variant.productLabel}
+          </span>
+          <span className="mt-[3px] block truncate text-xs leading-[1.5] text-muted">
+            {[variant.sku, variant.variantLabel].filter(Boolean).join(' · ')}
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-surface-2 p-[3px]">
+          <button type="button" className={stepBtn} aria-label={`${t('လက်ကျန်')} −1`}
+            disabled={readOnly || busy || stock <= 0} onClick={() => onStep(variant, -1)}>
+            <IconMinus className="h-4 w-4" />
+          </button>
+          <b className="min-w-[34px] text-center text-sm tabular-nums text-ink">{stock}</b>
+          <button type="button" className={stepBtn} aria-label={`${t('လက်ကျန်')} +1`}
+            disabled={readOnly || busy} onClick={() => onStep(variant, 1)}>
+            <IconPlus className="h-4 w-4" />
+          </button>
+        </span>
+      </div>
+      <div className="mt-2 h-[7px] overflow-hidden rounded-full bg-surface-2"
+        role="img" aria-label={words.text}>
+        <i className={`block h-full rounded-full ${meterCls}`} style={{ width: `${pct}%` }} />
+      </div>
+      <p className={`mt-[7px] text-xs font-semibold ${words.cls}`}>
+        {stock <= 0
+          ? `${words.text} — ${t('ဝယ်သူတွေ “ကုန်သွားပြီ” လို့ မြင်ရမယ်။')}`
+          : stock <= 5
+            ? `${words.text} — ${t('ထပ်ဖြည့်ဖို့ စဉ်းစားပါ။')}`
+            : `${t('stock လုံလောက်တယ်')} — ${words.text}`}
+      </p>
+    </li>
+  );
+}
+
 export function Inventory() {
   const { t } = useI18n();
   const { shopId } = useParams();
-  const { readOnly } = useOutletContext();
+  const { shop, readOnly } = useOutletContext();
   const { loading, data, error, reload } = useLoad(
     () => api.get(`/shops/${shopId}/products?limit=100`), [shopId]);
+  const [tab, setTab] = useState('attention');
   const [variantId, setVariantId] = useState('');
   const [movementType, setMovementType] = useState('purchase');
   const [quantity, setQuantity] = useState('');
+  const [steppingId, setSteppingId] = useState(null);
   const { busy, error: submitError, done, run } = useSubmit();
 
   const variants = productsFromResponse(data).flatMap((p) =>
@@ -323,90 +448,138 @@ export function Inventory() {
         ?? v.stockQuantity ?? v.stock ?? 0;
       return {
         ...v, quantityOnHand,
+        productLabel: productName(p, t),
+        variantLabel: variantName(v),
+        sku: v.sku || '',
+        image: primaryImageUrl(p),
+        published: isPublished(p),
+        priceMinor: variantPriceMinor(v),
         label: `${productName(p, t)} — ${variantName(v)} (stock ${quantityOnHand})`,
       };
     }));
+  const attention = variants.filter((v) => v.quantityOnHand <= 5);
+  const outPublished = variants.find((v) => v.quantityOnHand <= 0 && v.published);
+  const totalUnits = variants.reduce((sum, v) => sum + Math.max(0, v.quantityOnHand), 0);
+  const stockValueMinor = variants.reduce(
+    (sum, v) => sum + Math.max(0, v.quantityOnHand) * (v.priceMinor || 0), 0);
+  const shown = tab === 'attention' ? attention : variants;
+
+  function step(variant, delta) {
+    setSteppingId(variant.id);
+    run(async () => {
+      try {
+        await api.post(`/shops/${shopId}/variants/${variant.id}/movements`,
+          { movementType: 'adjustment', quantityDelta: delta });
+        reload();
+      } finally {
+        setSteppingId(null);
+      }
+    }, t('သိမ်းပြီးပြီ'));
+  }
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Stock" subtitle={t('ပစ္စည်း လက်ကျန်နဲ့ အဝင်/အထွက်')} />
-      <KpiGrid>
-        <KpiCard label="Variants" value={variants.length} sub={t('variant စုစုပေါင်း')}
-          icon={<IconLayers className="h-5 w-5" />} />
-        <KpiCard label={t('stock ရှိတဲ့ ပစ္စည်း')}
-          value={variants.filter((v) => v.quantityOnHand > 5).length} sub={t('stock လုံလောက်တယ်')}
-          icon={<IconBox className="h-5 w-5" />} />
-        <KpiCard label={t('Stock နည်း')}
-          value={variants.filter((v) => v.quantityOnHand > 0 && v.quantityOnHand <= 5).length}
-          sub={t('stock ၁–၅ ခု')} icon={<IconAlert className="h-5 w-5" />} />
-        <KpiCard label={t('Stock ကုန်')}
-          value={variants.filter((v) => v.quantityOnHand <= 0).length} sub={t('stock ကုန်')}
-          icon={<IconAlert className="h-5 w-5" />} />
-      </KpiGrid>
-      <section className={`${cardCls} sm:p-5`}>
-        <SectionHeading icon={<IconLayers className="h-[18px] w-[18px]" />}>
-          {t('Stock အခြေအနေ')}
-        </SectionHeading>
-        {loading && <Loading />}
-        {error && <ErrorBox error={error} onRetry={reload} />}
-        {data && variants.length === 0 && <Empty text={t('Variant မရှိသေးပါ — ပစ္စည်းအရင် ထည့်ပါ')} />}
-        <ul className="divide-y divide-line text-sm">
-          {variants.map((v) => (
-            <li key={v.id} className="flex items-center justify-between gap-3 py-3">
-              <span className="min-w-0 break-words">{v.label}</span>
-              <span className={`${chipCls} shrink-0 ${v.quantityOnHand <= 0
-                ? 'bg-danger-soft text-danger'
-                : v.quantityOnHand <= 5
-                  ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success'}`}>
-                {v.quantityOnHand <= 0 ? t('Stock ကုန်') : v.quantityOnHand}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className={`${cardCls} sm:p-5`}>
-        <SectionHeading icon={<IconReceipt className="h-[18px] w-[18px]" />}>
-          {t('Stock အဝင်/အထွက်')}
-        </SectionHeading>
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const qty = Number(quantity);
-            if (!variantId || !Number.isInteger(qty) || qty === 0) {
-              run(async () => { throw new Error(t('Variant နဲ့ အရေအတွက် (0 မဟုတ်) ထည့်ပါ')); });
-              return;
-            }
-            const delta = movementType === 'sale' ? -Math.abs(qty) : qty;
-            run(async () => {
-              await api.post(`/shops/${shopId}/variants/${variantId}/movements`,
-                { movementType, quantityDelta: delta });
-              setQuantity('');
-              reload();
-            }, t('သိမ်းပြီးပြီ'));
-          }}
-        >
-          <Field label="Variant">
-            <select className={inputCls} required value={variantId} disabled={readOnly}
-              onChange={(e) => setVariantId(e.target.value)}>
-              <option value="">{t('ရွေးပါ')}</option>
-              {variants.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
-            </select>
-          </Field>
-          <Field label={t('အမျိုးအစား')}>
-            <select className={inputCls} value={movementType} disabled={readOnly}
-              onChange={(e) => setMovementType(e.target.value)}>
-              {MOVEMENT_TYPES.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
-            </select>
-          </Field>
-          <Field label={t('အရေအတွက် (ညှိခြင်းဆို အနှုတ်လည်း ထည့်နိုင်)')}>
-            <input className={inputCls} type="number" required value={quantity} disabled={readOnly}
-              onChange={(e) => setQuantity(e.target.value)} />
-          </Field>
-          <button className={btnCls} disabled={busy || readOnly}>{t('သိမ်းမယ်')}</button>
+      <PageHeader title={t('Stock')}
+        subtitle={data
+          ? `${totalUnits.toLocaleString()} ${t('ခု')} · ${t('တန်ဖိုး')} ${
+            formatMinor(stockValueMinor, shop?.currency_code || 'MMK')}`
+          : t('ပစ္စည်း လက်ကျန်နဲ့ အဝင်/အထွက်')} />
+      <SegTabs label={t('Stock အခြေအနေ')} value={tab} onChange={setTab} tabs={[
+        { value: 'attention', label: t('ဂရုစိုက်ရန်'), count: attention.length },
+        { value: 'all', label: t('Stock အားလုံး'), countText: `· ${variants.length}` },
+        { value: 'movement', label: t('အဝင်/အထွက်') },
+      ]} />
+      {outPublished && tab !== 'movement' && (
+        <div className="flex items-center gap-3 rounded-card border border-warning-soft bg-warning-soft/50 p-3.5">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-warning-soft text-warning">
+            <IconAlert className="h-5 w-5" />
+          </span>
+          <p className="min-w-0 flex-1 text-[13px] leading-[1.5] text-ink">
+            <b>{outPublished.productLabel}</b>{' '}
+            {t('Stock ကုန်နေပြီး ဆိုင်မျက်နှာမှာ ပြထားဆဲ ဖြစ်တယ်။')}
+          </p>
+          <button type="button" onClick={() => setTab('movement')}
+            className="shrink-0 px-1 py-3 text-[13px] font-extrabold text-primary">
+            {t('ပြင်မယ်')} →
+          </button>
+        </div>
+      )}
+      {tab !== 'movement' && (
+        <section className="rounded-card border border-line bg-surface px-4 py-1">
+          {loading && <Loading />}
+          {error && <ErrorBox error={error} onRetry={reload} />}
+          {data && variants.length === 0 && (
+            <div className="py-4"><Empty text={t('Variant မရှိသေးပါ — ပစ္စည်းအရင် ထည့်ပါ')} /></div>
+          )}
+          {data && variants.length > 0 && shown.length === 0 && (
+            <div className="py-4"><Empty text={t('Stock နည်းတဲ့ ပစ္စည်း မရှိပါ')} /></div>
+          )}
+          <ul className="divide-y divide-line">
+            {shown.map((v) => (
+              <InventoryRow key={v.id} variant={v} readOnly={readOnly}
+                busy={busy || steppingId === v.id} onStep={step} />
+            ))}
+          </ul>
           <SubmitFeedback error={submitError} done={done} />
-        </form>
-      </section>
+        </section>
+      )}
+      {tab === 'movement' && (
+        <section className={`${cardCls} sm:p-5`}>
+          <SectionHeading icon={<IconReceipt className="h-[18px] w-[18px]" />}>
+            {t('Stock အဝင်/အထွက်')}
+          </SectionHeading>
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const qty = Number(quantity);
+              if (!variantId || !Number.isInteger(qty) || qty === 0) {
+                run(async () => { throw new Error(t('Variant နဲ့ အရေအတွက် (0 မဟုတ်) ထည့်ပါ')); });
+                return;
+              }
+              const delta = movementType === 'sale' ? -Math.abs(qty) : qty;
+              run(async () => {
+                await api.post(`/shops/${shopId}/variants/${variantId}/movements`,
+                  { movementType, quantityDelta: delta });
+                setQuantity('');
+                reload();
+              }, t('သိမ်းပြီးပြီ'));
+            }}
+          >
+            <Field label={t('Variant')}>
+              <select className={inputCls} required value={variantId} disabled={readOnly}
+                onChange={(e) => setVariantId(e.target.value)}>
+                <option value="">{t('ရွေးပါ')}</option>
+                {variants.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+              </select>
+            </Field>
+            <Field label={t('အမျိုးအစား')}>
+              <select className={inputCls} value={movementType} disabled={readOnly}
+                onChange={(e) => setMovementType(e.target.value)}>
+                {MOVEMENT_TYPES.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+              </select>
+            </Field>
+            <Field label={t('အရေအတွက် (ညှိခြင်းဆို အနှုတ်လည်း ထည့်နိုင်)')}>
+              <input className={inputCls} type="number" required value={quantity} disabled={readOnly}
+                onChange={(e) => setQuantity(e.target.value)} />
+            </Field>
+            <button className={btnCls} disabled={busy || readOnly}>{t('သိမ်းမယ်')}</button>
+            <SubmitFeedback error={submitError} done={done} />
+          </form>
+          {shown.length > 0 && (
+            <p className="mt-3 text-xs text-faint">
+              {t('အပေါ်က − / + ခလုတ်နဲ့လည်း တစ်ခု ချင်း ညှိနိုင်တယ်။')}
+            </p>
+          )}
+        </section>
+      )}
+      {tab !== 'movement' && (
+        <button type="button" className={`${btnGhostCls} w-full gap-2`}
+          onClick={() => setTab('movement')}>
+          <IconPlus className="h-[18px] w-[18px]" />
+          {t('Stock အဝင်/အထွက် မှတ်မယ်')}
+        </button>
+      )}
     </div>
   );
 }

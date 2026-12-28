@@ -15,26 +15,29 @@
   --color-primary-deep: #1f382e;   /* deep green in BOTH themes (plan card, lime avatar text) */
   --color-on-primary: #ffffff;     /* text on bg-primary */
   --color-brand: #2e5a44;          /* brand green accents */
-  --color-primary-soft: #e8f0e0;   /* active tint / assistant bubble */
-  --color-tint: #e8f0e0;
-  --color-lime: #c7e08c;           /* avatar + plan card accents */
+  --color-primary-soft: #e4eeda;   /* active tint / assistant bubble */
+  --color-tint: #e4eeda;
+  --color-lime: #c7e08c;
+  --color-faint: #647268;
+  --color-surface-2: #efeee7;
+  --color-line-strong: #cfccbc;           /* avatar + plan card accents */
   --color-chart: #e0ebe1;          /* chart area fill */
   --color-background: #f6f5f2;     /* warm off-white app background */
   --color-surface: #fffffb;        /* cards, nav, inputs */
-  --color-ink: #1c2b23;            /* primary text */
-  --color-muted: #5f6b62;          /* secondary text (AA, audit U5) */
-  --color-line: #e7e5dc;           /* hairline borders */
+  --color-ink: #1a2921;            /* primary text */
+  --color-muted: #4f5e54;          /* secondary text (AA, audit U5) */
+  --color-line: #e2e0d4;           /* hairline borders */
   --color-success: #2e5a44;
-  --color-success-soft: #e1e8dc;
-  --color-warning: #7a5210;        /* AA on warning-soft (audit U5) */
-  --color-warning-soft: #f5e3ce;
-  --color-danger: #9c4237;         /* AA on danger-soft (audit U5) */
-  --color-danger-soft: #f3ddd8;
-  --color-pending-soft: #e3eaf2;
+  --color-success-soft: #e4eeda;
+  --color-warning: #7c4d0a;        /* AA on warning-soft (audit U5) */
+  --color-warning-soft: #f6e8cb;
+  --color-danger: #8f3524;         /* AA on danger-soft (audit U5) */
+  --color-danger-soft: #f5ded7;
+  --color-pending-soft: #dfe9f2;
   --text-eyebrow: 0.6875rem;       /* 11px eyebrow/nav/chip */
   --text-meta: 0.8125rem;          /* 13px meta/label */
   --radius-card: 1rem;             /* 16px */
-  --radius-control: 0.625rem;      /* 10px buttons + inputs */
+  --radius-control: 0.75rem;      /* 10px buttons + inputs */
 }
 
 /* Dark theme — same green identity, dark green-tinted surfaces.
@@ -62,9 +65,13 @@
   --color-danger: #f0a294;
   --color-danger-soft: #3d2420;
   --color-pending-soft: #22303d;
+  --color-faint: #93a48f;
+  --color-surface-2: #242c22;
+  --color-line-strong: #3d4a3a;
 }
 
 body {
+  font-family: Inter,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   @apply bg-background text-ink antialiased;
   line-height: 1.6; /* v3: breathable leading, was cramped */
 }
@@ -73,7 +80,7 @@ p, li, dd, dt { line-height: 1.6; }
 
 /* Visible keyboard/tap focus everywhere (audit U5). */
 :focus-visible {
-  outline: 2px solid var(--color-brand);
+  outline: 3px solid var(--color-brand);
   outline-offset: 2px;
 }
 

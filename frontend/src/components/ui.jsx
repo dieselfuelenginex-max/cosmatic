@@ -56,20 +56,23 @@ export function PermissionBox({ text }) {
 
 export function Empty({ text, action }) {
   return (
-    <div className="rounded-card border border-dashed border-line bg-surface px-4 py-10 text-center">
-      <p className="text-sm leading-relaxed text-muted">{text}</p>
+    <div className="rounded-card border border-line bg-surface px-5 py-8 text-center">
+      <span className="mx-auto flex h-[58px] w-[58px] items-center justify-center rounded-full bg-primary-soft text-brand" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
+      </span>
+      <p className="mt-3 text-sm leading-relaxed text-muted">{text}</p>
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
   );
 }
 
 export const inputCls =
-  'h-12 w-full rounded-control border border-line bg-surface px-3 text-base text-ink placeholder:text-muted focus:border-brand disabled:bg-background';
-export const labelCls = 'mb-1 block text-meta font-medium text-ink';
+  'min-h-[54px] w-full rounded-control border-[1.5px] border-line-strong bg-surface px-[15px] text-base text-ink placeholder:text-muted focus:border-brand disabled:bg-background';
+export const labelCls = 'mb-2 block text-[13px] font-bold text-ink';
 export const btnCls =
-  'inline-flex h-12 min-h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-primary px-4 text-sm font-medium text-on-primary transition-colors hover:bg-brand active:bg-brand disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-12 min-h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-primary px-[18px] text-[15px] font-bold text-on-primary transition-colors hover:bg-brand active:bg-brand disabled:cursor-not-allowed disabled:opacity-40';
 export const btnGhostCls =
-  'inline-flex h-12 min-h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-12 min-h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-line-strong bg-surface px-[18px] text-[15px] font-bold text-primary transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-40';
 export const cardCls = 'min-w-0 rounded-card border border-line bg-surface p-5';
 
 export function Field({ label, children }) {
@@ -116,7 +119,7 @@ export const eyebrowCls = 'text-eyebrow font-medium uppercase tracking-[0.08em] 
 export const pageTitleCls = 'text-2xl font-semibold leading-snug tracking-tight text-ink sm:text-[28px]';
 export const sectionTitleCls = 'text-[17px] font-semibold text-ink';
 export const chipCls =
-  'inline-flex max-w-full items-center truncate whitespace-nowrap rounded-full px-2.5 py-0.5 text-eyebrow font-medium';
+  'inline-flex max-w-full items-center gap-1.5 truncate whitespace-nowrap rounded-full px-2.5 py-1 text-[11.5px] font-bold leading-[1.35]';
 
 export function PageHeader({ title, subtitle, action }) {
   return (
@@ -165,17 +168,17 @@ export function KpiCard({ label, value, sub, icon }) {
  *  Replaces generic KPI icon cards on the dashboard. */
 export function SummaryPanel({ eyebrow, heroLabel, heroValue, heroSub, stats = [], alert }) {
   return (
-    <section className="overflow-hidden rounded-card bg-primary-deep p-5 text-white sm:p-6">
+    <section className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-[#1f382e] to-[#14261e] p-[22px] text-[#eef4e6]">
       {eyebrow && <p className="text-eyebrow font-semibold uppercase tracking-[0.08em] text-lime">{eyebrow}</p>}
       <p className="mt-3 text-meta text-white/80">{heroLabel}</p>
-      <p className="mt-1 text-4xl font-bold leading-tight tracking-tight">{heroValue}</p>
+      <p className="mt-[7px] text-[36px] font-extrabold leading-[1.2] tracking-tight tabular-nums">{heroValue}</p>
       {heroSub && <p className="mt-1 text-sm text-white/80">{heroSub}</p>}
       {stats.length > 0 && (
         <div className="mt-5 grid grid-cols-3 divide-x divide-white/20 border-t border-white/20 pt-4">
           {stats.map((st) => (
             <div key={st.label} className="min-w-0 px-3 first:pl-0">
-              <p className="truncate text-eyebrow font-medium uppercase tracking-[0.08em] text-white/70">{st.label}</p>
-              <p className="mt-1 truncate text-xl font-semibold leading-snug">{st.value}</p>
+              <p className="truncate text-[17px] font-extrabold leading-snug tabular-nums">{st.value}</p>
+              <p className="mt-0.5 truncate text-[11.5px] leading-[1.35] text-[#bcd2b0]">{st.label}</p>
               {st.sub && <p className="truncate text-meta text-white/70">{st.sub}</p>}
             </div>
           ))}
@@ -192,7 +195,7 @@ export function ProfileCard({ name, email, phone, roleLabel, planLabel, action }
   return (
     <section className={cardCls}>
       <div className="flex items-center gap-4">
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-lime text-2xl font-bold text-primary-deep" aria-hidden="true">{initial}</span>
+        <span className="flex h-[68px] w-[68px] shrink-0 ring-4 ring-primary-soft items-center justify-center rounded-full bg-lime text-2xl font-bold text-primary-deep" aria-hidden="true">{initial}</span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-lg font-semibold leading-snug text-ink">{name || email}</p>
           {email && name && <p className="truncate text-sm text-muted">{email}</p>}
@@ -211,13 +214,12 @@ export function ProfileCard({ name, email, phone, roleLabel, planLabel, action }
 /** v3 Growth/plan card — dark green, usage bar, manage action. */
 export function PlanCard({ planName, priceLabel, statusLabel, usage, renewLabel, action, emptyLabel }) {
   return (
-    <section className="rounded-card bg-primary-deep p-5 text-white sm:p-6">
-      <p className="text-eyebrow font-semibold uppercase tracking-[0.08em] text-lime">
-        {planName ? `${planName} plan` : 'Plan'}
-      </p>
+    <section className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-[#1f382e] to-[#14261e] p-5 text-[#eef4e6]">
+      <p className="text-eyebrow font-extrabold uppercase tracking-[0.14em] text-lime">Growth plan</p>
+      {planName && <p className="mt-1 text-[22px] font-extrabold leading-[1.25]">{planName}</p>}
       {planName ? (
         <>
-          <p className="mt-2 text-2xl font-bold leading-snug">{priceLabel}</p>
+          <p className="mt-1 text-[15px] font-bold tabular-nums text-[#cfe0c4]">{priceLabel}</p>
           {statusLabel && <p className="mt-1 text-sm text-white/80">{statusLabel}</p>}
           {usage && (
             <div className="mt-4">
@@ -252,8 +254,8 @@ export function BottomSheet({ open, title, onClose, children }) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 sm:items-center" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
-      <div className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-card bg-surface p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-card" onClick={(e) => e.stopPropagation()}>
-        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line sm:hidden" aria-hidden="true" />
+      <div className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[26px] bg-surface px-5 pb-[26px] pt-3 shadow-2xl pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-card" onClick={(e) => e.stopPropagation()}>
+        <div className="mx-auto mb-4 h-[5px] w-11 rounded-full bg-line sm:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-3">
           <h3 className="min-w-0 text-lg font-semibold leading-snug text-ink">{title}</h3>
           <button type="button" onClick={onClose} aria-label={t('ပိတ်မယ်')}

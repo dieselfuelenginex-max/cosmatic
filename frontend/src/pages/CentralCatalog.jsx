@@ -2,38 +2,120 @@ import { useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
 import {
-  Empty, ErrorBox, Loading, SubmitFeedback,
-  btnCls, btnGhostCls, inputCls, useLoad, useSubmit,
+  ErrorBox, Loading, SubmitFeedback,
+  btnCls, btnGhostCls, chipCls, inputCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
-import { IconBox, IconCheck, IconPlus, IconSearch } from '../components/icons.jsx';
+import {
+  IconAlert, IconBox, IconCheck, IconPlus, IconSearch,
+} from '../components/icons.jsx';
 import {
   BrandCategoryChips, ImageGallery, Modal,
 } from '../components/catalog-ui.jsx';
 import {
-  alreadyAdded, filterOptions, isAlreadyAddedError, matchesFilter,
+  alreadyAdded, brandName, categoryName, filterOptions, isAlreadyAddedError, matchesFilter,
   mergeOptions, primaryImageUrl, productDescription, productDisplayName,
   productFromResponse, productHowToUse, productImages, productIngredients,
   productVariants, productWarnings, productsFromResponse,
 } from '../lib/catalog.js';
 
+/* v3 states: offline banner, skeleton grid, empty ring, toast. */
+function OfflineBanner() {
+  const { t } = useI18n();
+  const [online, setOnline] = useState(
+    () => typeof navigator === 'undefined' || navigator.onLine !== false);
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+    };
+  }, []);
+  if (online) return null;
+  return (
+    <div role="alert" className="flex items-center gap-3 rounded-card border border-warning-soft bg-warning-soft/60 p-4">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-warning-soft text-warning">
+        <IconAlert className="h-5 w-5" />
+      </span>
+      <p className="min-w-0 text-sm leading-relaxed text-ink">
+        <b className="font-extrabold">{t('အင်တာနက် ပြတ်နေပါတယ်')}</b>
+        {' — '}{t('ပြန်ချိတ်မိရင် ဆက်လုပ်နိုင်ပါတယ်')}
+      </p>
+    </div>
+  );
+}
+
+function CatalogSkeleton() {
+  const { t } = useI18n();
+  return (
+    <div role="status" aria-label={t('ခဏစောင့်ပါ…')}
+      className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} aria-hidden="true"
+          className="overflow-hidden rounded-card border border-line bg-surface">
+          <div className="aspect-[4/3] max-h-[108px] w-full bg-line/50 motion-safe:animate-pulse sm:max-h-none" />
+          <div className="p-3">
+            <div className="h-3 w-2/5 rounded-full bg-line/60 motion-safe:animate-pulse" />
+            <div className="mt-2.5 h-3.5 w-full rounded-full bg-line/50 motion-safe:animate-pulse" />
+            <div className="mt-3 h-12 w-full rounded-control bg-line/40 motion-safe:animate-pulse" />
+          </div>
+        </div>
+      ))}
+      <span className="sr-only">{t('ခဏစောင့်ပါ…')}</span>
+    </div>
+  );
+}
+
+function EmptyState({ text, action }) {
+  return (
+    <div className="rounded-card border border-line bg-surface px-5 py-10 text-center">
+      <span className="mx-auto flex h-[58px] w-[58px] items-center justify-center rounded-full bg-tint text-brand">
+        <IconBox className="h-6 w-6" />
+      </span>
+      <p className="mx-auto mt-4 max-w-sm text-sm leading-relaxed text-muted">{text}</p>
+      {action && <div className="mt-5 flex justify-center">{action}</div>}
+    </div>
+  );
+}
+
+function Toast({ text }) {
+  if (!text) return null;
+  return (
+    <p role="status" className="flex items-center gap-2.5 rounded-control bg-primary-deep px-4 py-3.5 text-sm leading-relaxed text-white">
+      <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-lime text-primary-deep">
+        <IconCheck className="h-3.5 w-3.5" />
+      </span>
+      {text}
+    </p>
+  );
+}
+
 function VariantCheckboxes({ product, selected, onToggle, readOnly, disabled }) {
   const { t } = useI18n();
   const variants = productVariants(product);
   if (variants.length === 0) {
-    return <p className="mt-1 text-sm text-muted">{t('Variant မရှိသေးပါ')}</p>;
+    return <p className="mt-2 text-sm leading-relaxed text-muted">{t('Variant မရှိသေးပါ')}</p>;
   }
   return (
-    <div>
+    <div className="mt-1 divide-y divide-line">
       {variants.map((v) => (
-        <label key={v.id || v.name} className="mt-1 flex min-h-8 items-center gap-2 text-sm">
+        <label key={v.id || v.name}
+          className="flex min-h-11 cursor-pointer items-center gap-3 py-2 text-sm leading-relaxed text-ink">
           <input
             type="checkbox"
+            className="h-5 w-5 shrink-0"
+            style={{ accentColor: 'var(--color-brand)' }}
             disabled={readOnly || disabled || !v.id}
             checked={Boolean(v.id && selected?.[v.id])}
             onChange={(e) => v.id && onToggle(product.id, v.id, e.target.checked)}
           />
-          <span className="min-w-0">
-            {v.name || 'Variant'}{v.sku && v.sku !== v.name ? ` (${v.sku})` : ''}
+          <span className="min-w-0 flex-1">
+            {v.name || 'Variant'}
+            {v.sku && v.sku !== v.name && (
+              <span className="text-meta tabular-nums text-muted"> ({v.sku})</span>
+            )}
           </span>
         </label>
       ))}
@@ -44,9 +126,9 @@ function VariantCheckboxes({ product, selected, onToggle, readOnly, disabled }) 
 function DetailSection({ title, children }) {
   if (!children) return null;
   return (
-    <div className="mt-4">
-      <h3 className="text-sm font-semibold text-ink">{title}</h3>
-      <div className="mt-1 whitespace-pre-line text-sm text-muted">{children}</div>
+    <div className="mt-5">
+      <h3 className="text-base font-extrabold tracking-tight text-ink">{title}</h3>
+      <div className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-muted">{children}</div>
     </div>
   );
 }
@@ -152,11 +234,13 @@ export function AddCentral({ shopId, readOnly, onAdded }) {
     return (
       <button
         type="button"
-        className={`${added ? btnGhostCls : btnCls} gap-2 ${className}`}
+        className={`${added ? btnGhostCls : btnCls} min-h-12 gap-2 font-extrabold disabled:border disabled:border-line-strong disabled:bg-surface-2 disabled:text-muted disabled:opacity-100 ${className}`}
         disabled={busy || readOnly || added || !hasSelection}
         onClick={() => addProduct(product)}
       >
-        {added ? <IconCheck className="h-4 w-4" /> : <IconPlus className="h-4 w-4" />}
+        {busy && !added ? (
+          <span aria-hidden="true" className="h-[18px] w-[18px] shrink-0 rounded-full border-[2.5px] border-current/30 border-t-current motion-safe:animate-spin" />
+        ) : added ? <IconCheck className="h-4 w-4" /> : <IconPlus className="h-4 w-4" />}
         {added ? t('ဆိုင်ထဲ ထည့်ပြီးသား') : t('ဆိုင်ထဲ ထည့်မယ်')}
       </button>
     );
@@ -164,79 +248,127 @@ export function AddCentral({ shopId, readOnly, onAdded }) {
 
   return (
     <div className="space-y-5">
+      <OfflineBanner />
       <div className="relative">
-        <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
-        <input className={`${inputCls} pl-10`} placeholder={t('ပစ္စည်း ရှာမယ်…')}
+        <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-faint" />
+        <input className={`${inputCls} h-[50px] border-line-strong pl-11`} placeholder={t('ပစ္စည်း ရှာမယ်…')}
           value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
       </div>
       <div className="flex flex-wrap gap-2">
-        <select className={`${inputCls} min-w-0 flex-1 sm:w-52 sm:flex-none`} value={brand}
+        <select className={`${inputCls} h-[50px] min-w-0 flex-1 border-line-strong font-semibold sm:w-52 sm:flex-none`} value={brand}
           onChange={(e) => setBrand(e.target.value)} aria-label={t('အမှတ်တံဆိပ်')}>
           <option value="">{t('အမှတ်တံဆိပ် အားလုံး')}</option>
           {brandOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-        <select className={`${inputCls} min-w-0 flex-1 sm:w-52 sm:flex-none`} value={category}
+        <select className={`${inputCls} h-[50px] min-w-0 flex-1 border-line-strong font-semibold sm:w-52 sm:flex-none`} value={category}
           onChange={(e) => setCategory(e.target.value)} aria-label={t('အမျိုးအစား')}>
           <option value="">{t('အမျိုးအစား အားလုံး')}</option>
           {categoryOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
         {filtering && (
-          <button type="button" className={btnGhostCls}
+          <button type="button" className={`${btnGhostCls} min-h-12 border-line-strong font-semibold text-primary`}
             onClick={() => { setSearchInput(''); setSearch(''); setBrand(''); setCategory(''); }}>
             {t('စစ်ထုတ်မှု ရှင်းမယ်')}
           </button>
         )}
       </div>
 
-      {loading && <Loading />}
+      {loading && products.length === 0 && <CatalogSkeleton />}
       {error && <ErrorBox error={error} onRetry={reload} />}
       {!loading && !error && products.length === 0 && (
-        <Empty text={filtering
+        <EmptyState text={filtering
           ? t('ရှာဖွေမှုနဲ့ ကိုက်ညီတဲ့ ပစ္စည်း မရှိပါ')
-          : t('ရှာတွေ့တဲ့ ပစ္စည်း မရှိသေးပါ — အောက်က ကိုယ်ပိုင်ပစ္စည်း ထည့်နိုင်ပါတယ်')} />
+          : t('ရှာတွေ့တဲ့ ပစ္စည်း မရှိသေးပါ — အောက်က ကိုယ်ပိုင်ပစ္စည်း ထည့်နိုင်ပါတယ်')}
+          action={filtering ? (
+            <button type="button" className={`${btnCls} min-h-12 font-extrabold`}
+              onClick={() => { setSearchInput(''); setSearch(''); setBrand(''); setCategory(''); }}>
+              {t('စစ်ထုတ်မှု ရှင်းမယ်')}
+            </button>
+          ) : null} />
       )}
 
       <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2">
         {products.map((p) => {
           const image = primaryImageUrl(p);
           const name = productDisplayName(p, t('(အမည်မရှိ)'));
+          const added = isAdded(p);
+          const hasSelection = selectedVariantIds(p.id).length > 0;
           return (
-            <article key={p.id} className="rounded-card border border-line bg-surface p-3">
-              <button type="button" className="block w-full text-left" onClick={() => openDetail(p)}>
+            <article key={p.id}
+              className="flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface">
+              <button type="button" className="relative block w-full shrink-0 text-left"
+                onClick={() => openDetail(p)}
+                aria-label={`${t('အသေးစိတ် ကြည့်မယ်')} — ${name}`}>
                 {image ? (
                   <img src={image} alt="" loading="lazy"
-                    className="aspect-[4/3] w-full rounded-control object-cover" />
+                    className="aspect-[4/3] max-h-[108px] w-full object-cover sm:max-h-none" />
                 ) : (
-                  <span className="flex aspect-[4/3] w-full items-center justify-center rounded-control bg-tint text-primary">
+                  <span className="flex aspect-[4/3] max-h-[108px] w-full items-center justify-center bg-tint text-brand sm:max-h-none">
                     <IconBox className="h-10 w-10" />
                   </span>
                 )}
-                <span className="mt-3 block font-medium text-ink">{name}</span>
+                {added && (
+                  <span className={`${chipCls} absolute left-2.5 top-2.5 gap-1.5 bg-success-soft py-1 font-bold text-success shadow-sm`}>
+                    <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+                    {t('ဆိုင်ထဲ ထည့်ပြီးသား')}
+                  </span>
+                )}
               </button>
-              <div className="mt-2"><BrandCategoryChips product={p} /></div>
-              <VariantCheckboxes product={p} selected={selected[p.id]}
-                onToggle={toggleVariant} readOnly={readOnly} disabled={isAdded(p)} />
-              <div className="mt-3 flex flex-wrap gap-2">
-                {addButton(p)}
-                <button type="button" className={btnGhostCls} onClick={() => openDetail(p)}>
-                  {t('အသေးစိတ် ကြည့်မယ်')}
+              <div className="flex h-full flex-col p-3">
+                <p className="truncate text-[10.5px] font-extrabold uppercase leading-relaxed tracking-[0.11em] text-faint">
+                  {brandName(p) || categoryName(p) || '\u00a0'}
+                </p>
+                <button type="button" onClick={() => openDetail(p)}
+                  className="mt-1 line-clamp-2 min-h-[41px] text-left text-[13.5px] font-semibold leading-[1.5] text-ink">
+                  {name}
                 </button>
+                <div className="mt-2"><BrandCategoryChips product={p} /></div>
+                <VariantCheckboxes product={p} selected={selected[p.id]}
+                  onToggle={toggleVariant} readOnly={readOnly} disabled={added} />
+                <div className="mt-auto pt-3">
+                  <div className="flex flex-wrap gap-2">
+                    {addButton(p, 'min-w-0 flex-1')}
+                    <button type="button"
+                      className={`${btnGhostCls} min-h-12 shrink-0 border-line-strong font-semibold text-primary`}
+                      onClick={() => openDetail(p)}>
+                      {t('အသေးစိတ် ကြည့်မယ်')}
+                    </button>
+                  </div>
+                  {!added && !hasSelection && (
+                    <p className="mt-2 text-meta leading-relaxed text-muted">
+                      {t('Variant ရွေးပါ')}
+                    </p>
+                  )}
+                </div>
               </div>
             </article>
           );
         })}
       </div>
-      <SubmitFeedback error={submitError} done={done} />
+      <SubmitFeedback error={submitError} />
+      <Toast text={done} />
 
       {detail && (
         <Modal title={productDisplayName(detail.product, t('ပစ္စည်း အသေးစိတ်'))}
           onClose={() => setDetail(null)}>
-          <ImageGallery images={productImages(detail.product)}
-            name={productDisplayName(detail.product)} />
-          <div className="mt-3"><BrandCategoryChips product={detail.product} /></div>
+          <div className="relative overflow-hidden rounded-[18px]">
+            <ImageGallery images={productImages(detail.product)}
+              name={productDisplayName(detail.product)} />
+            {isAdded(detail.product) && (
+              <span className={`${chipCls} absolute left-3 top-3 gap-1.5 bg-success-soft py-1 font-bold text-success shadow-sm`}>
+                <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+                {t('ဆိုင်ထဲ ထည့်ပြီးသား')}
+              </span>
+            )}
+          </div>
+          <p className="mt-4 text-[10.5px] font-extrabold uppercase leading-relaxed tracking-[0.11em] text-faint">
+            {brandName(detail.product) || categoryName(detail.product)}
+          </p>
+          <div className="mt-2"><BrandCategoryChips product={detail.product} /></div>
           {detail.loading && <Loading />}
           {detail.error && (
-            <p className="mt-3 text-sm text-warning">
+            <p role="alert" className="mt-4 flex items-start gap-2.5 rounded-control border border-warning-soft bg-warning-soft/60 px-4 py-3.5 text-sm leading-relaxed text-warning">
+              <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
               {t('အသေးစိတ် ဖတ်လို့မရပါ — အခြေခံအချက်အလက်ပဲ ပြထားပါတယ်')}
             </p>
           )}
@@ -252,14 +384,23 @@ export function AddCentral({ shopId, readOnly, onAdded }) {
           <DetailSection title={t('သတိပြုရန်')}>
             {productWarnings(detail.product)}
           </DetailSection>
-          <div className="mt-4 border-t border-line pt-3">
-            <p className="text-sm font-semibold text-ink">{t('Variant ရွေးပါ')}</p>
+          <div className="mt-5 border-t border-line pt-5">
+            <p className="text-sm font-extrabold text-ink">{t('Variant ရွေးပါ')}</p>
             <VariantCheckboxes product={detail.product}
               selected={selected[detail.product.id]} onToggle={toggleVariant}
               readOnly={readOnly} disabled={isAdded(detail.product)} />
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              {addButton(detail.product)}
-              <SubmitFeedback error={submitError} done={done} />
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {addButton(detail.product, 'min-w-0 flex-1 sm:flex-none')}
+            </div>
+            {!isAdded(detail.product)
+              && selectedVariantIds(detail.product.id).length === 0 && (
+              <p className="mt-2 text-meta leading-relaxed text-muted">
+                {t('Variant ရွေးပါ')}
+              </p>
+            )}
+            <div className="mt-3 space-y-2">
+              <SubmitFeedback error={submitError} />
+              <Toast text={done} />
             </div>
           </div>
         </Modal>

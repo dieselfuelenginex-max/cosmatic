@@ -15,10 +15,10 @@ describe('responsive layout guards (390px)', () => {
   it('orders KPI grid never squeezes 3 cards on mobile', () => {
     const s = read('./Orders.jsx');
     expect(s).not.toContain('grid grid-cols-3 gap-3');
-    expect(s).toContain('<KpiGrid cols={3}>');
+    expect(s).toContain('grid-cols-[1fr_1.6fr]'); // v3 order actions, no squeezed KPI row
     const ui = read('../components/ui.jsx');
     expect(ui).toContain('grid-cols-2 items-stretch gap-3 [&>*:last-child]:col-span-2');
-    expect(s).toContain('overflow-x-auto'); // filter chips scroll
+    expect(s).toContain('<SegTabs'); // v3 segmented tabs
   });
   it('global CSS prevents horizontal page overflow', () => {
     const css = read('../index.css');
@@ -35,7 +35,7 @@ describe('responsive layout guards (390px)', () => {
     expect(s).not.toContain('max-w-sm');
     expect(s).toContain('w-full rounded-card');
     const ui = read('../components/ui.jsx');
-    expect(ui).toContain('h-12 w-full');
+    expect(ui).toContain('min-h-[54px] w-full');
     expect(ui).toContain('text-base'); // readable, no mobile auto-zoom
     for (const f of ['./Shops.jsx', './Account.jsx']) {
       expect(read(f)).toContain('mx-auto w-full max-w-2xl');

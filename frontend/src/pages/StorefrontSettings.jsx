@@ -1,13 +1,20 @@
 import { useEffect, useState } from 'react';
 import { useOutletContext, useParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
-import { useI18n } from '../lib/i18n.jsx';
+import { LangToggle, useI18n } from '../lib/i18n.jsx';
+import { useTheme } from '../lib/theme.jsx';
 import { isValidSlug } from '../lib/slug.js';
 import {
-  Field, PageHeader, SubmitFeedback,
-  btnCls, btnGhostCls, cardCls, inputCls, sectionTitleCls, useSubmit,
+  Field, SubmitFeedback,
+  btnCls, inputCls, useSubmit,
 } from '../components/ui.jsx';
-import { IconCheck, IconCopy, IconStore, IconWallet } from '../components/icons.jsx';
+import {
+  IconCheck, IconCopy, IconGlobe, IconMoney, IconMoon, IconStore,
+} from '../components/icons.jsx';
+import {
+  AmberAlert, StatusChip, Switch, groupCapCls, hostOf,
+  rowMetaCls, rowNameCls, setGroupCls, setIconCls, setRowCls,
+} from './ShopLayout.jsx';
 
 function paymentFormOf(shop) {
   const info = shop.payment_info || shop.paymentInfo || {};
@@ -20,8 +27,30 @@ function paymentFormOf(shop) {
   };
 }
 
+const ghostSmCls =
+  'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-3.5 text-sm font-bold text-primary disabled:opacity-40';
+
+function PayRow({ logo, logoCls, name, meta, chip }) {
+  return (
+    <div className="flex items-start gap-[13px] p-4">
+      <span aria-hidden="true"
+        className={`flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] text-[13px] font-extrabold ${logoCls}`}>
+        {logo}
+      </span>
+      <span className="min-w-0 flex-1 pt-0.5">
+        <span className={`block ${rowNameCls}`}>{name}</span>
+        <span className={`block ${rowMetaCls} whitespace-normal`}>{meta}</span>
+      </span>
+      {chip}
+    </div>
+  );
+}
+
+/** Settings (mockup screen 7): Storefront / Payments / Preferences
+ *  groups, current value on every row, consequence stated plainly. */
 export default function StorefrontSettings() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const { theme, toggleTheme } = useTheme();
   const { shopId } = useParams();
   const { shop, role, readOnly, reloadShop } = useOutletContext();
   const [form, setForm] = useState(() => paymentFormOf(shop));
@@ -36,6 +65,8 @@ export default function StorefrontSettings() {
 
   const publicLink = `${typeof window !== 'undefined' ? window.location.origin : ''}/s/${shop.slug}`;
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const kbzSet = Boolean(form.kbzName.trim() && form.kbzPhone.trim());
+  const waveSet = Boolean(form.waveName.trim() && form.wavePhone.trim());
 
   async function copyLink() {
     try {
@@ -83,90 +114,141 @@ export default function StorefrontSettings() {
   }
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title={t('ဆိုင် လင့်ခ် နဲ့ ငွေလွှဲ')}
-        subtitle={t('ဝယ်သူတွေ ဝင်ကြည့်ပြီး အော်ဒါတင်နိုင်တဲ့ ဆိုင်စာမျက်နှာ')}
-      />
-      {!isOwner && (
-        <p className="rounded-card border border-warning-soft bg-warning-soft/60 p-3 text-sm text-warning">
-          {t('ဆိုင်ပိုင်ရှင် (OWNER) ပဲ ပြင်လို့ရပါတယ်')}
+    <div className="flex flex-col gap-5">
+      <div>
+        <h2 className="text-[23px] font-extrabold leading-[1.25] tracking-[-0.02em] text-ink lg:text-[26px]">
+          {t('ဆိုင် လင့်ခ် နဲ့ ငွေလွှဲ')}
+        </h2>
+        <p className="mt-[5px] text-[13px] leading-[1.55] text-muted">
+          {shop.name} · {hostOf()}/s/{shop.slug}
         </p>
+      </div>
+      {!isOwner && (
+        <AmberAlert>
+          <b className="font-extrabold">{t('ဆိုင်ပိုင်ရှင် (OWNER) ပဲ ပြင်လို့ရပါတယ်')}</b>
+        </AmberAlert>
       )}
 
-      <section className={cardCls}>
-        <h2 className={`flex items-center gap-3 ${sectionTitleCls}`}>
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-tint text-primary">
-            <IconStore className="h-[18px] w-[18px]" />
-          </span>
-          {t('ဆိုင် လင့်ခ်')}
-        </h2>
-        <p className="mt-3 break-all rounded-control bg-background px-3 py-2.5 text-sm text-ink">
-          {publicLink}
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className={btnGhostCls} onClick={copyLink}>
-            {copied ? <IconCheck className="h-4 w-4" /> : <IconCopy className="h-4 w-4" />}
-            {copied ? t('ကူးပြီးပြီ') : t('ကူးမယ်')}
-          </button>
-          <a className={btnGhostCls} href={publicLink} target="_blank" rel="noreferrer">
-            {t('လင့်ခ် ဖွင့်မယ်')}
-          </a>
-        </div>
-      </section>
-
-      <form className="space-y-5" onSubmit={submit}>
-        <section className={cardCls}>
-          <h2 className={sectionTitleCls}>{t('Slug ပြောင်းမယ်')}</h2>
-          <div className="mt-3">
-            <Field label={t('Slug (အင်္ဂလိပ်စာလုံးသေး၊ ဂဏန်း၊ - သာ)')}>
+      <form className="contents" onSubmit={submit}>
+        <p className={groupCapCls}>{t('ဆိုင်စာမျက်နှာ')}</p>
+        <section className={setGroupCls}>
+          <div className={setRowCls}>
+            <span className={setIconCls}><IconStore className="h-5 w-5" /></span>
+            <span className="min-w-0 flex-1">
+              <span className={`block ${rowNameCls}`}>{t('ဆိုင် လင့်ခ်')}</span>
+              <span className={`block ${rowMetaCls}`}>{hostOf()}/s/{shop.slug}</span>
+            </span>
+            <StatusChip tone="green">{t('ဖွင့်ထားဆဲ')}</StatusChip>
+          </div>
+          <div className="flex gap-2.5 border-b border-line py-4">
+            <button type="button" className={ghostSmCls} onClick={copyLink}>
+              {copied ? <IconCheck className="h-4 w-4" /> : <IconCopy className="h-4 w-4" />}
+              {copied ? t('ကူးပြီးပြီ') : t('ကူးမယ်')}
+            </button>
+            <a className={ghostSmCls} href={publicLink} target="_blank" rel="noreferrer">
+              {t('လင့်ခ် ဖွင့်မယ်')}
+            </a>
+          </div>
+          <div className="py-4">
+            <Field label={t('Slug ပြောင်းမယ်')}>
               <input className={inputCls} value={form.slug} disabled={disabled}
                 onChange={set('slug')} placeholder="my-shop" autoCapitalize="none" />
             </Field>
+            <p className="mt-2 text-[12.5px] leading-[1.5] text-muted">
+              {t('Slug (အင်္ဂလိပ်စာလုံးသေး၊ ဂဏန်း၊ - သာ)')}
+            </p>
           </div>
         </section>
 
-        <section className={cardCls}>
-          <h2 className={`flex items-center gap-3 ${sectionTitleCls}`}>
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-tint text-primary">
-              <IconWallet className="h-[18px] w-[18px]" />
-            </span>
-            {t('ငွေလွှဲ အကောင့်များ')}
-          </h2>
-          <p className="mt-2 text-sm text-muted">
+        <p className={groupCapCls}>{t('ငွေလွှဲ အကောင့်များ')}</p>
+        <section className="overflow-hidden rounded-card border border-line bg-surface py-[2px]">
+          <PayRow
+            logo="KBZ" logoCls="bg-[#2f5aa8] text-white" name="KBZPay"
+            meta={kbzSet
+              ? `${form.kbzPhone} · ${form.kbzName}`
+              : t('မသတ်မှတ်ရသေးပါ — ဝယ်သူတွေ ဒီနည်းနဲ့ ငွေချေလို့ မရပါ')}
+            chip={kbzSet
+              ? <StatusChip tone="green">{t('ဖွင့်ထားတယ် (On)')}</StatusChip>
+              : <StatusChip tone="amber">{t('စတင် သတ်မှတ်မယ်')}</StatusChip>}
+          />
+          <fieldset className="grid gap-5 border-t border-line px-4 py-4 sm:grid-cols-2">
+            <legend className="sr-only">KBZPay</legend>
+            <Field label={t('အကောင့်အမည်')}>
+              <input className={inputCls} value={form.kbzName} disabled={disabled}
+                onChange={set('kbzName')} autoComplete="name" />
+            </Field>
+            <Field label={t('ဖုန်းနံပါတ်')}>
+              <input className={inputCls} type="tel" value={form.kbzPhone} disabled={disabled}
+                onChange={set('kbzPhone')} placeholder="09…" autoComplete="tel" />
+            </Field>
+          </fieldset>
+
+          <div className="border-t border-line">
+            <PayRow
+              logo="W" logoCls="bg-[#e8b81c] text-[#4a3800]" name="WavePay"
+              meta={waveSet
+                ? `${form.wavePhone} · ${form.waveName}`
+                : t('မသတ်မှတ်ရသေးပါ — ဝယ်သူတွေ ဒီနည်းနဲ့ ငွေချေလို့ မရပါ')}
+              chip={waveSet
+                ? <StatusChip tone="green">{t('ဖွင့်ထားတယ် (On)')}</StatusChip>
+                : <StatusChip tone="amber">{t('စတင် သတ်မှတ်မယ်')}</StatusChip>}
+            />
+          </div>
+          <fieldset className="grid gap-5 border-t border-line px-4 py-4 sm:grid-cols-2">
+            <legend className="sr-only">WavePay</legend>
+            <Field label={t('အကောင့်အမည်')}>
+              <input className={inputCls} value={form.waveName} disabled={disabled}
+                onChange={set('waveName')} autoComplete="name" />
+            </Field>
+            <Field label={t('ဖုန်းနံပါတ်')}>
+              <input className={inputCls} type="tel" value={form.wavePhone} disabled={disabled}
+                onChange={set('wavePhone')} placeholder="09…" autoComplete="tel" />
+            </Field>
+          </fieldset>
+
+          <div className="border-t border-line">
+            <PayRow
+              logo={<IconMoney className="h-5 w-5" />}
+              logoCls="bg-primary-deep text-white"
+              name={t('ပစ္စည်းရောက်မှ ငွေချေ (COD)')}
+              meta={t('ပစ္စည်းရောက်မှ ငွေကောက်ခံပါ')}
+              chip={<StatusChip tone="green">{t('ဖွင့်ထားတယ် (On)')}</StatusChip>}
+            />
+          </div>
+          <p className="border-t border-line px-4 py-4 text-[12.5px] leading-[1.55] text-muted">
             {t('ဝယ်သူက ငွေလွှဲရမည့် အကောင့် အမည် နဲ့ ဖုန်း')}
           </p>
-          <div className="mt-4 space-y-4">
-            <fieldset className="space-y-3">
-              <legend className="text-sm font-semibold text-ink">KBZPay</legend>
-              <Field label={t('အကောင့်အမည်')}>
-                <input className={inputCls} value={form.kbzName} disabled={disabled}
-                  onChange={set('kbzName')} />
-              </Field>
-              <Field label={t('ဖုန်းနံပါတ်')}>
-                <input className={inputCls} type="tel" value={form.kbzPhone} disabled={disabled}
-                  onChange={set('kbzPhone')} placeholder="09…" />
-              </Field>
-            </fieldset>
-            <fieldset className="space-y-3">
-              <legend className="text-sm font-semibold text-ink">WavePay</legend>
-              <Field label={t('အကောင့်အမည်')}>
-                <input className={inputCls} value={form.waveName} disabled={disabled}
-                  onChange={set('waveName')} />
-              </Field>
-              <Field label={t('ဖုန်းနံပါတ်')}>
-                <input className={inputCls} type="tel" value={form.wavePhone} disabled={disabled}
-                  onChange={set('wavePhone')} placeholder="09…" />
-              </Field>
-            </fieldset>
-          </div>
         </section>
 
-        <SubmitFeedback error={error} done={done} />
-        <button className={`${btnCls} w-full sm:w-auto`} disabled={disabled}>
-          {t('သိမ်းမယ်')}
-        </button>
+        <div>
+          <SubmitFeedback error={error} done={done} />
+          <button className={`${btnCls} mt-1 min-h-[54px] w-full text-base sm:w-auto`} disabled={disabled}>
+            {t('သိမ်းမယ်')}
+          </button>
+        </div>
       </form>
+
+      <p className={groupCapCls}>{t('ဦးစားပေး setting များ')}</p>
+      <section className={setGroupCls}>
+        <div className={setRowCls}>
+          <span className={setIconCls}><IconGlobe className="h-5 w-5" /></span>
+          <span className="min-w-0 flex-1">
+            <span className={`block ${rowNameCls}`}>{t('ဘာသာစကား')}</span>
+            <span className={`block ${rowMetaCls}`}>
+              {lang === 'en' ? 'English · Burmese available' : 'မြန်မာ · English လည်း ရပါတယ်'}
+            </span>
+          </span>
+          <LangToggle />
+        </div>
+        <div className={setRowCls}>
+          <span className={setIconCls}><IconMoon className="h-5 w-5" /></span>
+          <span className="min-w-0 flex-1">
+            <span className={`block ${rowNameCls}`}>{t('အမှောင် theme')}</span>
+            <span className={`block ${rowMetaCls}`}>{t('ဖုန်းအတိုင်း အလိုအလျောက်')}</span>
+          </span>
+          <Switch checked={theme === 'dark'} onChange={toggleTheme} label={t('အမှောင် theme')} />
+        </div>
+      </section>
     </div>
   );
 }

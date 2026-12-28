@@ -3,9 +3,11 @@ import { useOutletContext, useParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
 import {
-  Empty, ErrorBox, Field, KpiCard, KpiGrid, Loading, PageHeader, SubmitFeedback,
+  Empty, ErrorBox, Field, Loading, PageHeader, SubmitFeedback,
   btnCls, btnGhostCls, cardCls, chipCls, inputCls, sectionTitleCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
+import { FilterChip, chipsRowCls } from './Products.jsx';
+import { Avatar } from './Orders.jsx';
 import { IconChevronRight, IconMapPin, IconPlus, IconSearch, IconUsers } from '../components/icons.jsx';
 import { asList, pick } from '../lib/shape.js';
 
@@ -49,7 +51,7 @@ function CustomerAddresses({ shopId, customer, readOnly }) {
   }));
 
   return (
-    <div className="mt-3 rounded-control bg-tint/40 p-3">
+    <div className="mt-3 rounded-control border border-line bg-background/60 p-3">
       <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
         <IconMapPin className="h-4 w-4 text-primary" />
         {t('လိပ်စာများ')}
@@ -175,82 +177,153 @@ function CustomerAddresses({ shopId, customer, readOnly }) {
   );
 }
 
+function isNewThisMonth(customer) {
+  const d = new Date(customer.created_at);
+  const now = new Date();
+  return !Number.isNaN(d.getTime())
+    && d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+}
+
 export default function Customers() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { shopId } = useParams();
   const { readOnly } = useOutletContext();
   const { loading, data, error, reload } = useLoad(
     () => api.get(`/shops/${shopId}/customers?limit=100`), [shopId]);
   const [form, setForm] = useState({ name: '', phone: '', email: '', notes: '' });
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('');
   const [openCustomerId, setOpenCustomerId] = useState(null);
   const { busy, error: submitError, done, run } = useSubmit();
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const visible = (data?.customers || []).filter((c) =>
+  const customers = data?.customers || [];
+  const newCount = customers.filter(isNewThisMonth).length;
+  const phoneCount = customers.filter((c) => c.phone).length;
+  const visible = customers.filter((c) =>
     `${c.name || ''} ${c.phone || ''} ${c.email || ''}`.toLowerCase()
-      .includes(search.trim().toLowerCase()));
+      .includes(search.trim().toLowerCase())
+    && (filter === '' || (filter === 'new' && isNewThisMonth(c))
+      || (filter === 'phone' && c.phone) || (filter === 'email' && c.email)));
+  const joined = (c) => {
+    const d = new Date(c.created_at);
+    return Number.isNaN(d.getTime()) ? ''
+      : d.toLocaleDateString(lang === 'en' ? 'en-GB' : 'my-MM',
+        { day: 'numeric', month: 'short', year: 'numeric' });
+  };
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t('ဝယ်သူများ')} subtitle={t('ဆိုင်ဝယ်သူ စာရင်း')} />
-      <KpiGrid>
-        <KpiCard label={t('ဝယ်သူ')} value={data?.customers.length ?? '—'}
-          sub={t('ဝယ်သူ စုစုပေါင်း')} icon={<IconUsers className="h-5 w-5" />} />
-        <KpiCard label={t('ဖုန်း')}
-          value={data ? data.customers.filter((c) => c.phone).length : '—'}
-          sub={t('ဖုန်းနံပါတ် ရှိသူ')} icon={<IconUsers className="h-5 w-5" />} />
-      </KpiGrid>
-      <section className={`${cardCls} sm:p-5`}>
-        <SectionHeading icon={<IconUsers className="h-[18px] w-[18px]" />}>
-          {t('ဝယ်သူစာရင်း')}
-        </SectionHeading>
-        <div className="relative mb-2 min-w-0">
-          <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
-          <input className={`${inputCls} pl-10`} placeholder={t('ဝယ်သူ ရှာမယ်…')}
-            value={search} onChange={(e) => setSearch(e.target.value)} />
+      <PageHeader
+        title={t('ဝယ်သူများ')}
+        subtitle={data
+          ? `${customers.length} ${t('ဝယ်သူ')}${newCount ? ` · ${t('ဒီလ အသစ်')} ${newCount}` : ''}`
+          : t('ဆိုင်ဝယ်သူ စာရင်း')}
+        action={(
+          <a href="#add-customer" aria-label={t('ဝယ်သူ အသစ်')}
+            className="flex h-12 w-12 items-center justify-center rounded-full border border-line bg-surface text-primary">
+            <IconPlus className="h-5 w-5" />
+          </a>
+        )} />
+      <div className="relative min-w-0">
+        <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
+        <input className={`${inputCls} h-[50px] min-h-[50px] pl-10`}
+          placeholder={t('နာမည် သို့မဟုတ် ဖုန်းနံပါတ် ရှာမယ်')}
+          value={search} onChange={(e) => setSearch(e.target.value)} />
+      </div>
+      <div className={chipsRowCls} role="group" aria-label={t('ဝယ်သူစာရင်း')}>
+        <FilterChip active={filter === ''} count={customers.length}
+          onClick={() => setFilter('')}>{t('အားလုံး')}</FilterChip>
+        <FilterChip active={filter === 'new'} count={newCount}
+          onClick={() => setFilter('new')}>{t('အသစ်')}</FilterChip>
+        <FilterChip active={filter === 'phone'} count={phoneCount}
+          onClick={() => setFilter('phone')}>{t('ဖုန်းနံပါတ် ရှိသူ')}</FilterChip>
+        <FilterChip active={filter === 'email'}
+          count={customers.filter((c) => c.email).length}
+          onClick={() => setFilter('email')}>Email</FilterChip>
+      </div>
+      {loading && <Loading />}
+      {error && <ErrorBox error={error} onRetry={reload} />}
+      {data && customers.length === 0 && (
+        <div className="rounded-card border border-line bg-surface px-5 py-8 text-center">
+          <span className="mx-auto mb-3 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-primary-soft text-brand">
+            <IconUsers className="h-6 w-6" />
+          </span>
+          <p className="text-sm text-muted">{t('ဝယ်သူ မရှိသေးပါ')}</p>
         </div>
-        {loading && <Loading />}
-        {error && <ErrorBox error={error} onRetry={reload} />}
-        {data?.customers.length === 0 && (
-          <div className="py-6 text-center">
-            <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-tint text-primary">
-              <IconUsers className="h-6 w-6" />
-            </span>
-            <p className="text-sm text-muted">{t('ဝယ်သူ မရှိသေးပါ')}</p>
-          </div>
-        )}
-        {data && data.customers.length > 0 && visible.length === 0 && (
-          <Empty text={t('ရှာတွေ့တဲ့ ဝယ်သူ မရှိပါ')} />
-        )}
-        <ul className="divide-y divide-line text-sm">
-          {visible.map((c) => (
-            <li key={c.id} className="py-3">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime text-meta font-bold text-primary-deep">
-                  {(c.name || '?').trim().charAt(0).toUpperCase()}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-ink">{c.name}</p>
-                  <p className="truncate text-muted">{[c.phone, c.email].filter(Boolean).join(' · ') || '—'}</p>
-                </span>
-                <button
-                  className={btnGhostCls}
-                  aria-expanded={openCustomerId === c.id}
-                  onClick={() => setOpenCustomerId(openCustomerId === c.id ? null : c.id)}
-                >
-                  <IconMapPin className="h-4 w-4" />
-                  {t('လိပ်စာများ')}
-                  <IconChevronRight className={`h-4 w-4 transition-transform ${openCustomerId === c.id ? 'rotate-90' : ''}`} />
-                </button>
-              </div>
-              {openCustomerId === c.id && (
-                <CustomerAddresses shopId={shopId} customer={c} readOnly={readOnly} />
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className={`${cardCls} sm:p-5`}>
+      )}
+      {data && customers.length > 0 && visible.length === 0 && (
+        <Empty text={t('ရှာတွေ့တဲ့ ဝယ်သူ မရှိပါ')} />
+      )}
+      {visible.length > 0 && (
+        <section className="rounded-card border border-line bg-surface px-4 py-1">
+          <ul className="divide-y divide-line">
+            {visible.map((c) => (
+              <li key={c.id} className="py-1">
+                <div className="flex min-h-[72px] items-center gap-[13px] py-3">
+                  <Avatar name={c.name || '?'} size={46} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold leading-[1.45] text-ink">
+                      {c.name}
+                    </span>
+                    <span className="mt-[3px] block truncate text-xs leading-[1.5] text-muted">
+                      {[c.phone, c.email].filter(Boolean).join(' · ') || '—'}
+                    </span>
+                    <span className="mt-1.5 flex flex-wrap gap-1.5">
+                      {isNewThisMonth(c) ? (
+                        <span className={`${chipCls} bg-pending-soft text-ink`}>
+                          {t('ဝယ်သူ အသစ်')}
+                        </span>
+                      ) : c.phone ? (
+                        <span className={`${chipCls} bg-success-soft text-success`}>
+                          {t('ဖုန်းနံပါတ် ရှိသူ')}
+                        </span>
+                      ) : (
+                        <span className={`${chipCls} bg-surface-2 text-muted`}>
+                          {t('ဖုန်းနံပါတ် မရှိ')}
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block whitespace-nowrap text-xs font-semibold tabular-nums text-ink">
+                      {joined(c)}
+                    </span>
+                    <span className="mt-[3px] block text-xs text-muted">
+                      {t('စတင်ခဲ့သည့်ရက်')}
+                    </span>
+                  </span>
+                </div>
+                <div className="pb-3 pl-[59px]">
+                  <button
+                    className={`${btnGhostCls} min-h-11 gap-2 text-sm`}
+                    aria-expanded={openCustomerId === c.id}
+                    onClick={() => setOpenCustomerId(openCustomerId === c.id ? null : c.id)}
+                  >
+                    <IconMapPin className="h-4 w-4" />
+                    {t('လိပ်စာများ')}
+                    <IconChevronRight className={`h-4 w-4 transition-transform ${openCustomerId === c.id ? 'rotate-90' : ''}`} />
+                  </button>
+                  {openCustomerId === c.id && (
+                    <CustomerAddresses shopId={shopId} customer={c} readOnly={readOnly} />
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {data && customers.length > 0 && (
+        <div className="flex items-center gap-3 rounded-card border border-primary-soft bg-primary-soft/50 p-3.5">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary-soft text-brand">
+            <IconUsers className="h-5 w-5" />
+          </span>
+          <p className="min-w-0 flex-1 text-[13px] leading-[1.5] text-ink">
+            <b>{phoneCount} / {customers.length}</b>{' '}
+            {t('ဝယ်သူမှာ ဖုန်းနံပါတ် ရှိတယ် — ဖုန်းနံပါတ်က ဝယ်သူကို မှတ်မိစေတဲ့ အဓိက အချက်ပါ။')}
+          </p>
+        </div>
+      )}
+      <section className={`${cardCls} sm:p-5`} id="add-customer">
         <SectionHeading icon={<IconPlus className="h-[18px] w-[18px]" />}>
           {t('ဝယ်သူ အသစ်')}
         </SectionHeading>
