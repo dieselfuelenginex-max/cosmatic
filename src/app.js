@@ -64,7 +64,7 @@ export function createApp(deps = {}) {
   registerAuthRoutes(app, { pool, authService, allowedOrigins, cookieConfig });
   const ctx = createContext({ pool, allowedOrigins, nodeEnv });
   registerRoutes(app, ctx);
-  registerMembersRoutes(app, ctx);
+  registerMembersRoutes(app, { ...ctx, emailService });
   registerPlatformRoutes(app, ctx);
   registerShopExtrasRoutes(app, ctx);
   registerCatalogRoutes(app, ctx);

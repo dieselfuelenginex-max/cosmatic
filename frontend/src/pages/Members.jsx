@@ -163,10 +163,10 @@ export default function Members() {
                 const res = await api.post(`/shops/${shopId}/members/invite`,
                   { email: email.trim(), role: 'MANAGER' });
                 setEmail('');
-                // No email provider yet: be honest that the invite
-                // email was not actually delivered.
-                if (res?.delivery === 'email-adapter-unavailable') {
-                  setInviteNotice(t('ဖိတ်ခေါ်မှု ဆောက်ပြီးပြီ — ဒါပေမဲ့ email ပို့စနစ် မရှိသေးလို့ ဖိတ်ခေါ်စာ မရောက်သေးပါ'));
+                if (res?.delivery === 'email') {
+                  setInviteNotice(t('ဖိတ်ခေါ်စာ email ပို့ပြီးပြီ'));
+                } else if (res?.delivery) {
+                  setInviteNotice(t('ဖိတ်ခေါ်မှု ဆောက်ပြီးပြီ — ဒါပေမဲ့ email ပို့မရသေးပါ'));
                 }
                 reload();
               }, t('ဖိတ်ခေါ်မှု ဆောက်ပြီးပြီ'));

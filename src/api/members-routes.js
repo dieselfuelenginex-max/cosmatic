@@ -17,17 +17,18 @@ export { PERMISSION_MATRIX, can } from '../services/members.js';
  * ctx contract: { requireAuth, shopRoute, userRoute, platformRoute,
  * pool }; req.user = { id, displayName, email, emailVerified }.
  *
- * Invite delivery: no email adapter exists yet, so the plaintext
- * invite token is returned ONLY when NODE_ENV !== 'production'
- * (for local dev / manual testing). In production the response is
- * { inviteId, expiresAt, invite } and the token must be delivered
- * by the future email adapter — it is never stored in plaintext.
+ * Invite delivery: the branded invite email is sent through
+ * ctx.emailService (Resend in production). The plaintext token is
+ * returned ONLY when NODE_ENV !== 'production' (local dev / manual
+ * testing); in production it travels only inside the email link
+ * and is never stored in plaintext. Response `delivery` reports
+ * 'email' | 'email-blocked' | 'email-failed' honestly.
  */
 
 const uuid = z.string().uuid();
 
 export function registerMembersRoutes(app, ctx) {
-  const { requireAuth, shopRoute, pool } = ctx;
+  const { requireAuth, shopRoute, pool, emailService } = ctx;
   const auth = requireAuth ? [requireAuth] : [];
 
   app.get(
@@ -60,11 +61,30 @@ export function registerMembersRoutes(app, ctx) {
           email: body.email,
           role: body.role,
         });
+        let delivery = 'email-blocked';
+        if (emailService?.sendInviteEmail) {
+          const { rows: shopRows } = await client.query(
+            'SELECT name FROM shops WHERE id = $1',
+            [c.shopId],
+          );
+          const sent = await emailService.sendInviteEmail({
+            to: invite.email,
+            token,
+            shopId: c.shopId,
+            shopName: shopRows[0]?.name ?? null,
+            role: invite.role,
+          });
+          delivery = sent.delivered
+            ? 'email'
+            : sent.blocked
+              ? 'email-blocked'
+              : 'email-failed';
+        }
         const response = {
           inviteId: invite.id,
           expiresAt: invite.expires_at,
           invite,
-          delivery: 'email-adapter-unavailable',
+          delivery,
         };
         if (process.env.NODE_ENV !== 'production') {
           response.token = token;

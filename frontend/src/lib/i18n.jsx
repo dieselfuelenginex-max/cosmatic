@@ -446,8 +446,9 @@ export const EN = {
   // Members contract / invite honesty (FE-02, FE-10)
   'ပြန်ဖွင့်မယ်': 'Reactivate',
   'ဖိတ်ခေါ်မှု ဆောက်ပြီးပြီ': 'Invitation created',
-  'ဖိတ်ခေါ်မှု ဆောက်ပြီးပြီ — ဒါပေမဲ့ email ပို့စနစ် မရှိသေးလို့ ဖိတ်ခေါ်စာ မရောက်သေးပါ':
-    'Invitation created — but no email service is set up yet, so the invite email has not been delivered',
+  'ဖိတ်ခေါ်စာ email ပို့ပြီးပြီ': 'Invitation email sent',
+  'ဖိတ်ခေါ်မှု ဆောက်ပြီးပြီ — ဒါပေမဲ့ email ပို့မရသေးပါ':
+    'Invitation created — but the invite email could not be sent yet',
   'ဖိတ်ခေါ်ခံရသူက Manager အဖြစ် ဝင်လာပါမယ်': 'The invitee will join as a Manager',
   // Platform catalog / plan forms (FE-03)
   'နာမည် ထည့်ပါ': 'Enter a name',

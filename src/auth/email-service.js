@@ -23,11 +23,19 @@
  *
  * A transport may also be injected directly:
  *   createEmailService({ transport: { async send({to, from, subject, text, actionUrl}) {} } })
- * Callers only use sendVerificationEmail / sendPasswordResetEmail.
+ * Callers use sendVerificationEmail / sendPasswordResetEmail /
+ * sendInviteEmail. All sends are branded HTML+text multipart
+ * (src/auth/email-templates.js); Resend receives both fields.
  * Transport failures never throw into auth flows: deliver()
  * returns { delivered: false, blocked: false, error } and logs
  * without the token/link.
  */
+
+import {
+  inviteEmail,
+  passwordResetEmail,
+  verificationEmail,
+} from './email-templates.js';
 
 export const RESEND_DEFAULT_FROM = 'COSMATIC <onboarding@resend.dev>';
 
@@ -51,14 +59,14 @@ export function createResendTransport({
   fetchImpl = globalThis.fetch,
 } = {}) {
   return {
-    async send({ to, subject, text }) {
+    async send({ to, subject, text, html }) {
       const res = await fetchImpl('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ from, to: [to], subject, text }),
+        body: JSON.stringify({ from, to: [to], subject, text, ...(html ? { html } : {}) }),
       });
       if (!res.ok) {
         // Body may name the problem (e.g. unverified domain) but
@@ -113,7 +121,7 @@ export function createEmailService({
   }
   const deliveryBlocked = !activeTransport;
 
-  async function deliver({ to, subject, text, actionUrl }) {
+  async function deliver({ to, subject, text, html, actionUrl }) {
     if (deliveryBlocked) {
       // Never log the token or action URL.
       logger.warn(
@@ -123,7 +131,7 @@ export function createEmailService({
       return { delivered: false, blocked: true };
     }
     try {
-      await activeTransport.send({ to, from, subject, text, actionUrl });
+      await activeTransport.send({ to, from, subject, text, html, actionUrl });
     } catch (err) {
       // Never log the token/link; auth flow must not fail on email.
       logger.warn(
@@ -145,20 +153,20 @@ export function createEmailService({
     outbox: activeTransport?.outbox ?? [],
     async sendVerificationEmail({ to, token }) {
       const actionUrl = `${appPublicUrl.replace(/\/$/, '')}/verify-email?token=${encodeURIComponent(token)}`;
-      return deliver({
-        to,
-        subject: 'Verify your COSMATIC email',
-        text: `Verify your email address: ${actionUrl}`,
-        actionUrl,
-      });
+      return deliver({ to, actionUrl, ...verificationEmail({ actionUrl }) });
     },
     async sendPasswordResetEmail({ to, token }) {
       const actionUrl = `${appPublicUrl.replace(/\/$/, '')}/reset-password?token=${encodeURIComponent(token)}`;
+      return deliver({ to, actionUrl, ...passwordResetEmail({ actionUrl }) });
+    },
+    async sendInviteEmail({ to, token, shopId, shopName = null, role = 'MANAGER' }) {
+      const params = new URLSearchParams({ token });
+      if (shopId) params.set('shopId', shopId);
+      const actionUrl = `${appPublicUrl.replace(/\/$/, '')}/accept-invite?${params.toString()}`;
       return deliver({
         to,
-        subject: 'Reset your COSMATIC password',
-        text: `Reset your password: ${actionUrl}`,
         actionUrl,
+        ...inviteEmail({ actionUrl, shopName, role }),
       });
     },
   };
