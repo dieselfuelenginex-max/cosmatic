@@ -13,7 +13,8 @@ import { resolveProductImages, primaryImageUrl } from './catalog-images.js';
  *
  * Trust boundary: everything here is reachable without auth, so
  *  - shop resolution runs in platform context and only ever returns
- *    { id, name, slug, currency_code, payment_info } for an ACTIVE
+ *    { id, name, slug, currency_code, payment_info, logo_url,
+ *    banner_url } for an ACTIVE
  *    shop (unknown/inactive slug is indistinguishable: null);
  *  - product listing and order placement then run inside that shop's
  *    tenant context, so RLS scopes every row to the resolved shop;
@@ -47,12 +48,13 @@ export function normalizePaymentInfo(value) {
 
 /**
  * Resolve a public shop by slug. Returns
- * { id, name, slug, currency_code, payment_info } or null.
+ * { id, name, slug, currency_code, payment_info, logo_url,
+ * banner_url } or null.
  */
 export async function resolvePublicShop(pool, slug) {
   return withTenantContext(pool, { isPlatformAdmin: true }, async (client) => {
     const { rows } = await client.query(
-      `SELECT id, name, slug, currency_code, payment_info
+      `SELECT id, name, slug, currency_code, payment_info, logo_url, banner_url
          FROM shops
         WHERE slug = $1 AND status = 'active'`,
       [slug],

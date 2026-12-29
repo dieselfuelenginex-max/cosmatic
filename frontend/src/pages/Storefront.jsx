@@ -411,7 +411,8 @@ export default function Storefront() {
   const payInfo = shop.paymentInfo || shop.payment_info || {};
   const payMethods = [payInfo.kbzpay && 'KBZPay', payInfo.wavepay && 'WavePay']
     .filter(Boolean).join(' · ');
-  const hero = (!search && !category && page === 1)
+  const bannerUrl = shop.bannerUrl || shop.banner_url || null;
+  const hero = (!bannerUrl && !search && !category && page === 1)
     ? products.find((p) => !isSoldOut(p) && primaryImageUrl(p)) || null
     : null;
 
@@ -419,6 +420,15 @@ export default function Storefront() {
     <div className="min-h-dvh">
       <header className="sticky top-0 z-20 border-b border-line bg-background/95 backdrop-blur">
         <div className="mx-auto flex min-h-[72px] max-w-6xl items-center gap-3 px-5 py-3">
+          {(shop.logoUrl || shop.logo_url) ? (
+            <img src={shop.logoUrl || shop.logo_url} alt=""
+              className="h-12 w-12 shrink-0 rounded-full border border-line bg-surface object-cover" />
+          ) : (
+            <span aria-hidden="true"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-lime text-lg font-extrabold text-primary-deep">
+              {(shop.name || 'C').trim().charAt(0).toUpperCase()}
+            </span>
+          )}
           <div className="min-w-0 flex-1">
             <p className="text-[8.5px] font-bold uppercase leading-tight tracking-[0.24em] text-faint">
               GLOVERA
@@ -470,6 +480,12 @@ export default function Storefront() {
         ) : (
           <div className="space-y-5">
             <OfflineBanner />
+            {bannerUrl && !search && !category && page === 1 && (
+              <section className="overflow-hidden rounded-[20px] border border-line bg-surface">
+                <img src={bannerUrl} alt={shop.name}
+                  className="aspect-[16/6] w-full object-cover sm:aspect-[16/5]" />
+              </section>
+            )}
             <div className="flex flex-wrap gap-x-3.5 gap-y-2 text-meta font-semibold text-muted">
               <span className="inline-flex items-center gap-1.5">
                 <IconCheck className="h-[15px] w-[15px] text-brand" />

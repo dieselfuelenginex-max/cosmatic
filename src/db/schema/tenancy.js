@@ -38,6 +38,13 @@ export const shops = pgTable(
     // { kbzpay: {name, phone} | null, wavepay: {name, phone} | null },
     // shape validated with Zod in the application layer.
     paymentInfo: jsonb('payment_info').notNull().default(sql`'{}'::jsonb`),
+    // Shop branding (migration 0021): public display URLs (R2 or
+    // owner-supplied http(s) URL); *_object_key tracks uploaded R2
+    // objects for cleanup. NULL = initial-letter fallback in UI.
+    logoUrl: text('logo_url'),
+    bannerUrl: text('banner_url'),
+    logoObjectKey: text('logo_object_key'),
+    bannerObjectKey: text('banner_object_key'),
     createdByUserId: uuid('created_by_user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),

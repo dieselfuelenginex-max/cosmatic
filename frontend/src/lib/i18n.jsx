@@ -577,6 +577,25 @@ export const EN = {
   'အော်ဒါ ပြထားတယ်': 'orders',
   'လက်ကျန် နည်းတဲ့ ပစ္စည်း': 'Low stock',
   'ခု ကျန်တယ်': 'left',
+  // Shop branding logo/banner (0021)
+  'ဆိုင် logo နဲ့ banner': 'Shop logo & banner',
+  'ဆိုင် logo': 'Shop logo',
+  'ဆိုင် banner': 'Shop banner',
+  'စတုရန်း ပုံ အကြံပြုတယ် — ဆိုင်စာမျက်နှာနဲ့ dashboard မှာ ပြမယ်':
+    'Square image recommended — shown on your storefront and dashboard',
+  'အလျားရှည် ပုံ အကြံပြုတယ် — ဆိုင်စာမျက်နှာ ထိပ်မှာ ပြမယ်':
+    'Wide image recommended — shown at the top of your storefront',
+  'ထည့်ထားပြီးပြီ': 'Added',
+  'မထည့်ရသေးပါ': 'Not added yet',
+  'ပုံ ရွေးမယ်': 'Choose image',
+  'ဖျက်မယ်': 'Remove',
+  'ဖျက်ပြီးပြီ': 'Removed',
+  'ပုံ URL': 'Image URL',
+  'URL သိမ်းမယ်': 'Save URL',
+  'ပုံ URL က http(s) ဖြစ်ရမယ်': 'Image URL must start with http(s)',
+  'ပုံ upload မရသေးပါ — ပုံ URL ထည့်ပါ':
+    'Image upload is not set up yet — add the image by URL instead',
+
 };
 
 const I18nContext = createContext({ lang: 'mm', setLang: () => {}, t: (s) => s });

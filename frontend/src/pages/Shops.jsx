@@ -12,7 +12,7 @@ import {
   btnCls, cardCls, inputCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
 import {
-  AmberAlert, InitialAvatar, StatusChip, groupCapCls, hostOf,
+  AmberAlert, InitialAvatar, ShopLogo, StatusChip, groupCapCls, hostOf,
   rowMetaCls, rowNameCls, setGroupCls,
 } from './ShopLayout.jsx';
 
@@ -87,7 +87,7 @@ export default function Shops() {
               {data.shops.map((shop, i) => (
                 <Link key={shop.id} to={`/shops/${shop.id}`}
                   className="flex min-h-[72px] items-center gap-3.5 border-b border-line py-4 last:border-b-0">
-                  <InitialAvatar name={shop.name} size={46} index={i} />
+                  <ShopLogo shop={shop} size={46} index={i} />
                   <span className="min-w-0 flex-1">
                     <span className={`block ${rowNameCls}`}>{shop.name}</span>
                     <span className={`block ${rowMetaCls}`}>

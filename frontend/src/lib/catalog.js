@@ -404,3 +404,29 @@ export function isStorageNotConfiguredError(err) {
   if (!err) return false;
   return err.code === 'STORAGE_NOT_CONFIGURED' || err.status === 503;
 }
+
+/** Resize an image file on canvas (max maxSide px) to WebP, JPEG
+ *  fallback. Returns a data URL for uploadPayloadFromDataUrl. */
+export function fileToResizedDataUrl(file, maxSide = 1200) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      try {
+        const { width, height } = scaledDimensions(img.naturalWidth, img.naturalHeight, maxSide);
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+        let dataUrl = canvas.toDataURL('image/webp', 0.85);
+        if (!dataUrl.startsWith('data:image/webp')) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        }
+        resolve(dataUrl);
+      } catch (err) { reject(err); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image load failed')); };
+    img.src = url;
+  });
+}

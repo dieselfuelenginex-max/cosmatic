@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useOutletContext, useParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { LangToggle, useI18n } from '../lib/i18n.jsx';
@@ -6,13 +6,17 @@ import { useTheme } from '../lib/theme.jsx';
 import { isValidSlug } from '../lib/slug.js';
 import {
   Field, SubmitFeedback,
-  btnCls, inputCls, useSubmit,
+  btnCls, btnGhostCls, inputCls, useSubmit,
 } from '../components/ui.jsx';
 import {
-  IconCheck, IconCopy, IconGlobe, IconMoney, IconMoon, IconStore,
+  fileToResizedDataUrl, isStorageNotConfiguredError, uploadPayloadFromDataUrl,
+} from '../lib/catalog.js';
+import {
+  IconCheck, IconCopy, IconGlobe, IconImage, IconMoney, IconMoon, IconStore,
+  IconTrash, IconUpload,
 } from '../components/icons.jsx';
 import {
-  AmberAlert, StatusChip, Switch, groupCapCls, hostOf,
+  AmberAlert, ShopLogo, StatusChip, Switch, groupCapCls, hostOf,
   rowMetaCls, rowNameCls, setGroupCls, setIconCls, setRowCls,
 } from './ShopLayout.jsx';
 
@@ -42,6 +46,107 @@ function PayRow({ logo, logoCls, name, meta, chip }) {
         <span className={`block ${rowMetaCls} whitespace-normal`}>{meta}</span>
       </span>
       {chip}
+    </div>
+  );
+}
+
+
+/** One branding image (logo/banner): preview, file upload (canvas
+ *  resize -> R2), URL fallback, remove. Owner-only via `disabled`. */
+function BrandingEditor({ shopId, shop, kind, title, hint, maxSide, disabled, onChanged }) {
+  const { t } = useI18n();
+  const fileRef = useRef(null);
+  const [url, setUrl] = useState('');
+  const { busy, error, done, run } = useSubmit();
+  const current = kind === 'logo'
+    ? (shop.logo_url || shop.logoUrl || null)
+    : (shop.banner_url || shop.bannerUrl || null);
+  const off = disabled || busy;
+
+  async function onFile(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    run(async () => {
+      const dataUrl = await fileToResizedDataUrl(file, maxSide);
+      const payload = uploadPayloadFromDataUrl(dataUrl);
+      if (!payload) throw new Error(t('ပုံ ဖတ်မရပါ'));
+      try {
+        await api.post(`/shops/${shopId}/branding/${kind}/upload`, payload);
+      } catch (err) {
+        if (isStorageNotConfiguredError(err)) {
+          throw new Error(t('ပုံ upload မရသေးပါ — ပုံ URL ထည့်ပါ'));
+        }
+        throw err;
+      }
+      await onChanged?.();
+    }, t('သိမ်းပြီးပြီ'));
+  }
+
+  function saveUrl() {
+    run(async () => {
+      const value = url.trim();
+      if (!/^https?:\/\//i.test(value)) {
+        throw new Error(t('ပုံ URL က http(s) ဖြစ်ရမယ်'));
+      }
+      await api.patch(`/shops/${shopId}/settings`,
+        kind === 'logo' ? { logoUrl: value } : { bannerUrl: value });
+      setUrl('');
+      await onChanged?.();
+    }, t('သိမ်းပြီးပြီ'));
+  }
+
+  function remove() {
+    run(async () => {
+      await api.delete(`/shops/${shopId}/branding/${kind}`);
+      await onChanged?.();
+    }, t('ဖျက်ပြီးပြီ'));
+  }
+
+  return (
+    <div className="py-4">
+      <div className="flex items-start gap-3.5">
+        {kind === 'logo' ? (
+          <ShopLogo shop={shop} size={64} />
+        ) : current ? (
+          <img src={current} alt="" className="h-16 w-28 shrink-0 rounded-card border border-line object-cover" />
+        ) : (
+          <span aria-hidden="true"
+            className="flex h-16 w-28 shrink-0 items-center justify-center rounded-card border border-dashed border-line-strong bg-surface-2 text-faint">
+            <IconImage className="h-6 w-6" />
+          </span>
+        )}
+        <span className="min-w-0 flex-1">
+          <span className={`block ${rowNameCls}`}>{title}</span>
+          <span className={`block ${rowMetaCls} whitespace-normal`}>{hint}</span>
+          <span className={`block ${rowMetaCls}`}>
+            {current ? t('ထည့်ထားပြီးပြီ') : t('မထည့်ရသေးပါ')}
+          </span>
+        </span>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2.5">
+        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp"
+          className="hidden" disabled={off} onChange={onFile} />
+        <button type="button" className={btnGhostCls} disabled={off}
+          onClick={() => fileRef.current?.click()}>
+          <IconUpload className="h-4 w-4" /> {t('ပုံ ရွေးမယ်')}
+        </button>
+        {current && (
+          <button type="button" className={btnGhostCls} disabled={off} onClick={remove}>
+            <IconTrash className="h-4 w-4" /> {t('ဖျက်မယ်')}
+          </button>
+        )}
+      </div>
+      <div className="mt-3 flex gap-2.5">
+        <input className={inputCls} value={url} disabled={off}
+          onChange={(e) => setUrl(e.target.value)} placeholder="https://…"
+          inputMode="url" autoCapitalize="none" aria-label={t('ပုံ URL')} />
+        <button type="button" className={`${btnGhostCls} shrink-0`} disabled={off || !url.trim()}
+          onClick={saveUrl}>
+          {t('URL သိမ်းမယ်')}
+        </button>
+      </div>
+      <SubmitFeedback error={error} done={done} />
     </div>
   );
 }
@@ -128,6 +233,20 @@ export default function StorefrontSettings() {
           <b className="font-extrabold">{t('ဆိုင်ပိုင်ရှင် (OWNER) ပဲ ပြင်လို့ရပါတယ်')}</b>
         </AmberAlert>
       )}
+
+      <p className={groupCapCls}>{t('ဆိုင် logo နဲ့ banner')}</p>
+      <section className={setGroupCls}>
+        <BrandingEditor shopId={shopId} shop={shop} kind="logo" maxSide={512}
+          title={t('ဆိုင် logo')}
+          hint={t('စတုရန်း ပုံ အကြံပြုတယ် — ဆိုင်စာမျက်နှာနဲ့ dashboard မှာ ပြမယ်')}
+          disabled={disabled} onChanged={reloadShop} />
+        <div className="border-t border-line">
+          <BrandingEditor shopId={shopId} shop={shop} kind="banner" maxSide={1600}
+            title={t('ဆိုင် banner')}
+            hint={t('အလျားရှည် ပုံ အကြံပြုတယ် — ဆိုင်စာမျက်နှာ ထိပ်မှာ ပြမယ်')}
+            disabled={disabled} onChanged={reloadShop} />
+        </div>
+      </section>
 
       <form className="contents" onSubmit={submit}>
         <p className={groupCapCls}>{t('ဆိုင်စာမျက်နှာ')}</p>

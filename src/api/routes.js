@@ -56,6 +56,12 @@ import { PAYMENT_METHODS } from '../db/schema/orders.js';
 import { createShopProduct } from '../services/shop-products.js';
 import { seedDemoProducts, DEMO_PRODUCTS } from '../services/demo-seed.js';
 import { buildAssistantReplyWithProvider } from '../services/assistant.js';
+import {
+  brandingView,
+  clearShopBrandingImage,
+  uploadShopBrandingImage,
+} from '../services/shop-branding.js';
+import { deleteProductImageObject } from '../storage/product-images.js';
 
 /**
  * Slice 4 core API. All shop routes run inside one tenant-context
@@ -174,7 +180,7 @@ export function registerRoutes(app, ctx) {
           const shop = await client.query(
             `INSERT INTO shops (id, name, slug, currency_code, created_by_user_id)
              VALUES ($1, $2, $3, $4, $5)
-             RETURNING id, name, slug, currency_code, status, created_at`,
+             RETURNING id, name, slug, currency_code, status, logo_url, banner_url, created_at`,
             [shopId, body.name, body.slug, body.currencyCode, req.user.id],
           );
           await client.query(
@@ -213,7 +219,7 @@ export function registerRoutes(app, ctx) {
         { userId: req.user.id, isPlatformAdmin: true },
         async (client) => {
           const { rows } = await client.query(
-            `SELECT s.id, s.name, s.slug, s.currency_code, s.status, m.role
+            `SELECT s.id, s.name, s.slug, s.currency_code, s.status, s.logo_url, s.banner_url, m.role
                FROM shop_members m
                JOIN shops s ON s.id = m.shop_id
               WHERE m.user_id = $1 AND m.status = 'active'
@@ -231,7 +237,8 @@ export function registerRoutes(app, ctx) {
     '/shops/:shopId',
     shopRoute(async (client, { shopId, role }) => {
       const { rows } = await client.query(
-        `SELECT id, name, slug, currency_code, status, payment_info, created_at
+        `SELECT id, name, slug, currency_code, status, payment_info,
+                logo_url, banner_url, created_at
            FROM shops WHERE id = $1`,
         [shopId],
       );
@@ -242,9 +249,18 @@ export function registerRoutes(app, ctx) {
     }),
   );
 
-  // Owner-only storefront settings: slug + payment accounts.
+  // Owner-only storefront settings: slug + payment accounts +
+  // branding image URLs (logoUrl/bannerUrl, explicit null clears;
+  // http(s) URL is the fallback when R2 upload is unconfigured).
   // paymentInfo merges per key (explicit null clears that account);
   // slug uniqueness is enforced by the DB constraint (409).
+  const brandingUrlBody = z
+    .string()
+    .url()
+    .max(2048)
+    .refine((u) => /^https?:\/\//i.test(u), 'image URL must be http(s)')
+    .nullable()
+    .optional();
   const paymentAccountBody = z
     .object({
       name: z.string().min(1).max(100),
@@ -267,16 +283,24 @@ export function registerRoutes(app, ctx) {
                 .strict()
                 .nullable()
                 .optional(),
+              logoUrl: brandingUrlBody,
+              bannerUrl: brandingUrlBody,
             })
             .strict()
             .refine(
-              (b) => b.slug !== undefined || b.paymentInfo !== undefined,
-              { message: 'provide slug and/or paymentInfo' },
+              (b) =>
+                b.slug !== undefined ||
+                b.paymentInfo !== undefined ||
+                b.logoUrl !== undefined ||
+                b.bannerUrl !== undefined,
+              { message: 'provide slug, paymentInfo, logoUrl and/or bannerUrl' },
             ),
           c.req.body,
         );
         const current = await client.query(
-          'SELECT slug, payment_info FROM shops WHERE id = $1',
+          `SELECT slug, payment_info, logo_url, banner_url,
+                  logo_object_key, banner_object_key
+             FROM shops WHERE id = $1`,
           [c.shopId],
         );
         const paymentInfo = normalizePaymentInfo(current.rows[0].payment_info);
@@ -293,17 +317,34 @@ export function registerRoutes(app, ctx) {
             }
           }
         }
+        const cur = current.rows[0];
+        const logoUrl = body.logoUrl !== undefined ? body.logoUrl : cur.logo_url;
+        const bannerUrl =
+          body.bannerUrl !== undefined ? body.bannerUrl : cur.banner_url;
+        // A changed URL orphans the uploaded object: drop its key
+        // (deleted best-effort below). Re-saving the same URL keeps it.
+        const logoKey = logoUrl === cur.logo_url ? cur.logo_object_key : null;
+        const bannerKey =
+          bannerUrl === cur.banner_url ? cur.banner_object_key : null;
         let updated;
         try {
           updated = await client.query(
             `UPDATE shops
-                SET slug = $2, payment_info = $3::jsonb, updated_at = now()
+                SET slug = $2, payment_info = $3::jsonb,
+                    logo_url = $4, banner_url = $5,
+                    logo_object_key = $6, banner_object_key = $7,
+                    updated_at = now()
               WHERE id = $1
-              RETURNING id, name, slug, currency_code, payment_info`,
+              RETURNING id, name, slug, currency_code, payment_info,
+                        logo_url, banner_url`,
             [
               c.shopId,
-              body.slug ?? current.rows[0].slug,
+              body.slug ?? cur.slug,
               JSON.stringify(paymentInfo),
+              logoUrl,
+              bannerUrl,
+              logoKey,
+              bannerKey,
             ],
           );
         } catch (err) {
@@ -319,8 +360,69 @@ export function registerRoutes(app, ctx) {
         await audit(client, c, 'shop.settings_update', 'shop', c.shopId, {
           slug: shop.slug,
           paymentInfo: shop.payment_info,
+          ...brandingView(shop),
         });
+        if (!logoKey && cur.logo_object_key) {
+          await deleteProductImageObject(cur.logo_object_key);
+        }
+        if (!bannerKey && cur.banner_object_key) {
+          await deleteProductImageObject(cur.banner_object_key);
+        }
         return { shop };
+      },
+      { mutation: true, ownerOnly: true },
+    ),
+  );
+
+  // Owner-only branding image upload (logo/banner) via the shared
+  // product-image R2 pipeline; 503 when R2 is unconfigured (the
+  // settings URL fallback above still works, e.g. staging).
+  app.post(
+    '/shops/:shopId/branding/:kind/upload',
+    shopRoute(
+      async (client, c) => {
+        const body = parse(
+          z
+            .object({
+              contentType: z.string().min(1).max(100),
+              dataBase64: z.string().min(1),
+            })
+            .strict(),
+          c.req.body,
+        );
+        const result = await uploadShopBrandingImage(client, {
+          shopId: c.shopId,
+          kind: c.req.params.kind,
+          body,
+        });
+        await audit(client, c, 'shop.branding_upload', 'shop', c.shopId, {
+          kind: result.kind,
+          url: result.url,
+        });
+        if (result.previousObjectKey) {
+          await deleteProductImageObject(result.previousObjectKey);
+        }
+        return { branding: { kind: result.kind, url: result.url } };
+      },
+      { mutation: true, ownerOnly: true },
+    ),
+  );
+
+  app.delete(
+    '/shops/:shopId/branding/:kind',
+    shopRoute(
+      async (client, c) => {
+        const previousObjectKey = await clearShopBrandingImage(client, {
+          shopId: c.shopId,
+          kind: c.req.params.kind,
+        });
+        await audit(client, c, 'shop.branding_clear', 'shop', c.shopId, {
+          kind: c.req.params.kind,
+        });
+        if (previousObjectKey) {
+          await deleteProductImageObject(previousObjectKey);
+        }
+        return { branding: { kind: c.req.params.kind, url: null } };
       },
       { mutation: true, ownerOnly: true },
     ),
@@ -344,6 +446,7 @@ export function registerRoutes(app, ctx) {
     slug: shop.slug,
     currencyCode: shop.currency_code,
     paymentInfo: normalizePaymentInfo(shop.payment_info),
+    ...brandingView(shop),
   });
 
   app.get(

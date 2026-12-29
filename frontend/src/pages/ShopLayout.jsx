@@ -77,6 +77,18 @@ export function InitialAvatar({ name, size = 42, index = 0, ring = false }) {
     </span>
   );
 }
+/** Shop logo image with initial-letter fallback (branding 0021).
+ *  Accepts a shop row (logo_url) or public view (logoUrl). */
+export function ShopLogo({ shop, name, logoUrl, size = 42, index = 0, rounded = 'rounded-full' }) {
+  const url = logoUrl || shop?.logo_url || shop?.logoUrl || null;
+  const label = name || shop?.name || 'C';
+  if (!url) return <InitialAvatar name={label} size={size} index={index} />;
+  return (
+    <img src={url} alt="" width={size} height={size}
+      className={`shrink-0 border border-line bg-surface object-cover ${rounded}`}
+      style={{ width: size, height: size }} />
+  );
+}
 export function StatusChip({ tone = 'grey', children }) {
   const tones = {
     green: 'bg-success-soft text-success',
@@ -219,7 +231,7 @@ export default function ShopLayout() {
         </Link>
         <Link to="/shops"
           className="mt-[22px] flex items-center gap-[11px] rounded-[14px] border border-line p-3 hover:border-line-strong">
-          <InitialAvatar name={shop.name} size={40} />
+          <ShopLogo shop={shop} size={40} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13.5px] font-[650] leading-[1.45] text-ink">{shop.name}</span>
             <span className="mt-[3px] block truncate text-xs leading-[1.5] text-muted">{shopLink}</span>

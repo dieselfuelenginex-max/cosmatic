@@ -603,7 +603,7 @@ export async function getOverview(client) {
 export async function listShops(client, { search, status, limit, offset }) {
   const pattern = search ? `%${escapeLike(search)}%` : null;
   const { rows } = await client.query(
-    `SELECT s.id, s.name, s.slug, s.currency_code, s.status, s.created_at,
+    `SELECT s.id, s.name, s.slug, s.currency_code, s.status, s.logo_url, s.banner_url, s.created_at,
             owner.user_id AS owner_user_id,
             sub.status AS subscription_status,
             plan.code AS plan_code
