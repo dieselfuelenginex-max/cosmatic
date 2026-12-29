@@ -18,7 +18,7 @@ const promoBody = z.object({
   usageLimit: z.number().int().positive().optional(),
 }).refine((b) => (b.kind === 'percent') === (b.percent != null)
   && (b.kind === 'fixed') === (b.fixedMinor != null),
-{ message: 'percent kind needs percent; fixed kind needs fixedMinor' });
+{ message: 'percent kind needs percent only; fixed kind needs fixedMinor only' });
 
 const promoView = (r) => ({
   id: r.id, code: r.code, kind: r.kind, percent: r.percent,
@@ -67,9 +67,16 @@ export function registerPromoRoutes(app, ctx) {
 
   app.delete('/shops/:shopId/promo-codes/:id', shopRoute(async (client, c) => {
     const id = parse(uuid, c.req.params.id);
-    const { rowCount } = await client.query(
-      'DELETE FROM promo_codes WHERE shop_id=$1 AND id=$2', [c.shopId, id]);
-    if (!rowCount) throw new HttpError('NOT_FOUND', 'promo code not found');
+    const { rows } = await client.query(
+      'SELECT used_count FROM promo_codes WHERE shop_id=$1 AND id=$2', [c.shopId, id]);
+    if (!rows[0]) throw new HttpError('NOT_FOUND', 'promo code not found');
+    if (rows[0].used_count > 0) {
+      await client.query(
+        'UPDATE promo_codes SET active=false, updated_at=now() WHERE shop_id=$1 AND id=$2',
+        [c.shopId, id]);
+      return { deleted: false, deactivated: true };
+    }
+    await client.query('DELETE FROM promo_codes WHERE shop_id=$1 AND id=$2', [c.shopId, id]);
     return { deleted: true };
   }, { mutation: true, ownerOnly: true }));
 
@@ -88,8 +95,8 @@ export function registerPromoRoutes(app, ctx) {
            updated_at = now()
          WHERE shop_id=$1 AND id=$2
          RETURNING id, expiry_date, barcode`,
-        [c.shopId, variantId, 'expiryDate' in b, b.expiryDate ?? null,
-         'barcode' in b, b.barcode ?? null]);
+        [c.shopId, variantId, b.expiryDate !== undefined, b.expiryDate ?? null,
+         b.barcode !== undefined, b.barcode ?? null]);
       if (!rows[0]) throw new HttpError('NOT_FOUND', 'variant not found');
       return { variant: rows[0] };
     } catch (e) {
@@ -160,15 +167,9 @@ export function registerPromoRoutes(app, ctx) {
     return withTenantContext(pool, { shopId: shop.id }, async (client) => {
       const promo = await previewPromoCode(client, {
         shopId: shop.id, code: b.code, subtotalMinor: b.subtotalMinor });
-      let loyaltyPoints = null;
-      if (b.customerPhone) {
-        const { rows } = await client.query(
-          `SELECT loyalty_points FROM customers
-            WHERE shop_id=$1 AND phone=$2 AND status='active' LIMIT 1`,
-          [shop.id, b.customerPhone]);
-        loyaltyPoints = rows[0]?.loyalty_points ?? 0;
-      }
-      return { promo, loyaltyPoints };
+      // Loyalty balance is NOT disclosed by phone alone (audit M-1):
+      // anyone knowing a phone number could enumerate balances.
+      return { promo, loyaltyPoints: null };
     });
   }));
 }

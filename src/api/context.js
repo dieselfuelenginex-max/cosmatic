@@ -49,7 +49,8 @@ export function createContext({ pool, allowedOrigins = [], nodeEnv = 'developmen
   /** Express middleware: sets req.user = { id, displayName, email, emailVerified }. */
   const API_PREFIXES = ['/shops', '/categories', '/brands', '/products', '/platform'];
   function requireAuth(req, res, next) {
-    if (!API_PREFIXES.some((p) => req.path === p || req.path.startsWith(`${p}/`))) {
+    const normPath = req.path.toLowerCase().replace(/\/+$/, '') || '/';
+    if (!API_PREFIXES.some((p) => normPath === p || normPath.startsWith(`${p}/`))) {
       return next();
     }
     (async () => {
@@ -75,7 +76,7 @@ export function createContext({ pool, allowedOrigins = [], nodeEnv = 'developmen
       }
       if (
         req.method === 'POST' &&
-        req.path === '/shops' &&
+        normPath === '/shops' &&
         nodeEnv === 'production' &&
         !resolved.user.emailVerified
       ) {
@@ -258,11 +259,15 @@ export async function beginIdempotency(client, { req, shopId, userId, operation 
 }
 
 async function withPlatformFlag(client, fn) {
+  const prev = (await client.query(
+    `SELECT current_setting('app.is_platform_admin', true) AS v`)).rows[0]?.v;
   await client.query(`SELECT set_config('app.is_platform_admin', 'true', true)`);
   try {
     return await fn();
   } finally {
-    await client.query(`SELECT set_config('app.is_platform_admin', 'false', true)`);
+    await client.query(
+      `SELECT set_config('app.is_platform_admin', $1, true)`,
+      [prev === 'true' ? 'true' : 'false']);
   }
 }
 

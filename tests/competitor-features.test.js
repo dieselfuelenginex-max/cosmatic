@@ -64,7 +64,7 @@ describe('competitor features', () => {
     const preview = await request(app).post('/public/shops/moon/promo-preview')
       .send({ code: 'SAVE10', subtotalMinor: 2000000, customerPhone: '0912345678' }).expect(200);
     expect(preview.body.promo.discountMinor).toBe(200000);
-    expect(preview.body.loyaltyPoints).toBe(100);
+    expect(preview.body.loyaltyPoints).toBeNull(); // audit M-1: no balance disclosure by phone
 
     const order = await request(app).post('/public/shops/moon/orders').send({
       customerName: 'A', customerPhone: '0912345678', shippingAddress: 'Ygn',

@@ -138,14 +138,19 @@ export async function reverseOrderPromotions(client, { shopId, orderId }) {
   }
   const net = (o.loyalty_points_redeemed || 0) - (o.loyalty_points_earned || 0);
   if (o.customer_id && net !== 0) {
+    const before = await client.query(
+      `SELECT loyalty_points FROM customers WHERE shop_id=$1 AND id=$2 FOR UPDATE`,
+      [shopId, o.customer_id]);
     const upd = await client.query(
       `UPDATE customers SET loyalty_points = GREATEST(loyalty_points + $3, 0)
         WHERE shop_id=$1 AND id=$2 RETURNING loyalty_points`,
       [shopId, o.customer_id, net],
     );
+    const applied = (upd.rows[0]?.loyalty_points ?? 0)
+      - (before.rows[0]?.loyalty_points ?? 0);
     await writeLoyaltyLedger(client, {
       shopId, customerId: o.customer_id, orderId, kind: 'refund',
-      delta: net, balanceAfter: upd.rows[0]?.loyalty_points ?? null,
+      delta: applied, balanceAfter: upd.rows[0]?.loyalty_points ?? null,
     });
     await client.query(
       `UPDATE orders SET loyalty_points_redeemed=0, loyalty_points_earned=0
@@ -157,6 +162,7 @@ export function expiryState(expiryDate, today = new Date()) {
   if (!expiryDate) return null;
   const iso = expiryDate instanceof Date ? expiryDate.toISOString().slice(0,10) : String(expiryDate).slice(0,10);
   const exp = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(exp.getTime())) return { state: 'invalid', days: null };
   const days = Math.floor((exp - Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())) / 86400000);
   if (days < 0) return { state: 'expired', days };
   if (days <= 7) return { state: 'critical', days };
