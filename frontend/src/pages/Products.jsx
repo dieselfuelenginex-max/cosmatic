@@ -93,7 +93,7 @@ export function variantName(v) {
 function AddCustom({ shopId, currency, readOnly, onAdded }) {
   const { t } = useI18n();
   const [form, setForm] = useState({
-    customName: '', variant: '', sku: '', price: '', stock: '',
+    customName: '', variant: '', sku: '', price: '', stock: '', expiryDate: '', barcode: '',
     category: 'other', imageUrl: '', keyIngredients: '',
     howToUse: '', avoidWarnings: '',
   });
@@ -132,12 +132,14 @@ function AddCustom({ shopId, currency, readOnly, onAdded }) {
             variants: [{
               customVariantName: form.variant,
               ...(form.sku ? { sku: form.sku } : {}),
+              ...(form.expiryDate ? { expiryDate: form.expiryDate } : {}),
+              ...(form.barcode ? { barcode: form.barcode } : {}),
               ...(priceMinor !== null ? { priceMinor } : {}),
               stockQuantity,
             }],
           });
           setForm({
-            customName: '', variant: '', sku: '', price: '', stock: '',
+            customName: '', variant: '', sku: '', price: '', stock: '', expiryDate: '', barcode: '',
             category: 'other', imageUrl: '', keyIngredients: '',
             howToUse: '', avoidWarnings: '',
           });
@@ -190,10 +192,20 @@ function AddCustom({ shopId, currency, readOnly, onAdded }) {
         <textarea className={`${inputCls} h-auto py-2.5`} rows={2} maxLength={2000} value={form.avoidWarnings}
           disabled={readOnly} onChange={set('avoidWarnings')} />
       </Field>
-      <Field label={t('SKU (မထည့်လည်းရ)')}>
-        <input className={inputCls} maxLength={100} value={form.sku} disabled={readOnly}
-          onChange={set('sku')} />
-      </Field>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Field label={t('SKU (မထည့်လည်းရ)')}>
+          <input className={inputCls} maxLength={100} value={form.sku} disabled={readOnly}
+            onChange={set('sku')} />
+        </Field>
+        <Field label={t('သက်တမ်းကုန်ရက် (မထည့်လည်းရ)')}>
+          <input className={inputCls} type="date" value={form.expiryDate} disabled={readOnly}
+            onChange={set('expiryDate')} />
+        </Field>
+        <Field label={t('Barcode (မထည့်လည်းရ)')}>
+          <input className={inputCls} maxLength={64} value={form.barcode} disabled={readOnly}
+            onChange={set('barcode')} placeholder="885…" />
+        </Field>
+      </div>
       <button className={`${btnCls} gap-2`} disabled={busy || readOnly}>
         <IconPlus className="h-4 w-4" />
         {t('ပစ္စည်း ထည့်မယ်')}
@@ -255,6 +267,39 @@ export function SegTabs({ tabs, value, onChange, label }) {
   );
 }
 
+export function BarcodeScanButton({ onScan }) {
+  const { t } = useI18n();
+  const [msg, setMsg] = useState('');
+  async function scan() {
+    if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
+      setMsg(t('ဒီဖုန်းမှာ camera scan မရပါ — barcode ရိုက်ထည့်ပါ')); return;
+    }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      const video = document.createElement('video');
+      video.srcObject = stream; await video.play();
+      const detector = new window.BarcodeDetector();
+      const deadline = Date.now() + 15000;
+      while (Date.now() < deadline) {
+        const codes = await detector.detect(video);
+        if (codes[0]?.rawValue) { onScan(codes[0].rawValue); break; }
+        await new Promise((r) => setTimeout(r, 300));
+      }
+    } catch { setMsg(t('Camera ဖွင့်မရပါ — barcode ရိုက်ထည့်ပါ')); }
+    finally { stream?.getTracks().forEach((tr) => tr.stop()); }
+  }
+  return (
+    <span className="flex flex-col">
+      <button type="button" onClick={scan}
+        className="min-h-12 shrink-0 rounded-control border border-line-strong bg-surface px-3 text-sm font-bold text-primary">
+        {t('Barcode scan')}
+      </button>
+      {msg && <span className="mt-1 max-w-40 text-xs text-muted">{msg}</span>}
+    </span>
+  );
+}
+
 export default function Products() {
   const { t } = useI18n();
   const { shopId } = useParams();
@@ -269,7 +314,7 @@ export default function Products() {
     || (value.startsWith('name:') && categoryName(p) === value.slice(5));
   const visible = all.filter((p) =>
     `${productName(p)} ${brandName(p)} ${categoryName(p)} ${
-      (p.variants || []).map((v) => v.sku || '').join(' ')}`
+      (p.variants || []).map((v) => `${v.sku || ''} ${v.barcode || ''}`).join(' ')}`
       .toLowerCase().includes(needle)
     && matchesCategory(p, category));
   // Central-catalog categories (names, not the legacy enum) join the
@@ -305,8 +350,13 @@ export default function Products() {
             <IconPlus className="h-5 w-5" />
           </a>
         )} />
-      <SearchInput placeholder={t('နာမည်၊ brand သို့မဟုတ် SKU ရှာမယ်')}
-        value={search} onChange={(e) => setSearch(e.target.value)} />
+      <div className="flex gap-2">
+        <div className="flex-1">
+          <SearchInput placeholder={t('နာမည်၊ brand၊ SKU သို့မဟုတ် barcode ရှာမယ်')}
+            value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+        <BarcodeScanButton onScan={setSearch} />
+      </div>
       <div className={chipsRowCls} role="group" aria-label={t('အမျိုးအစား')}>
         {categoryChips.map((chip) => (
           <FilterChip key={chip.value || 'all'} active={category === chip.value}

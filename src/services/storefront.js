@@ -7,6 +7,7 @@ import { toSafeInt, toSafeMinor, mulMinor, sumMinor } from './money.js';
 import { getSubscriptionStatus } from './subscriptions.js';
 import { getSlipStorage } from '../storage/slip-storage.js';
 import { resolveProductImages, primaryImageUrl } from './catalog-images.js';
+import { claimPromoCode, redeemLoyaltyPoints, writeLoyaltyLedger } from './promotions.js';
 
 /**
  * Phase 2A public storefront.
@@ -123,6 +124,7 @@ export async function listPublicProducts(
   const where = `
     WHERE sp.shop_id = $1 AND sp.status = 'active' AND sp.is_published
       AND spv.status = 'active'
+      AND (spv.expiry_date IS NULL OR spv.expiry_date >= CURRENT_DATE)
       AND ($2::text IS NULL OR sp.category = $2
            OR cat.slug = $2 OR cat.name = $2)
       AND ($3::text IS NULL
@@ -256,6 +258,7 @@ export async function getPublicProductDetail(client, { shopId, productId }) {
        LEFT JOIN product_variants cv ON cv.id = spv.central_variant_id
       WHERE spv.shop_id = $1 AND spv.shop_product_id = $2
         AND spv.status = 'active'
+        AND (spv.expiry_date IS NULL OR spv.expiry_date >= CURRENT_DATE)
       ORDER BY spv.created_at`,
     [shopId, productId],
   );
@@ -323,6 +326,7 @@ export async function fetchAssistantProducts(client, shopId, { publishedOnly = f
        LEFT JOIN shop_product_variants spv
          ON spv.shop_id = sp.shop_id AND spv.shop_product_id = sp.id
         AND spv.status = 'active'
+        AND (spv.expiry_date IS NULL OR spv.expiry_date >= CURRENT_DATE)
        LEFT JOIN product_prices pp
          ON pp.shop_id = spv.shop_id
         AND pp.shop_product_variant_id = spv.id
@@ -502,7 +506,7 @@ async function placePublicOrderInTx(client, { shop, body, now, storedSlip }) {
               cp.name AS central_name,
               spv.custom_variant_name, spv.sku AS shop_sku,
               cv.name AS central_variant_name, cv.sku AS central_sku,
-              pp.amount_minor::bigint AS amount_minor
+              pp.amount_minor::bigint AS amount_minor, spv.expiry_date
          FROM shop_product_variants spv
          JOIN shop_products sp
            ON sp.shop_id = spv.shop_id AND sp.id = spv.shop_product_id
@@ -524,6 +528,9 @@ async function placePublicOrderInTx(client, { shop, body, now, storedSlip }) {
       );
     }
     const r = rows[0];
+    if (r.expiry_date && new Date(r.expiry_date) < new Date(new Date().toDateString())) {
+      throw new ServiceError('EXPIRED', 'a selected product has expired and cannot be sold');
+    }
     const productName =
       r.display_name_override ?? r.custom_name ?? r.central_name;
     if (r.amount_minor === null) {
@@ -588,6 +595,19 @@ async function placePublicOrderInTx(client, { shop, body, now, storedSlip }) {
     customerId = inserted.rows[0].id;
   }
 
+  // Promo first, then loyalty capped at 20% of post-promo total.
+  let promoDiscount = 0; let appliedPromoCode = null;
+  if (body.promoCode) {
+    const claimed = await claimPromoCode(client, { shopId, code: body.promoCode, subtotalMinor: subtotal });
+    promoDiscount = claimed.discountMinor; appliedPromoCode = claimed.promo.code;
+  }
+  const loyalty = await redeemLoyaltyPoints(client, {
+    shopId, customerId, requestedPoints: body.loyaltyPointsRedeem ?? 0,
+    capBaseMinor: subtotal - promoDiscount,
+  });
+  const discountMinor = Math.min(subtotal, promoDiscount + loyalty.discountMinor);
+  const totalMinor = subtotal - discountMinor;
+
   // Order number collisions retry with a fresh number (savepoint),
   // same pattern as createDraftOrder.
   let order = null;
@@ -602,10 +622,11 @@ async function placePublicOrderInTx(client, { shop, body, now, storedSlip }) {
             subtotal_minor, discount_minor, total_minor, notes,
             customer_name, customer_phone, shipping_address,
             customer_note, payment_method, payment_slip_url,
-            payment_slip_storage_key, created_by_user_id)
+            payment_slip_storage_key, created_by_user_id,
+            promo_code, loyalty_points_redeemed)
          VALUES ($1, $2, $3, $4, $5, $6,
                  CASE WHEN $4 = 'confirmed' THEN now() ELSE NULL END,
-                 $7, $8, 0, $8, $9, $10, $11, $12, $9, $13, $14, $15, NULL)
+                 $7, $8, $16, $17, $9, $10, $11, $12, $9, $13, $14, $15, NULL, $18, $19)
          RETURNING id, order_number`,
         [
           shopId,
@@ -623,6 +644,10 @@ async function placePublicOrderInTx(client, { shop, body, now, storedSlip }) {
           paymentMethod,
           slipInline,
           slipStorageKey,
+          discountMinor,
+          totalMinor,
+          appliedPromoCode,
+          loyalty.points,
         ],
       );
       await client.query('RELEASE SAVEPOINT order_number_attempt');
@@ -634,6 +659,10 @@ async function placePublicOrderInTx(client, { shop, body, now, storedSlip }) {
     }
   }
 
+  if (loyalty.points > 0) {
+    await writeLoyaltyLedger(client, { shopId, customerId, orderId: order.id,
+      kind: 'redeem', delta: -loyalty.points, balanceAfter: loyalty.balanceAfter });
+  }
   for (const line of lines) {
     await client.query(
       `INSERT INTO order_items
@@ -680,7 +709,10 @@ async function placePublicOrderInTx(client, { shop, body, now, storedSlip }) {
     entityId: order.id,
     afterData: {
       orderNumber: order.order_number,
-      totalMinor: subtotal,
+      totalMinor,
+      discountMinor,
+      promoCode: appliedPromoCode,
+      loyaltyPointsRedeemed: loyalty.points,
       paymentMethod,
       paymentStatus,
     },
@@ -693,7 +725,12 @@ async function placePublicOrderInTx(client, { shop, body, now, storedSlip }) {
     paymentStatus,
     reservedUntil: reservedUntil.toISOString(),
     subtotalMinor: subtotal,
-    totalMinor: subtotal,
+    discountMinor,
+    promoDiscountMinor: promoDiscount,
+    loyaltyDiscountMinor: loyalty.discountMinor,
+    loyaltyPointsRedeemed: loyalty.points,
+    promoCode: appliedPromoCode,
+    totalMinor,
     currencyCode,
     paymentMethod,
     items: lines.map((l) => ({

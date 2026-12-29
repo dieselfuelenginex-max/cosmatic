@@ -27,7 +27,7 @@ const NAV = [
   ['assistant', 'AI အကူ', IconSparkles],
   ['more', 'နောက်ထပ်', IconMore],
 ];
-const MORE_PATHS = ['more', 'inventory', 'customers', 'finance', 'subscription', 'storefront-settings', 'members'];
+const MORE_PATHS = ['more', 'inventory', 'customers', 'finance', 'subscription', 'storefront-settings', 'members', 'promotions'];
 const SIDE_GROUPS = [
   ['နေ့စဉ်အလုပ်', [
     ['', 'ပင်မ', IconHome], ['orders', 'အော်ဒါ', IconBag],
@@ -35,7 +35,7 @@ const SIDE_GROUPS = [
   ]],
   ['ဆိုင်', [
     ['customers', 'ဝယ်သူ', IconUsers], ['finance', 'ငွေစာရင်း', IconChart],
-    ['assistant', 'AI အကူ', IconSparkles],
+    ['assistant', 'AI အကူ', IconSparkles], ['promotions', 'Promotion', IconSparkles],
   ]],
   ['စီမံရန်', [
     ['more', 'ဆိုင် setting', IconSettings],
@@ -562,6 +562,7 @@ export function MorePage() {
       [`/shops/${shopId}/inventory`, 'လက်ကျန်', 'ပစ္စည်း လက်ကျန် နဲ့ အဝင်/အထွက်', IconLayers, null],
       [`/shops/${shopId}/customers`, 'ဝယ်သူများ', 'ဝယ်သူ စာရင်း ကြည့်ရန် / ထည့်ရန်', IconUsers, null],
       [`/shops/${shopId}/finance`, 'ငွေစာရင်း', 'ဝင်ငွေ / ထွက်ငွေ မှတ်တမ်း', IconChart, null],
+      [`/shops/${shopId}/promotions`, 'Promotion နဲ့ Loyalty', 'Promo code၊ loyalty မှတ်၊ သက်တမ်းသတိပေးချက်', IconSparkles, null],
     ]],
     ['ဆိုင် နဲ့ အကောင့်', [
       [`/shops/${shopId}/storefront-settings`, 'ဆိုင် လင့်ခ် နဲ့ ငွေလွှဲ',

@@ -39,11 +39,12 @@ export async function createShopProduct(client, input) {
     const inserted = await client.query(
       `INSERT INTO shop_product_variants
          (shop_id, shop_product_id, central_variant_id,
-          custom_variant_name, sku)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, central_variant_id, custom_variant_name, sku`,
+          custom_variant_name, sku, expiry_date, barcode)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, central_variant_id, custom_variant_name, sku, expiry_date, barcode`,
       [shopId, productId, v.centralVariantId ?? null,
-       v.customVariantName ?? null, v.sku ?? null],
+       v.customVariantName ?? null, v.sku ?? null,
+       v.expiryDate ?? null, v.barcode ?? null],
     );
     const variant = inserted.rows[0];
     if (v.priceMinor !== undefined && v.priceMinor !== null) {

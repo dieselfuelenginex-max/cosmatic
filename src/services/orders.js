@@ -1,3 +1,4 @@
+import { awardLoyaltyOnComplete, reverseOrderPromotions } from './promotions.js';
 import {
   ServiceError,
   assertNonNegativeInt,
@@ -95,6 +96,8 @@ async function applyStatusUpdate(client, { shopId, orderId, order, toStatus }) {
       WHERE shop_id = $1 AND id = $2`,
     [shopId, orderId, toStatus, paymentStatus, clearReservation],
   );
+  if (toStatus === 'completed') await awardLoyaltyOnComplete(client, { shopId, orderId });
+  if (toStatus === 'cancelled') await reverseOrderPromotions(client, { shopId, orderId });
   return paymentStatus;
 }
 

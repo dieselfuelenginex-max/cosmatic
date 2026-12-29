@@ -402,6 +402,10 @@ export function ShopProductItem({
   const brand = brandName(product);
   const category = categoryName(product) || (categoryEnum(product) ? categoryText : '');
   const sku = variants.find((v) => v.sku)?.sku || '';
+  const expiry = variants.map((v) => v.expiryDate).filter(Boolean).sort()[0];
+  const expiryDays = expiry
+    ? Math.floor((new Date(`${String(expiry).slice(0,10)}T00:00:00Z`) - Date.now()) / 86400000)
+    : null;
   const meta = [sku, brand && !name.includes(brand) ? brand : '', category]
     .filter(Boolean).join(' · ');
   const description = productDescription(product);
@@ -459,6 +463,11 @@ export function ShopProductItem({
           <span className="mt-[3px] block truncate text-xs leading-[1.5] text-muted">
             {meta && <>{meta} · </>}
             <span className={`font-bold ${words.cls}`}>{words.text}</span>
+            {expiryDays !== null && expiryDays <= 30 && (
+              <span className={`${chipCls} ml-2 ${expiryDays < 0 ? 'bg-danger-soft text-danger' : 'bg-warning-soft text-warning'}`}>
+                {expiryDays < 0 ? t('သက်တမ်းကုန်ပြီ') : `${t('သက်တမ်း')} ${expiryDays} ${t('ရက် ကျန်')}`}
+              </span>
+            )}
             {!published && (
               <span className={`${chipCls} ml-2 bg-warning-soft text-warning`}>
                 {t('ဆိုင်မျက်နှာမှာ မပြထား')}

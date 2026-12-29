@@ -990,7 +990,8 @@ function CartDrawer({ cart, currency, onClose, onQuantity, onRemove, onCheckout 
 function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
   const { t } = useI18n();
   const paymentInfo = shop.paymentInfo || {};
-  const [form, setForm] = useState({ name: '', phone: '', address: '', note: '' });
+  const [form, setForm] = useState({ name: '', phone: '', address: '', note: '', promoCode: '', loyaltyPoints: '' });
+  const [promoInfo, setPromoInfo] = useState(null);
   const [method, setMethod] = useState(() => (
     paymentInfo.kbzpay ? 'kbzpay' : paymentInfo.wavepay ? 'wavepay' : 'cod'
   ));
@@ -1047,6 +1048,8 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
       shippingAddress: form.address.trim(),
       ...(form.note.trim() ? { customerNote: form.note.trim() } : {}),
       paymentMethod: method,
+      ...(form.promoCode.trim() ? { promoCode: form.promoCode.trim() } : {}),
+      ...(Number(form.loyaltyPoints) > 0 ? { loyaltyPointsRedeem: Number(form.loyaltyPoints) } : {}),
       items: cart.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
       ...(method !== 'cod' && slip ? { paymentSlip: slip } : {}),
     };
@@ -1109,6 +1112,35 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
         <Field label={t('မှတ်ချက် (မထည့်လည်းရ)')}>
           <input className={`${inputCls} h-[54px] border-line-strong`} value={form.note} onChange={set('note')} />
         </Field>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label={t('Promo code (မထည့်လည်းရ)')}>
+            <input className={`${inputCls} h-[54px] border-line-strong`} value={form.promoCode}
+              onChange={set('promoCode')} placeholder="SAVE10" />
+          </Field>
+          <Field label={t('Loyalty မှတ် သုံးမယ် (မထည့်လည်းရ)')}>
+            <input className={`${inputCls} h-[54px] border-line-strong`} type="number" min="0"
+              value={form.loyaltyPoints} onChange={set('loyaltyPoints')} placeholder="0" />
+          </Field>
+        </div>
+        <button type="button" className={btnGhostCls} onClick={async () => {
+          try {
+            const r = await api.post(`/public/shops/${encodeURIComponent(slug)}/promo-preview`, {
+              code: form.promoCode.trim() || 'NONE',
+              subtotalMinor: cartSubtotal(cart),
+              ...(form.phone.trim() ? { customerPhone: form.phone.trim() } : {}),
+            });
+            setPromoInfo(r);
+          } catch { setPromoInfo(null); }
+        }}>{t('Promo စစ်မယ်')}</button>
+        {promoInfo && (
+          <p className="text-sm text-muted">
+            {promoInfo.promo
+              ? `${t('လျှော့စျေး')} ${formatMinor(promoInfo.promo.discountMinor, currency)}`
+              : t('Promo code မမှန်ပါ')}
+            {promoInfo.loyaltyPoints != null && ` · ${t('Loyalty မှတ်')} ${promoInfo.loyaltyPoints}`}
+          </p>
+        )}
 
         <fieldset>
           <legend className="mb-2 block text-meta font-bold text-ink">

@@ -121,6 +121,8 @@ const shopProductBody = z
             centralVariantId: uuid.optional(),
             customVariantName: z.string().min(1).max(200).optional(),
             sku: z.string().max(100).optional(),
+            expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+            barcode: z.string().min(3).max(64).optional(),
             priceMinor: z.number().int().min(0).optional(),
             stockQuantity: z.number().int().min(0).max(1000000).optional(),
           })
@@ -519,6 +521,8 @@ export function registerRoutes(app, ctx) {
             .min(1)
             .max(50),
           paymentSlip: z.string().max(3_000_000).optional(),
+          promoCode: z.string().min(2).max(64).optional(),
+          loyaltyPointsRedeem: z.number().int().min(0).max(1000000).optional(),
         }),
         req.body,
       );
@@ -885,7 +889,7 @@ export function registerRoutes(app, ctx) {
                     'id', spv.id,
                     'centralVariantId', spv.central_variant_id,
                     'customVariantName', spv.custom_variant_name,
-                    'sku', spv.sku,
+                    'sku', spv.sku, 'expiryDate', spv.expiry_date, 'barcode', spv.barcode,
                     'priceMinor', pp.amount_minor,
                     'quantityOnHand', COALESCE(ib.quantity_on_hand, 0)
                   ) ORDER BY spv.created_at
@@ -1145,7 +1149,7 @@ export function registerRoutes(app, ctx) {
     shopRoute(async (client, c) => {
       const { limit, offset } = parse(pagination, c.req.query);
       const { rows } = await client.query(
-        `SELECT id, name, phone, email, status, created_at
+        `SELECT id, name, phone, email, status, created_at, loyalty_points
            FROM customers
           WHERE shop_id = $1 AND status = 'active'
           ORDER BY created_at LIMIT $2 OFFSET $3`,
@@ -1754,6 +1758,8 @@ export function registerRoutes(app, ctx) {
               z.object({
                 name: z.string().min(1).max(200),
                 sku: z.string().max(100).optional(),
+            expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+            barcode: z.string().min(3).max(64).optional(),
                 barcode: z.string().max(100).optional(),
               }),
             )

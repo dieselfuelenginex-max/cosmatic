@@ -8,6 +8,28 @@ import { IconGlobe } from '../components/icons.jsx';
  * copy degrades gracefully instead of breaking.
  */
 export const EN = {
+  // Competitor features
+  'ဆိုင်များ စာရင်း': 'Marketplace', 'အလှကုန်ဆိုင်များ ရှာပြီး ဝယ်ယူပါ': 'Find a beauty shop and start shopping',
+  'ဆိုင်နာမည် ရှာမယ်…': 'Search shops…', 'ဆိုင် မတွေ့ပါ': 'No shops found',
+  'Promotion နဲ့ Loyalty': 'Promotions & loyalty',
+  'Promo code ဖန်တီးပါ။ Loyalty: ၁,၀၀၀ ကျပ်ဝယ်တိုင်း ၁ မှတ်၊ ၁ မှတ် = ၁၀ ကျပ်': 'Create promo codes. Loyalty: 1 point per 1,000 MMK, 1 point = 10 MMK',
+  'သက်တမ်းကုန်ခါနီး ပစ္စည်းများ': 'Expiring soon', 'သက်တမ်းသတိပေးချက် မရှိပါ': 'No expiry alerts',
+  'သက်တမ်းကုန်ပြီ': 'Expired', 'ရက် ကျန်': 'days left', 'သက်တမ်း': 'Expires in',
+  'Promo code အသစ်': 'New promo code', 'အမျိုးအစား': 'Type',
+  'ရာခိုင်နှုန်း (%)': 'Percent (%)', 'ငွေပမာဏ (ကျပ်)': 'Fixed amount (MMK)', 'ကျပ်': 'MMK',
+  'အသုံးပြုခွင့် အကြိမ်ရေ (မထည့်လည်းရ)': 'Usage limit (optional)',
+  'ဖန်တီးမယ်': 'Create', 'Promo code မရှိသေးပါ': 'No promo codes yet',
+  'ကြိမ် သုံးပြီး': 'uses', 'ပိတ်မယ်': 'Disable', 'ဖွင့်မယ်': 'Enable',
+  'သက်တမ်းကုန်ရက် (မထည့်လည်းရ)': 'Expiry date (optional)',
+  'Barcode (မထည့်လည်းရ)': 'Barcode (optional)', 'Barcode scan': 'Scan barcode',
+  'နာမည်၊ brand၊ SKU သို့မဟုတ် barcode ရှာမယ်': 'Search name, brand, SKU or barcode',
+  'ဒီဖုန်းမှာ camera scan မရပါ — barcode ရိုက်ထည့်ပါ': 'Camera scan unavailable — type the barcode',
+  'Camera ဖွင့်မရပါ — barcode ရိုက်ထည့်ပါ': 'Cannot open camera — type the barcode',
+  'Promo code (မထည့်လည်းရ)': 'Promo code (optional)',
+  'Loyalty မှတ် သုံးမယ် (မထည့်လည်းရ)': 'Redeem loyalty points (optional)',
+  'Promo စစ်မယ်': 'Check promo', 'လျှော့စျေး': 'Discount',
+  'Promo code မမှန်ပါ': 'Promo code not valid', 'Loyalty မှတ်': 'Loyalty points',
+
   // Nav / layout
   'ပင်မ': 'Overview', 'ပစ္စည်း': 'Products', 'အော်ဒါ': 'Orders',
   'AI အကူ': 'AI Assistant', 'နောက်ထပ်': 'More', 'ဝယ်သူ': 'Customers',

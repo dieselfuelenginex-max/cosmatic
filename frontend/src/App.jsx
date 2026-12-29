@@ -17,6 +17,14 @@ import { Orders, OrderDetail } from './pages/Orders.jsx';
 import Finance from './pages/Finance.jsx';
 import Storefront from './pages/Storefront.jsx';
 import StorefrontSettings from './pages/StorefrontSettings.jsx';
+import Marketplace from './pages/Marketplace.jsx';
+import Promotions from './pages/Promotions.jsx';
+
+function ShopsOrMarketplace() {
+  const { user, ready } = useAuth();
+  if (!ready) return <Loading />;
+  return user ? <Shops /> : <Marketplace />;
+}
 
 function RequireAuth({ children }) {
   const { user, ready } = useAuth();
@@ -48,7 +56,8 @@ export default function App() {
       <Route path="/accept-invite" element={<AcceptInvite />} />
       <Route path="/account" element={<RequireAuth><Account /></RequireAuth>} />
       <Route path="/s/:slug" element={<Storefront />} />
-      <Route path="/shops" element={<RequireAuth><Shops /></RequireAuth>} />
+      <Route path="/shops" element={<ShopsOrMarketplace />} />
+      <Route path="/marketplace" element={<Marketplace />} />
       <Route path="/platform" element={<RequireAuth><PlatformLayout /></RequireAuth>}>
         <Route index element={<PlatformOverview />} />
         <Route path="shops" element={<PlatformShops />} />
@@ -70,6 +79,7 @@ export default function App() {
         <Route path="subscription" element={<SubscriptionPage />} />
         <Route path="assistant" element={<Assistant />} />
         <Route path="members" element={<Members />} />
+        <Route path="promotions" element={<Promotions />} />
         <Route path="storefront-settings" element={<StorefrontSettings />} />
         <Route path="more" element={<MorePage />} />
       </Route>

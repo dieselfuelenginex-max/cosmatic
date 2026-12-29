@@ -9,6 +9,7 @@ import { registerMembersRoutes } from './api/members-routes.js';
 import { registerPlatformRoutes } from './api/platform-routes.js';
 import { registerShopExtrasRoutes } from './api/shop-extras-routes.js';
 import { registerCatalogRoutes } from './api/catalog-routes.js';
+import { registerPromoRoutes } from './api/promo-routes.js';
 import { sendError } from './api/http.js';
 import { createCorsMiddleware, parseCorsOrigins } from './api/cors.js';
 import { createSecurityHeaders } from './api/security-headers.js';
@@ -68,6 +69,7 @@ export function createApp(deps = {}) {
   registerPlatformRoutes(app, ctx);
   registerShopExtrasRoutes(app, ctx);
   registerCatalogRoutes(app, ctx);
+  registerPromoRoutes(app, ctx);
 
   app.use((req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'route not found' } });

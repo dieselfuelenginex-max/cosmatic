@@ -266,7 +266,7 @@ export default function Customers() {
                       {c.name}
                     </span>
                     <span className="mt-[3px] block truncate text-xs leading-[1.5] text-muted">
-                      {[c.phone, c.email].filter(Boolean).join(' · ') || '—'}
+                      {[c.phone, c.email, c.loyalty_points ? `${t('Loyalty မှတ်')} ${c.loyalty_points}` : null].filter(Boolean).join(' · ') || '—'}
                     </span>
                     <span className="mt-1.5 flex flex-wrap gap-1.5">
                       {isNewThisMonth(c) ? (
