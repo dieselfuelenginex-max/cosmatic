@@ -12,6 +12,7 @@ import {
   IconPlus, IconStar, IconTrash, IconUpload,
 } from '../components/icons.jsx';
 import { SoldOutBadge } from '../components/catalog-ui.jsx';
+import { SetStockControl } from '../components/SetStock.jsx';
 import {
   brandName, categoryEnum, categoryName, imagesFromResponse, isPublished,
   isSoldOut, isStorageNotConfiguredError, moveImage, primaryImageUrl,
@@ -518,6 +519,20 @@ export function ShopProductItem({
             </KvRow>
           )}
         </dl>
+        {(product.variants || []).map((v, i) => v.id && (
+          <div key={`set-stock-${v.id}`}
+            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface-2/60 px-3.5 py-3">
+            <span className="min-w-0 text-[13px] font-semibold text-ink">
+              {variants[i]?.name || t('Variant')}
+              <span className="block text-xs font-medium text-muted">
+                {t('လက်ကျန်')} {variants[i]?.stock ?? 0}
+              </span>
+            </span>
+            <SetStockControl shopId={shopId} variantId={v.id}
+              current={variants[i]?.stock ?? 0} readOnly={readOnly}
+              onSaved={onChanged} label={variants[i]?.name || name} />
+          </div>
+        ))}
         <div className="mt-5 grid grid-cols-[1fr_1.5fr] gap-2.5">
           <button type="button" className={btnGhostCls}
             onClick={() => setImagesOpen(true)}>

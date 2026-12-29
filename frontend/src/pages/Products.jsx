@@ -16,6 +16,7 @@ import {
   primaryImageUrl, productDisplayName, productStock, productsFromResponse,
   variantPriceMinor,
 } from '../lib/catalog.js';
+import { SetStockControl } from '../components/SetStock.jsx';
 import { AddCentral } from './CentralCatalog.jsx';
 import { ShopProductItem, stockWords } from './ShopProductItem.jsx';
 import { DemoSeedButton } from './ShopLayout.jsx';
@@ -374,7 +375,7 @@ const MOVEMENT_TYPES = [
 ];
 
 /** Mockup screen 4 row: thumb, name/meta, − count + stepper, meter. */
-function InventoryRow({ variant, readOnly, busy, onStep }) {
+function InventoryRow({ shopId, variant, readOnly, busy, onStep, onChanged }) {
   const { t } = useI18n();
   const stock = variant.quantityOnHand;
   const words = stockWords(stock, stock <= 0, t);
@@ -425,6 +426,11 @@ function InventoryRow({ variant, readOnly, busy, onStep }) {
             ? `${words.text} — ${t('ထပ်ဖြည့်ဖို့ စဉ်းစားပါ။')}`
             : `${t('stock လုံလောက်တယ်')} — ${words.text}`}
       </p>
+      <div className="mt-2.5">
+        <SetStockControl shopId={shopId} variantId={variant.id} current={stock}
+          readOnly={readOnly} onSaved={onChanged}
+          label={`${variant.productLabel} ${variant.variantLabel}`} />
+      </div>
     </li>
   );
 }
@@ -469,7 +475,7 @@ export function Inventory() {
     run(async () => {
       try {
         await api.post(`/shops/${shopId}/variants/${variant.id}/movements`,
-          { movementType: 'adjustment', quantityDelta: delta });
+          { movementType: 'adjustment', quantityDelta: delta, reason: 'stock stepper' });
         reload();
       } finally {
         setSteppingId(null);
@@ -516,8 +522,8 @@ export function Inventory() {
           )}
           <ul className="divide-y divide-line">
             {shown.map((v) => (
-              <InventoryRow key={v.id} variant={v} readOnly={readOnly}
-                busy={busy || steppingId === v.id} onStep={step} />
+              <InventoryRow key={v.id} shopId={shopId} variant={v} readOnly={readOnly}
+                busy={busy || steppingId === v.id} onStep={step} onChanged={reload} />
             ))}
           </ul>
           <SubmitFeedback error={submitError} done={done} />
@@ -540,7 +546,10 @@ export function Inventory() {
               const delta = movementType === 'sale' ? -Math.abs(qty) : qty;
               run(async () => {
                 await api.post(`/shops/${shopId}/variants/${variantId}/movements`,
-                  { movementType, quantityDelta: delta });
+                  {
+                    movementType, quantityDelta: delta,
+                    ...(movementType === 'adjustment' ? { reason: 'manual adjustment' } : {}),
+                  });
                 setQuantity('');
                 reload();
               }, t('သိမ်းပြီးပြီ'));

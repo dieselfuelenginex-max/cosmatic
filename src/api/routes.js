@@ -7,6 +7,7 @@ import { setPrice } from '../services/pricing.js';
 import {
   applyInventoryMovement,
   getQuantityOnHand,
+  setStockQuantity,
 } from '../services/inventory.js';
 import {
   createDraftOrder,
@@ -951,6 +952,45 @@ export function registerRoutes(app, ctx) {
           quantityOnHand: result.quantityOnHand,
         });
         return created({ variantId, ...result });
+      },
+      { mutation: true },
+    ),
+  );
+
+  // Set stock to an exact counted quantity (delta computed
+  // server-side under the balance row lock; append-only movement).
+  app.post(
+    '/shops/:shopId/variants/:variantId/stock',
+    shopRoute(
+      async (client, c) => {
+        const variantId = parse(uuid, c.req.params.variantId);
+        const body = parse(
+          z.object({
+            quantity: z.number().int().min(0).max(1000000),
+            reason: z.string().max(500).optional(),
+          }),
+          c.req.body,
+        );
+        const variant = await client.query(
+          `SELECT id FROM shop_product_variants WHERE shop_id = $1 AND id = $2`,
+          [c.shopId, variantId],
+        );
+        if (variant.rows.length === 0) {
+          throw new HttpError('NOT_FOUND', 'variant not found in this shop');
+        }
+        const result = await setStockQuantity(client, {
+          shopId: c.shopId,
+          variantId,
+          quantity: body.quantity,
+          reason: body.reason ?? null,
+          createdByUserId: c.userId,
+        });
+        await audit(client, c, 'inventory.stock_set', 'shop_product_variant', variantId, {
+          previousQuantity: result.previousQuantity,
+          quantityDelta: result.quantityDelta,
+          quantityOnHand: result.quantityOnHand,
+        });
+        return { variantId, ...result };
       },
       { mutation: true },
     ),

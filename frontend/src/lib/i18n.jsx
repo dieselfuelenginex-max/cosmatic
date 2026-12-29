@@ -41,6 +41,8 @@ export const EN = {
   'stock ရှိတဲ့ ပစ္စည်း': 'In-stock products', 'stock လုံလောက်တယ်': 'Healthy',
   'stock ၁–၅ ခု': '1–5 in stock', 'stock ၅ ခု နှင့် အောက်': 'Low stock items',
   'Stock အရေအတွက် မမှန်ပါ': 'Invalid stock quantity',
+  'Stock သတ်မှတ်မယ်': 'Set stock',
+  'Stock အရေအတွက် အတိအကျ': 'Exact stock quantity',
   'လက်ကျန်': 'Stock', 'variant စုစုပေါင်း': 'Total variants',
   'ပစ္စည်း မရှိသေးပါ — နမူနာပစ္စည်းများဖြင့် စမ်းကြည့်ပါ': 'No products yet — try the sample products',
   'ရှာတွေ့တဲ့ ပစ္စည်း မရှိပါ': 'No products found',
