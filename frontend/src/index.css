@@ -93,3 +93,78 @@ p, li, dd, dt { line-height: 1.6; }
 html, body { overflow-x: clip; }
 img, video, svg { max-width: 100%; }
 input, select, textarea { min-width: 0; max-width: 100%; }
+
+/* Myanmar (lang=my) type scale — Bernard 2027-01-01: Burmese glyphs
+   render larger than Latin at the same px, so every size drops
+   ~1-2px in MM mode only; EN is unchanged. Named Tailwind sizes
+   shrink via their theme variables, arbitrary px sizes via the
+   scoped overrides below. Line-height stays generous so stacked
+   Burmese marks are never clipped. */
+:root[lang="my"] {
+  --text-xs: 0.6875rem;        /* 11px, was 12 */
+  --text-xs--line-height: 1.05rem;
+  --text-sm: 0.8125rem;        /* 13px, was 14 */
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem;      /* 15px, was 16 */
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.0625rem;        /* 17px, was 18 */
+  --text-lg--line-height: 1.55rem;
+  --text-xl: 1.1875rem;        /* 19px, was 20 */
+  --text-xl--line-height: 1.6rem;
+  --text-2xl: 1.375rem;        /* 22px, was 24 */
+  --text-2xl--line-height: 1.85rem;
+  --text-meta: 0.75rem;        /* 12px, was 13 */
+  --text-eyebrow: 0.625rem;    /* 10px, was 11 */
+}
+:root[lang="my"] body { font-size: 15px; line-height: 1.6; }
+:root[lang="my"] h1, :root[lang="my"] h2,
+:root[lang="my"] h3, :root[lang="my"] h4 { line-height: 1.45; }
+:root[lang="my"] button { line-height: 1.45; letter-spacing: 0; }
+:root[lang="my"] [class*="tracking-"] { letter-spacing: 0; }
+:root[lang="my"] ::placeholder { font-size: 0.92em; }
+
+/* Arbitrary px sizes used across pages, ~1-2px smaller in MM mode. */
+:root[lang="my"] .text-\[10\.5px\] { font-size: 10px; }
+:root[lang="my"] .text-\[11px\] { font-size: 10px; }
+:root[lang="my"] .text-\[11\.5px\] { font-size: 10.5px; }
+:root[lang="my"] .text-\[12\.5px\] { font-size: 11.5px; }
+:root[lang="my"] .text-\[13px\] { font-size: 12px; }
+:root[lang="my"] .text-\[13\.5px\] { font-size: 12.5px; }
+:root[lang="my"] .text-\[15px\] { font-size: 14px; }
+:root[lang="my"] .text-\[15\.5px\] { font-size: 14.5px; }
+:root[lang="my"] .text-\[17px\] { font-size: 15.5px; }
+:root[lang="my"] .text-\[19px\] { font-size: 17px; }
+:root[lang="my"] .text-\[21px\] { font-size: 19px; }
+:root[lang="my"] .text-\[22px\] { font-size: 20px; }
+:root[lang="my"] .text-\[23px\] { font-size: 21px; }
+:root[lang="my"] .text-\[25px\] { font-size: 22px; }
+:root[lang="my"] .text-\[26px\] { font-size: 23px; }
+:root[lang="my"] .text-\[27px\] { font-size: 24px; }
+:root[lang="my"] .text-\[28px\] { font-size: 25px; }
+:root[lang="my"] .text-\[30px\] { font-size: 27px; }
+:root[lang="my"] .text-\[36px\] { font-size: 32px; }
+@media (min-width: 640px) {
+  :root[lang="my"] .sm\:text-\[25px\] { font-size: 22px; }
+  :root[lang="my"] .sm\:text-\[26px\] { font-size: 23px; }
+  :root[lang="my"] .sm\:text-\[28px\] { font-size: 25px; }
+  :root[lang="my"] .sm\:text-\[36px\] { font-size: 32px; }
+}
+@media (min-width: 1024px) {
+  :root[lang="my"] .lg\:text-\[26px\] { font-size: 23px; }
+}
+
+/* Overflow guards (MM): long Burmese labels wrap or truncate
+   inside their card/row instead of spilling past the edge. */
+:root[lang="my"] .flex > *, :root[lang="my"] .grid > * { min-width: 0; }
+:root[lang="my"] p, :root[lang="my"] li, :root[lang="my"] dd,
+:root[lang="my"] dt, :root[lang="my"] h1, :root[lang="my"] h2,
+:root[lang="my"] h3, :root[lang="my"] h4, :root[lang="my"] label {
+  overflow-wrap: break-word;
+}
+:root[lang="my"] button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+:root[lang="my"] table { max-width: 100%; }
+:root[lang="my"] td, :root[lang="my"] th { overflow-wrap: anywhere; }
