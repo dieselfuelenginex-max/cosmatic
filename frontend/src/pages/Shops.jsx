@@ -8,7 +8,7 @@ import { CURRENCIES } from '../lib/money.js';
 import { isValidSlug, slugForName, slugify } from '../lib/slug.js';
 import { IconChevronRight, IconLogout, IconPlus, IconShield } from '../components/icons.jsx';
 import {
-  Empty, ErrorBox, Field, Loading, SubmitFeedback,
+  BrandWordmark, Empty, ErrorBox, Field, Loading, SubmitFeedback,
   btnCls, cardCls, inputCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
 import {
@@ -32,12 +32,7 @@ export default function Shops() {
       <div className="flex flex-col gap-5">
         <header>
           <div className="flex min-h-12 items-center justify-between gap-3">
-            <span className="block leading-[1.1]">
-              <span className="block text-[17px] font-extrabold tracking-[0.07em] text-primary">COSMATIC</span>
-              <span className="mt-0.5 block text-[8.5px] font-bold uppercase tracking-[0.24em] text-faint">
-                Shop Management
-              </span>
-            </span>
+            <BrandWordmark />
             <HeaderControls />
           </div>
           <h1 className="mt-5 text-[23px] font-extrabold leading-[1.25] tracking-[-0.02em] text-ink lg:text-[26px]">

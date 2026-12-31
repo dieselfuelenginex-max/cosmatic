@@ -14,7 +14,7 @@
  *      creation is gated on email_verified_at in production.
  *  - 'resend': Resend HTTP API (https://api.resend.com/emails).
  *      Requires RESEND_API_KEY. EMAIL_FROM optional; defaults to
- *      'COSMATIC <onboarding@resend.dev>' (Resend's shared test
+ *      'GLOVERA <onboarding@resend.dev>' (Resend's shared test
  *      sender — can only deliver to the account owner's own email
  *      until a domain is verified in Resend). If the key is
  *      missing, delivery stays BLOCKED with a warning (fail-closed,
@@ -37,7 +37,7 @@ import {
   verificationEmail,
 } from './email-templates.js';
 
-export const RESEND_DEFAULT_FROM = 'COSMATIC <onboarding@resend.dev>';
+export const RESEND_DEFAULT_FROM = 'GLOVERA <onboarding@resend.dev>';
 
 export function createDevMailSink({ logger = console } = {}) {
   const outbox = [];

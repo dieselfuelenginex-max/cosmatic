@@ -13,7 +13,7 @@ import {
   IconStore, IconSun, IconUser, IconUsers, IconWallet,
 } from '../components/icons.jsx';
 import {
-  Empty, ErrorBox, Loading, PlanCard, ProfileCard, SubmitFeedback, SummaryPanel,
+  BrandWordmark, Empty, ErrorBox, Loading, PlanCard, ProfileCard, SubmitFeedback, SummaryPanel,
   btnCls, cardCls, chipCls, sectionTitleCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
 
@@ -135,14 +135,7 @@ export function AmberAlert({ children, action }) {
   );
 }
 function Wordmark({ className = '' }) {
-  return (
-    <span className={`block leading-[1.1] ${className}`}>
-      <span className="block text-[17px] font-extrabold tracking-[0.07em] text-primary">COSMATIC</span>
-      <span className="mt-0.5 block text-[8.5px] font-bold uppercase tracking-[0.24em] text-faint">
-        Shop Management
-      </span>
-    </span>
-  );
+  return <BrandWordmark className={className} />;
 }
 
 export default function ShopLayout() {

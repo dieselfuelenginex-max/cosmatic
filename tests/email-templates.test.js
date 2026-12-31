@@ -14,7 +14,7 @@ function resendSvc(calls) {
     provider: 'resend',
     nodeEnv: 'production',
     resendApiKey: 're_test_key',
-    from: 'COSMATIC <noreply@glovera.app>',
+    from: 'GLOVERA <noreply@glovera.app>',
     appPublicUrl: 'https://glovera.app',
     fetchImpl: async (url, init) => {
       calls.push({ url, init });
@@ -29,9 +29,9 @@ describe('branded email templates', () => {
     const { subject, html, text } = passwordResetEmail({
       actionUrl: 'https://glovera.app/reset-password?token=abc',
     });
-    expect(subject).toBe('COSMATIC password ပြန်သတ်မှတ်ရန်');
+    expect(subject).toBe('GLOVERA password ပြန်သတ်မှတ်ရန်');
     expect(html).toContain('#1F382E');
-    expect(html).toContain('COSMATIC');
+    expect(html).toContain('GLOVERA');
     expect(html).toContain('Password ပြန်သတ်မှတ်မယ်');
     expect(html).toContain('၁ နာရီ');
     expect(html).toContain('glovera.app');
@@ -81,7 +81,7 @@ describe('branded email templates', () => {
     expect(calls).toHaveLength(3);
     const payloads = calls.map((c) => JSON.parse(c.init.body));
     for (const p of payloads) {
-      expect(p.from).toBe('COSMATIC <noreply@glovera.app>');
+      expect(p.from).toBe('GLOVERA <noreply@glovera.app>');
       expect(p.html).toContain('#1F382E');
       expect(p.text.length).toBeGreaterThan(50);
     }

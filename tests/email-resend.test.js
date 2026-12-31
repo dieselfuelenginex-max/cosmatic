@@ -50,7 +50,7 @@ describe('Resend email provider', () => {
       provider: 'resend',
       nodeEnv: 'production',
       resendApiKey: 're_test_key',
-      from: 'COSMATIC <no-reply@example.com>',
+      from: 'GLOVERA <no-reply@example.com>',
       appPublicUrl: 'https://cosmatic-web.onrender.com/',
       fetchImpl,
       logger: silent,
@@ -61,7 +61,7 @@ describe('Resend email provider', () => {
     });
     expect(result.delivered).toBe(true);
     const payload = JSON.parse(calls[0].init.body);
-    expect(payload.from).toBe('COSMATIC <no-reply@example.com>');
+    expect(payload.from).toBe('GLOVERA <no-reply@example.com>');
     expect(payload.text).toContain('/verify-email?token=v1');
   });
 

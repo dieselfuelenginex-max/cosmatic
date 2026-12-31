@@ -1,5 +1,30 @@
 import { Component, isValidElement, useCallback, useEffect, useState } from 'react';
 import { useI18n } from '../lib/i18n.jsx';
+import { GLOVERA_LOGO } from '../lib/logo.js';
+
+/** GLOVERA brand mark (approved emerald logo v7, embedded WebP). */
+export function BrandLogo({ size = 40, className = '' }) {
+  return (
+    <img src={GLOVERA_LOGO} alt="GLOVERA" width={size} height={size}
+      className={`shrink-0 rounded-[22%] object-cover ${className}`}
+      style={{ width: size, height: size }} />
+  );
+}
+
+/** Logo + GLOVERA wordmark used in headers/sidebar. */
+export function BrandWordmark({ logoSize = 40, className = '' }) {
+  return (
+    <span className={`flex items-center gap-2.5 ${className}`}>
+      <BrandLogo size={logoSize} />
+      <span className="block leading-[1.1]">
+        <span className="block text-[17px] font-extrabold tracking-[0.07em] text-primary">GLOVERA</span>
+        <span className="mt-0.5 block text-[8.5px] font-bold uppercase tracking-[0.24em] text-faint">
+          Shop Management
+        </span>
+      </span>
+    </span>
+  );
+}
 
 export function useLoad(loader, deps = []) {
   const [state, setState] = useState({ loading: true, data: null, error: null });
@@ -114,7 +139,7 @@ export function SubmitFeedback({ error, done }) {
   );
 }
 
-/** Design-system helpers (Figma: COSMATIC — Shop Management Dashboard). */
+/** Design-system helpers (Figma: GLOVERA — Shop Management Dashboard). */
 export const eyebrowCls = 'text-eyebrow font-medium uppercase tracking-[0.08em] text-muted';
 export const pageTitleCls = 'text-2xl font-semibold leading-snug tracking-tight text-ink sm:text-[28px]';
 export const sectionTitleCls = 'text-[17px] font-semibold text-ink';

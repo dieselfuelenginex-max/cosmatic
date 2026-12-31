@@ -10,7 +10,7 @@ import {
 } from '../lib/cart.js';
 import { CATEGORIES } from './Products.jsx';
 import {
-  ErrorBox, Field, Loading, SubmitFeedback,
+  BrandLogo, ErrorBox, Field, Loading, SubmitFeedback,
   btnCls, btnGhostCls, cardCls, chipCls, inputCls, useSubmit,
 } from '../components/ui.jsx';
 import {
@@ -430,8 +430,8 @@ export default function Storefront() {
             </span>
           )}
           <div className="min-w-0 flex-1">
-            <p className="text-[8.5px] font-bold uppercase leading-tight tracking-[0.24em] text-faint">
-              GLOVERA
+            <p className="flex items-center gap-1.5 text-[8.5px] font-bold uppercase leading-tight tracking-[0.24em] text-faint">
+              <BrandLogo size={16} /> GLOVERA
             </p>
             <h1 className="truncate text-[25px] font-extrabold leading-[1.15] tracking-tight text-ink">
               {shop.name}

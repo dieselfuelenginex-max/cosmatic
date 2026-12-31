@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 import { HeaderControls } from '../lib/theme.jsx';
 import { IconCheck, IconEye, IconEyeOff, IconMail } from '../components/icons.jsx';
-import { Loading, SubmitFeedback, btnCls, btnGhostCls, inputCls, useSubmit } from '../components/ui.jsx';
+import { BrandLogo, Loading, SubmitFeedback, btnCls, btnGhostCls, inputCls, useSubmit } from '../components/ui.jsx';
 
 /* Mockup v3 screen 9: 62px mark, 27px title, top labels, 54px
    inputs, hint/error beside the field, 54px primary action. */
@@ -16,10 +16,7 @@ function AuthShell({ title, subtitle, children }) {
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-6 pt-[34px] sm:justify-center sm:py-10">
       <HeaderControls corner />
       <div className="w-full rounded-card border border-transparent p-0 sm:border-line sm:bg-surface sm:p-6">
-        <span aria-hidden="true"
-          className="flex h-[62px] w-[62px] items-center justify-center rounded-[19px] bg-primary-deep text-[27px] font-extrabold tracking-[-0.02em] text-lime">
-          C
-        </span>
+        <BrandLogo size={62} className="rounded-[19px]" />
         <h1 className="mt-[22px] text-[27px] font-extrabold leading-[1.25] tracking-[-0.025em] text-ink">
           {title}
         </h1>

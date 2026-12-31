@@ -112,7 +112,7 @@ export function verifyTotp(
   return null;
 }
 
-export function otpauthUrl({ secret, account, issuer = 'COSMATIC' }) {
+export function otpauthUrl({ secret, account, issuer = 'GLOVERA' }) {
   const label = encodeURIComponent(`${issuer}:${account}`);
   const params = new URLSearchParams({
     secret,

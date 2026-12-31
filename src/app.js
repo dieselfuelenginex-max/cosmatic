@@ -13,6 +13,7 @@ import { registerPromoRoutes } from './api/promo-routes.js';
 import { sendError } from './api/http.js';
 import { createCorsMiddleware, parseCorsOrigins } from './api/cors.js';
 import { createSecurityHeaders } from './api/security-headers.js';
+import { GLOVERA_LOGO_PNG_BASE64 } from './assets/logo.js';
 
 /**
  * Express app factory.
@@ -45,6 +46,14 @@ export function createApp(deps = {}) {
   // decoded) and product-image uploads carry base64 (<=5MB
   // decoded, ~6.7MB encoded; validated in the route).
   app.use(express.json({ limit: '8mb' }));
+
+  // Brand logo for email templates / og:image (embedded PNG).
+  const logoPng = Buffer.from(GLOVERA_LOGO_PNG_BASE64, 'base64');
+  app.get('/glovera-logo.png', (req, res) => {
+    res.set('Content-Type', 'image/png');
+    res.set('Cache-Control', 'public, max-age=604800, immutable');
+    res.send(logoPng);
+  });
 
   app.get('/health', (req, res) => {
     res.json({ status: 'ok', service: 'cosmatic', slice: 'DB-01..DB-09+API' });

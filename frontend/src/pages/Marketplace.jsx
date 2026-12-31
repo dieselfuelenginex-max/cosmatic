@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useI18n, LangToggle } from '../lib/i18n.jsx';
 import { ThemeToggle } from '../lib/theme.jsx';
-import { Empty, ErrorBox, Loading, inputCls } from '../components/ui.jsx';
+import { BrandWordmark, Empty, ErrorBox, Loading, inputCls } from '../components/ui.jsx';
 
 export default function Marketplace() {
   const { t } = useI18n();
@@ -22,7 +22,7 @@ export default function Marketplace() {
     <div className="mx-auto w-full max-w-5xl space-y-5 px-4 py-6">
       <header className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-xl font-extrabold text-primary">COSMATIC</p>
+          <BrandWordmark />
           <h1 className="text-2xl font-extrabold text-ink">{t('ဆိုင်များ စာရင်း')}</h1>
           <p className="text-sm text-muted">{t('အလှကုန်ဆိုင်များ ရှာပြီး ဝယ်ယူပါ')}</p>
         </div>
