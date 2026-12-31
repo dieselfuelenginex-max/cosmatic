@@ -71,10 +71,11 @@ async function orderRow(orderId) {
 beforeAll(async () => {
   db = new PGlite();
   await applyMigrations(db, [
-    ...ALL_MIGRATIONS,
+    ...ALL_MIGRATIONS.filter((f) => f !== '0023_full_payment_cod.sql'),
     '0015_hardening.sql',
     '0016_members_platform.sql',
     '0017_catalog_images_visibility.sql',
+    '0023_full_payment_cod.sql',
   ]);
   pool = pglitePool(db);
   app = createApp({ pool });
@@ -87,6 +88,10 @@ beforeAll(async () => {
     .send({ name: 'Hardening Glow', slug: SLUG, currencyCode: 'MMK' })
     .expect(201);
   shopId = shop.body.shop.id;
+  await request(app).put(`/shops/${shopId}/payment-methods`).set(owner.headers)
+    .send({ paymentMethods: [{ method: 'cod', enabled: true },
+      { method: 'kbzpay', enabled: true, accountHolderName: 'Test', accountNumber: '09123456789' },
+      { method: 'wavepay', enabled: true, accountHolderName: 'Test', accountNumber: '09123456789' }] }).expect(200);
   await db.query(
     `INSERT INTO shop_members (shop_id, user_id, role, status, joined_at)
      VALUES ($1, $2, 'MANAGER', 'active', now())`,
@@ -279,7 +284,7 @@ describe('subscription policy for public orders', () => {
 describe('reservation expiry release', () => {
   it('releases expired transfer + COD once, restores stock, idempotent', async () => {
     const transfer = await publicOrder(
-      orderBody({ paymentMethod: 'wavepay', paymentSlip: PNG_SLIP }),
+      orderBody({ paymentMethod: 'wavepay', paymentSlip: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB' }),
     ).expect(201);
     const cod = await publicOrder(orderBody()).expect(201);
     const stockAfterOrders = await quantity(serumVariant);

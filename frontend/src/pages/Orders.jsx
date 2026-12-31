@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { api, createAttemptKeyTracker, newIdempotencyKey } from '../lib/api.js';
-import { formatMinor, parseMajorToMinor } from '../lib/money.js';
+import { formatMinor, minorToMajorInput, parseMajorToMinor } from '../lib/money.js';
+import {
+  claimFromOrder, normalizePaymentHistory, paymentActionPath,
+} from '../lib/payment-methods.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { SegTabs, productName, variantName } from './Products.jsx';
 import {
@@ -16,7 +19,7 @@ import {
 
 export const PAYMENT_METHODS = [
   ['cash', 'ငွေသား'], ['kbzpay', 'KBZPay'], ['wavepay', 'WavePay'],
-  ['cb_pay', 'CB Pay'], ['bank_transfer', 'Bank transfer'], ['other', 'အခြား'],
+  ['cb_pay', 'CB Pay'], ['bank_transfer', 'ဘဏ်ငွေလွှဲ'], ['other', 'အခြား'],
 ];
 // Fulfillment status and payment_status are separate axes and are
 // always labelled separately. COD is never "slip verification":
@@ -164,7 +167,7 @@ export function OrderProgress({ status }) {
 }
 
 /** Mockup .slip box: slip state in words + View (opens the detail). */
-function SlipBox({ order, shopId, currency }) {
+function SlipBox({ order, shopId, currency, claim }) {
   const { t } = useI18n();
   const method = PAYMENT_METHOD_LABEL[order.payment_method]
     ? t(PAYMENT_METHOD_LABEL[order.payment_method]) : order.payment_method;
@@ -181,16 +184,22 @@ function SlipBox({ order, shopId, currency }) {
       </div>
     );
   }
-  if (!order.has_payment_slip && !order.payment_slip_url) return null;
+  if (!order.has_payment_slip && !order.payment_slip_url && !claim) return null;
   return (
     <div className="mt-[13px] flex items-center gap-[11px] rounded-control border border-primary-soft bg-primary-soft/50 py-[9px] pl-[13px] pr-[9px] text-[12.5px] text-primary">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[9px] bg-primary-soft text-brand">
         <IconImage className="h-[19px] w-[19px]" />
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-[13px]">{method} {t('slip ပါလာတယ်')}</b>
+        <b className="block text-[13px]">
+          {method} {order.has_payment_slip || order.payment_slip_url
+            ? t('slip ပါလာတယ်') : t('ဝယ်သူ တင်ပြထားတဲ့ ငွေလွှဲ')}
+        </b>
         <span className="text-muted">
-          {formatMinor(order.total_minor, currency)} · {t('စစ်ဆေးရန်')}
+          {claim?.claimedAmountMinor != null
+            ? formatMinor(claim.claimedAmountMinor, currency)
+            : formatMinor(order.total_minor, currency)} · {t('စစ်ဆေးရန်')}
+          {claim?.transactionReference && ` · ${claim.transactionReference}`}
         </span>
       </span>
       <Link to={`/shops/${shopId}/orders/${order.id}`}
@@ -201,12 +210,134 @@ function SlipBox({ order, shopId, currency }) {
   );
 }
 
-function OrderCard({ order: o, shopId, shop, readOnly, busy, onPatch }) {
+const CLAIM_STATUS_MY = {
+  pending: 'ငွေလွှဲ စစ်ဆေးဆဲ', submitted: 'ငွေလွှဲ စစ်ဆေးဆဲ',
+  pending_verification: 'ငွေလွှဲ စစ်ဆေးဆဲ',
+  verified: 'အတည်ပြုပြီး', approved: 'အတည်ပြုပြီး',
+  rejected: 'ငြင်းပယ်ပြီး',
+};
+const claimStatusLabel = (t, status) => (CLAIM_STATUS_MY[status]
+  ? t(CLAIM_STATUS_MY[status]) : status);
+const isPendingClaim = (claim, orderStatus) => Boolean(claim)
+  && (['pending', 'submitted', 'pending_verification'].includes(claim.status)
+    || (!claim.status && orderStatus === 'pending_verification'));
+
+/** Customer transfer claim, as shown in the queue and the detail. */
+function ClaimSummary({ claim, currency, compact = false }) {
+  const { t, lang } = useI18n();
+  if (!claim) return null;
+  const rows = [
+    [t('တင်ပြထားတဲ့ ပမာဏ'),
+      claim.claimedAmountMinor !== null
+        ? formatMinor(claim.claimedAmountMinor, currency) : null],
+    [t('ငွေလွှဲသူ အမည်'), claim.senderName],
+    [t('ငွေလွှဲ အကိုးအကား (transaction ID)'), claim.transactionReference],
+    [t('ငွေလွှဲတဲ့ အချိန်'),
+      claim.transferredAt ? whenLabel(claim.transferredAt, t, lang) : null],
+    [t('အခြေအနေ'), claim.status ? claimStatusLabel(t, claim.status) : null],
+    [t('ငြင်းပယ်ရသည့် အကြောင်းရင်း'), claim.reason],
+  ].filter(([, value]) => value);
+  if (!rows.length) return null;
+  return (
+    <div className={compact
+      ? 'mt-[13px] rounded-control border border-primary-soft bg-primary-soft/50 px-[13px] py-2.5 text-[12.5px]'
+      : 'text-sm'}>
+      {!compact && (
+        <p className="mb-1 font-bold text-ink">{t('ဝယ်သူ တင်ပြထားတဲ့ ငွေလွှဲ')}</p>
+      )}
+      <dl className="space-y-1">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex items-baseline justify-between gap-3">
+            <dt className="shrink-0 text-muted">{label}</dt>
+            <dd className="min-w-0 break-words text-right font-semibold tabular-nums text-ink">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {claim.requestResubmission && (
+        <p className="mt-1.5 font-semibold text-warning">
+          {t('ပြန်တင်ရန် တောင်းထားတယ်')}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function PaymentHistorySection({ history, loadError, loading, currency }) {
+  const { t, lang } = useI18n();
+  const groups = [
+    ['တင်ပြမှုများ', history?.claims || []],
+    ['ငွေပေးချေမှုများ', history?.payments || []],
+    ['ခွဲဝေမှုများ', history?.allocations || []],
+    ['ငွေပြန်အမ်းမှုများ', history?.refunds || []],
+  ];
+  const hasAny = groups.some(([, rows]) => rows.length > 0);
+  const methodLabel = (method) => (method
+    ? (PAYMENT_METHOD_LABEL[method] ? t(PAYMENT_METHOD_LABEL[method]) : method)
+    : null);
+  return (
+    <section className={cardCls}>
+      <div className="mb-3">
+        <SectionHeading icon={<IconWallet className="h-[18px] w-[18px]" />}>
+          {t('ငွေပေးချေမှု မှတ်တမ်း')}
+        </SectionHeading>
+      </div>
+      {loading && <p role="status" className="text-sm text-muted">{t('ခဏစောင့်ပါ…')}</p>}
+      {!loading && loadError && (
+        <p role="alert" className="rounded-control bg-warning-soft px-3 py-2 text-sm text-warning">
+          {t('ငွေပေးချေမှု မှတ်တမ်း ဖတ်မရပါ')}
+        </p>
+      )}
+      {!loading && !loadError && !hasAny && (
+        <p className="text-sm text-muted">{t('ငွေပေးချေမှု မှတ်တမ်း မရှိသေးပါ')}</p>
+      )}
+      {!loading && groups.map(([labelKey, rows]) => (rows.length ? (
+        <div key={labelKey} className="mt-3 first:mt-0">
+          <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.13em] text-faint">
+            {t(labelKey)}
+          </p>
+          <ul className="divide-y divide-line">
+            {rows.map((row, i) => (
+              <li key={row.id ?? i}
+                className="flex items-baseline justify-between gap-3 py-2.5 text-[13px]">
+                <span className="min-w-0 text-muted">
+                  {[methodLabel(row.method),
+                    row.status ? claimStatusLabel(t, row.status) : null,
+                    row.transactionReference, row.senderName,
+                    row.reason || row.note,
+                    (row.transferredAt || row.createdAt)
+                      ? whenLabel(row.transferredAt || row.createdAt, t, lang) : null]
+                    .filter(Boolean).join(' · ') || '—'}
+                  {row.requestResubmission && (
+                    <span className="block font-semibold text-warning">
+                      {t('ပြန်တင်ရန် တောင်းထားတယ်')}
+                    </span>
+                  )}
+                </span>
+                <b className="shrink-0 font-bold tabular-nums text-ink">
+                  {row.amountMinor !== null
+                    ? formatMinor(row.amountMinor, currency) : '—'}
+                </b>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null))}
+    </section>
+  );
+}
+
+function OrderCard({
+  order: o, shopId, shop, readOnly, busy, onPatch,
+  onVerifyPayment, onRejectPayment, onCollectCod,
+}) {
   const { t, lang } = useI18n();
   const statusLabel = useStatusLabel();
   const paymentLabel = usePaymentLabel();
   const currency = o.currency_code || shop.currency_code;
   const remaining = o.total_minor - (o.net_paid_minor || 0);
+  const claim = claimFromOrder(o);
   const methodLabel = o.payment_method
     ? (PAYMENT_METHOD_LABEL[o.payment_method]
       ? t(PAYMENT_METHOD_LABEL[o.payment_method]) : o.payment_method)
@@ -264,7 +395,10 @@ function OrderCard({ order: o, shopId, shop, readOnly, busy, onPatch }) {
           </p>
         )}
       </div>
-      <SlipBox order={o} shopId={shopId} currency={currency} />
+      <SlipBox order={o} shopId={shopId} currency={currency} claim={claim} />
+      {o.payment_method !== 'cod' && claim && (
+        <ClaimSummary claim={claim} currency={currency} compact />
+      )}
       <div className="mt-3.5 flex items-baseline justify-between gap-3">
         <span className="text-[12.5px] text-muted">
           {remaining > 0 && remaining !== o.total_minor
@@ -275,7 +409,31 @@ function OrderCard({ order: o, shopId, shop, readOnly, busy, onPatch }) {
           {formatMinor(o.total_minor, currency)}
         </span>
       </div>
-      {o.status === 'pending_verification' ? (
+      {o.status === 'pending_verification' && o.payment_method !== 'cod' ? (
+        <>
+          <div className="mt-[13px] grid grid-cols-[1fr_1.6fr] gap-2.5">
+            <button type="button" className={dangerBtn} disabled={busy || readOnly}
+              onClick={() => onRejectPayment(o, claim)}>
+              {t('ငွေလွှဲ ငြင်းပယ်မယ်')}
+            </button>
+            {claim?.claimedAmountMinor != null && claim.claimedAmountMinor > remaining ? (
+              <Link to={`/shops/${shopId}/orders/${o.id}`} className={btnCls}>
+                {t('စစ်ဆေးရန် ဖွင့်မယ်')}
+              </Link>
+            ) : (
+              <button type="button" className={btnCls} disabled={busy || readOnly}
+                onClick={() => onVerifyPayment(o, claim)}>
+                {t('ငွေလွှဲ အတည်ပြုမယ်')}
+              </button>
+            )}
+          </div>
+          <Link to={`/shops/${shopId}/orders/${o.id}`}
+            className={`${btnGhostCls} mt-2.5 w-full`}>
+            {t('စစ်ဆေးရန် ဖွင့်မယ်')}
+            <IconChevronRight className="h-4 w-4" />
+          </Link>
+        </>
+      ) : o.status === 'pending_verification' ? (
         <div className="mt-[13px] grid grid-cols-[1fr_1.6fr] gap-2.5">
           <button type="button" className={dangerBtn} disabled={busy || readOnly}
             onClick={() => onPatch(o, 'cancelled')}>
@@ -283,19 +441,28 @@ function OrderCard({ order: o, shopId, shop, readOnly, busy, onPatch }) {
           </button>
           <button type="button" className={btnCls} disabled={busy || readOnly}
             onClick={() => onPatch(o, 'confirmed')}>
-            {o.payment_method === 'cod' ? t('အော်ဒါ အတည်ပြုမယ်') : t('ငွေလွှဲ အတည်ပြုမယ်')}
+            {t('အော်ဒါ အတည်ပြုမယ်')}
           </button>
         </div>
       ) : o.status === 'confirmed' || o.status === 'delivering' ? (
-        <div className="mt-[13px] grid grid-cols-[1fr_1.6fr] gap-2.5">
-          <Link to={`/shops/${shopId}/orders/${o.id}`} className={btnGhostCls}>
-            {t('အသေးစိတ်')}
-          </Link>
-          <button type="button" className={btnCls} disabled={busy || readOnly}
-            onClick={() => onPatch(o, o.status === 'confirmed' ? 'delivering' : 'completed')}>
-            {o.status === 'confirmed' ? t('ပို့ဆောင်ဆဲ အဖြစ် မှတ်မယ်') : t('ပြီးဆုံးအောင် လုပ်မယ်')}
-          </button>
-        </div>
+        <>
+          <div className="mt-[13px] grid grid-cols-[1fr_1.6fr] gap-2.5">
+            <Link to={`/shops/${shopId}/orders/${o.id}`} className={btnGhostCls}>
+              {t('အသေးစိတ်')}
+            </Link>
+            <button type="button" className={btnCls} disabled={busy || readOnly}
+              onClick={() => onPatch(o, o.status === 'confirmed' ? 'delivering' : 'completed')}>
+              {o.status === 'confirmed' ? t('ပို့ဆောင်ဆဲ အဖြစ် မှတ်မယ်') : t('ပြီးဆုံးအောင် လုပ်မယ်')}
+            </button>
+          </div>
+          {o.payment_method === 'cod' && remaining > 0 && (
+            <button type="button" className={`${btnGhostCls} mt-2.5 w-full`}
+              disabled={busy || readOnly} onClick={() => onCollectCod(o)}>
+              <IconMoney className="h-4 w-4" />
+              {t('COD ငွေ ကောက်ခံမယ်')} · {formatMinor(remaining, currency)}
+            </button>
+          )}
+        </>
       ) : (
         <Link to={`/shops/${shopId}/orders/${o.id}`}
           className={`${btnGhostCls} mt-[13px] w-full`}>
@@ -371,6 +538,37 @@ function OrderList({ shopId, shop, readOnly, counts }) {
     }, t('ပြီးပြီ'));
   }
 
+  // Payment verification queue actions (detail has the full forms;
+  // overpayment claims are routed there for a resolution choice).
+  function verifyPayment(order, claim) {
+    const remainingMinor = order.total_minor - (order.net_paid_minor || 0);
+    run(async () => {
+      await api.post(paymentActionPath(shopId, order.id, 'verify'), {
+        verifiedAmountMinor: claim?.claimedAmountMinor ?? remainingMinor,
+        note: null, overpaymentResolution: null,
+      });
+      reload();
+    }, t('ငွေလွှဲ အတည်ပြုပြီးပြီ'));
+  }
+  function rejectPayment(order) {
+    const reason = window.prompt(t('ငြင်းပယ်ရသည့် အကြောင်းရင်း'));
+    if (!reason?.trim()) return;
+    const requestResubmission = window.confirm(t('ဝယ်သူကို ပြန်တင်ခိုင်းမယ်'));
+    run(async () => {
+      await api.post(paymentActionPath(shopId, order.id, 'reject'),
+        { reason: reason.trim(), requestResubmission });
+      reload();
+    }, t('ငွေလွှဲ ငြင်းပယ်ပြီးပြီ'));
+  }
+  function collectCod(order) {
+    const collectedAmountMinor = order.total_minor - (order.net_paid_minor || 0);
+    run(async () => {
+      await api.post(paymentActionPath(shopId, order.id, 'collect-cod'),
+        { collectedAmountMinor });
+      reload();
+    }, t('COD ငွေ ကောက်ခံပြီးပြီ'));
+  }
+
   const visible = orders.filter((o) =>
     `${o.order_number} ${o.customer_name || ''} ${o.customer_phone || ''} ${o.payment_method || ''}`
       .toLowerCase().includes(search.trim().toLowerCase()));
@@ -402,7 +600,9 @@ function OrderList({ shopId, shop, readOnly, counts }) {
           <div className="space-y-3">
             {visible.map((o) => (
               <OrderCard key={o.id} order={o} shopId={shopId} shop={shop}
-                readOnly={readOnly} busy={busy} onPatch={patchOrder} />
+                readOnly={readOnly} busy={busy} onPatch={patchOrder}
+                onVerifyPayment={verifyPayment} onRejectPayment={rejectPayment}
+                onCollectCod={collectCod} />
             ))}
           </div>
           {orders.length < total && (
@@ -576,7 +776,39 @@ export function OrderDetail() {
   const [refundAmount, setRefundAmount] = useState('');
   const [refundReason, setRefundReason] = useState('');
   const [showSlip, setShowSlip] = useState(false);
+  // Payment claim + history (separate endpoint; a failure there must
+  // not break the order detail, so it is captured, not thrown).
+  const paymentLoad = useLoad(
+    () => api.get(`/shops/${shopId}/orders/${orderId}/payment`)
+      .then((res) => ({ res, loadError: null }))
+      .catch((err) => ({ res: null, loadError: err })),
+    [shopId, orderId]);
+  const [verifyAmount, setVerifyAmount] = useState('');
+  const [verifyTouched, setVerifyTouched] = useState(false);
+  const [verifyNote, setVerifyNote] = useState('');
+  const [overpaymentResolution, setOverpaymentResolution] = useState('refund');
+  const [rejectReason, setRejectReason] = useState('');
+  const [requestResubmission, setRequestResubmission] = useState(true);
+  const [collectAmount, setCollectAmount] = useState('');
+  const [collectTouched, setCollectTouched] = useState(false);
   const cur = shop.currency_code;
+
+  // Prefill verify/collect amounts from the claim / amount still due
+  // until the owner edits them.
+  useEffect(() => {
+    if (!data?.order) return;
+    const history = normalizePaymentHistory(paymentLoad.data?.res);
+    const claim = history.claim || claimFromOrder(data.order);
+    const netPaid = data.payment?.netPaidMinor ?? data.order.net_paid_minor ?? 0;
+    const remainingMinor = Math.max(0, data.order.total_minor - netPaid);
+    if (!verifyTouched) {
+      setVerifyAmount(minorToMajorInput(
+        claim?.claimedAmountMinor ?? remainingMinor, cur));
+    }
+    if (!collectTouched) {
+      setCollectAmount(minorToMajorInput(remainingMinor, cur));
+    }
+  }, [data, paymentLoad.data, cur, verifyTouched, collectTouched]);
 
   if (loading) return <Loading />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;
@@ -587,7 +819,21 @@ export function OrderDetail() {
   const shippingAddress = order.shipping_address ?? data.shipping_address;
   const customerNote = order.customer_note ?? data.customer_note;
   const paymentMethod = order.payment_method ?? data.payment_method;
-  const paymentSlipUrl = order.payment_slip_url ?? data.payment_slip_url;
+  const paymentHistory = normalizePaymentHistory(paymentLoad.data?.res);
+  const claim = paymentHistory.claim || claimFromOrder(order);
+  const paymentSlipUrl = order.payment_slip_url ?? data.payment_slip_url
+    ?? claim?.slipUrl;
+  const netPaidMinor = payment.netPaidMinor ?? order.net_paid_minor ?? 0;
+  const remainingMinor = Math.max(0, order.total_minor - netPaidMinor);
+  const isTransfer = Boolean(paymentMethod) && paymentMethod !== 'cod';
+  // Legacy slip orders may have no claim row yet — still verifiable.
+  const pendingClaim = isTransfer
+    && (order.status === 'pending_verification' || isPendingClaim(claim, order.status))
+    && order.status !== 'cancelled' && order.status !== 'completed';
+  const verifiedMinor = parseMajorToMinor(verifyAmount, cur);
+  const isOverpayment = verifiedMinor !== null && verifiedMinor > remainingMinor;
+  const canCollectCod = paymentMethod === 'cod' && remainingMinor > 0
+    && ['confirmed', 'delivering', 'completed'].includes(order.status);
   const hasCustomerInfo = Boolean(
     customerName || customerPhone || shippingAddress || customerNote || paymentMethod);
 
@@ -606,6 +852,47 @@ export function OrderDetail() {
     const reason = window.prompt(t('ပယ်ဖျက်ရသည့် အကြောင်းရင်း (မထည့်လည်းရ)'));
     if (reason === null) return; // prompt dismissed
     patchStatus('cancelled', reason.trim() || undefined);
+  };
+
+  const reloadAll = () => { reload(); paymentLoad.reload(); };
+  const verifyPayment = () => {
+    if (!verifiedMinor || verifiedMinor <= 0) {
+      run(async () => { throw new Error(t('အတည်ပြုမည့် ပမာဏ မှန်မှန် ထည့်ပါ')); });
+      return;
+    }
+    run(async () => {
+      await api.post(paymentActionPath(shopId, orderId, 'verify'), {
+        verifiedAmountMinor: verifiedMinor,
+        note: verifyNote.trim() || null,
+        overpaymentResolution: isOverpayment ? overpaymentResolution : null,
+      });
+      setVerifyNote('');
+      reloadAll();
+    }, t('ငွေလွှဲ အတည်ပြုပြီးပြီ'));
+  };
+  const rejectPayment = () => {
+    if (!rejectReason.trim()) {
+      run(async () => { throw new Error(t('ငြင်းပယ်ရသည့် အကြောင်းရင်း ထည့်ပါ')); });
+      return;
+    }
+    run(async () => {
+      await api.post(paymentActionPath(shopId, orderId, 'reject'),
+        { reason: rejectReason.trim(), requestResubmission });
+      setRejectReason('');
+      reloadAll();
+    }, t('ငွေလွှဲ ငြင်းပယ်ပြီးပြီ'));
+  };
+  const collectCod = () => {
+    const collectedAmountMinor = parseMajorToMinor(collectAmount, cur);
+    if (!collectedAmountMinor || collectedAmountMinor <= 0) {
+      run(async () => { throw new Error(t('ကောက်ခံမည့် ပမာဏ မှန်မှန် ထည့်ပါ')); });
+      return;
+    }
+    run(async () => {
+      await api.post(paymentActionPath(shopId, orderId, 'collect-cod'),
+        { collectedAmountMinor });
+      reloadAll();
+    }, t('COD ငွေ ကောက်ခံပြီးပြီ'));
   };
 
   const paymentMethodOptions = PAYMENT_METHODS.map(([v, label]) => (
@@ -771,8 +1058,131 @@ export function OrderDetail() {
         </div>
       )}
 
+      {isTransfer && (claim || order.status === 'pending_verification') && (
+        <section className={cardCls}>
+          <div className="mb-3">
+            <SectionHeading icon={<IconWallet className="h-[18px] w-[18px]" />}>
+              {t('ငွေလွှဲ စစ်ဆေးမှု')}
+            </SectionHeading>
+          </div>
+          {claim
+            ? <ClaimSummary claim={claim} currency={cur} />
+            : (
+              <p className="text-sm text-muted">
+                {t('ငွေပေးချေမှု မှတ်တမ်း မရှိသေးပါ')}
+              </p>
+            )}
+          <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-line pt-3 text-sm">
+            <span className="text-muted">{t('ပေးချေရမည့် ကျန်ငွေ')}</span>
+            <b className="font-extrabold tabular-nums text-ink">
+              {formatMinor(remainingMinor, cur)}
+            </b>
+          </div>
+          {pendingClaim && (
+            <div className="mt-4 space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label={`${t('အတည်ပြုမည့် ပမာဏ')} (${cur})`}>
+                  <input className={inputCls} inputMode="decimal" required
+                    value={verifyAmount} disabled={readOnly}
+                    onChange={(e) => { setVerifyAmount(e.target.value); setVerifyTouched(true); }} />
+                </Field>
+                <Field label={t('မှတ်ချက် (မထည့်လည်းရ)')}>
+                  <input className={inputCls} value={verifyNote} disabled={readOnly}
+                    onChange={(e) => setVerifyNote(e.target.value)} />
+                </Field>
+              </div>
+              {isOverpayment && (
+                <div className="rounded-control border border-warning-soft bg-warning-soft/60 px-4 py-3.5">
+                  <p className="text-sm font-bold text-warning">
+                    {t('ပိုလွှဲထားတဲ့ ငွေ')}: {formatMinor(verifiedMinor - remainingMinor, cur)}
+                  </p>
+                  <div className="mt-2.5">
+                    <Field label={t('ပိုငွေကို ဘယ်လို လုပ်မလဲ')}>
+                      <select className={inputCls} value={overpaymentResolution}
+                        disabled={readOnly}
+                        onChange={(e) => setOverpaymentResolution(e.target.value)}>
+                        <option value="refund">{t('ပိုငွေ ပြန်အမ်းမယ်')}</option>
+                        <option value="store_credit">{t('ပိုငွေကို ဆိုင်ခရက်ဒစ် အဖြစ် ထားမယ်')}</option>
+                        <option value="apply_to_order">{t('ပိုငွေကို အော်ဒါမှာ ထည့်သွင်းမယ်')}</option>
+                      </select>
+                    </Field>
+                  </div>
+                </div>
+              )}
+              {verifiedMinor !== null && verifiedMinor > 0
+                && verifiedMinor < remainingMinor && (
+                <p className="text-sm font-semibold text-warning">
+                  {t('တစ်စိတ်တစ်ပိုင်းသာ အတည်ပြုဖြစ်မယ် — ကျန်ငွေ ရှိနေပါမယ်')}
+                </p>
+              )}
+              <button type="button" className={`${btnCls} w-full sm:w-auto`}
+                disabled={busy || readOnly} onClick={verifyPayment}>
+                <IconCheck className="h-4 w-4" />
+                {t('ငွေလွှဲ အတည်ပြုမယ်')}
+              </button>
+              <div className="space-y-3 border-t border-line pt-4">
+                <Field label={t('ငြင်းပယ်ရသည့် အကြောင်းရင်း')}>
+                  <input className={inputCls} required maxLength={500}
+                    value={rejectReason} disabled={readOnly}
+                    onChange={(e) => setRejectReason(e.target.value)} />
+                </Field>
+                <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-ink">
+                  <input type="checkbox" className="h-5 w-5 shrink-0"
+                    checked={requestResubmission} disabled={readOnly}
+                    onChange={(e) => setRequestResubmission(e.target.checked)} />
+                  {t('ဝယ်သူကို ပြန်တင်ခိုင်းမယ်')}
+                </label>
+                <button type="button" className={dangerBtn}
+                  disabled={busy || readOnly} onClick={rejectPayment}>
+                  <IconX className="h-4 w-4" />
+                  {t('ငွေလွှဲ ငြင်းပယ်မယ်')}
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {canCollectCod && (
+        <section className={cardCls}>
+          <div className="mb-3">
+            <SectionHeading icon={<IconMoney className="h-[18px] w-[18px]" />}>
+              {t('COD ငွေ ကောက်ခံမယ်')}
+            </SectionHeading>
+          </div>
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="text-muted">{t('ပေးချေရမည့် ကျန်ငွေ')}</span>
+            <b className="font-extrabold tabular-nums text-ink">
+              {formatMinor(remainingMinor, cur)}
+            </b>
+          </div>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <Field label={`${t('ကောက်ခံမည့် ပမာဏ')} (${cur})`}>
+              <input className={inputCls} inputMode="decimal" required
+                value={collectAmount} disabled={readOnly}
+                onChange={(e) => { setCollectAmount(e.target.value); setCollectTouched(true); }} />
+            </Field>
+            <div className="flex items-end">
+              <button type="button" className={`${btnGhostCls} w-full sm:w-auto`}
+                disabled={readOnly}
+                onClick={() => {
+                  setCollectAmount(minorToMajorInput(remainingMinor, cur));
+                  setCollectTouched(true);
+                }}>
+                {t('အပြည့်အဝ ကောက်ခံမယ်')} · {formatMinor(remainingMinor, cur)}
+              </button>
+            </div>
+          </div>
+          <button type="button" className={`${btnCls} mt-4 w-full sm:w-auto`}
+            disabled={busy || readOnly} onClick={collectCod}>
+            <IconMoney className="h-4 w-4" />
+            {t('COD ငွေ ကောက်ခံမယ်')}
+          </button>
+        </section>
+      )}
+
       {/* Decision row: Reject outweighs nothing, Confirm wins the eye. */}
-      {order.status === 'pending_verification' && (
+      {order.status === 'pending_verification' && paymentMethod === 'cod' && (
         <div className="grid grid-cols-[1fr_1.6fr] gap-2.5">
           <button type="button" className={dangerBtn} disabled={busy || readOnly}
             onClick={cancelWithReason}>
@@ -780,9 +1190,15 @@ export function OrderDetail() {
           </button>
           <button type="button" className={btnCls} disabled={busy || readOnly}
             onClick={() => patchStatus('confirmed')}>
-            {paymentMethod === 'cod' ? t('အော်ဒါ အတည်ပြုမယ်') : t('ငွေလွှဲ အတည်ပြုမယ်')}
+            {t('အော်ဒါ အတည်ပြုမယ်')}
           </button>
         </div>
+      )}
+      {order.status === 'pending_verification' && paymentMethod !== 'cod' && (
+        <button type="button" className={`${dangerBtn} w-full sm:w-auto`}
+          disabled={busy || readOnly} onClick={cancelWithReason}>
+          {t('ပယ်ဖျက်မယ်')}
+        </button>
       )}
       {order.status === 'draft' && (
         <div className="grid grid-cols-[1fr_1.6fr] gap-2.5">
@@ -845,6 +1261,10 @@ export function OrderDetail() {
           </div>
         </div>
       )}
+
+      <PaymentHistorySection history={paymentHistory}
+        loadError={paymentLoad.data?.loadError || null}
+        loading={paymentLoad.loading} currency={cur} />
 
       <section className={cardCls}>
         <div className="mb-3">

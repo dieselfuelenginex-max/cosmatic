@@ -33,6 +33,7 @@ const ALL_MIGRATIONS = [
   '0019_migration_ledger.sql',
   '0020_user_phone.sql', '0021_shop_branding.sql',
   '0022_competitor_features.sql',
+  '0023_full_payment_cod.sql',
 ];
 const SLICE12 = ALL_MIGRATIONS.slice(0, 8);
 const SLICE3 = ALL_MIGRATIONS.slice(8);
@@ -79,18 +80,18 @@ async function asApp(db, context, fn) {
 }
 
 describe('DB-09 clean install', () => {
-  it('fresh database + all migrations = exactly 47 tables (46 app + migration ledger), RLS forced on all', async () => {
+  it('fresh database + all migrations = exactly 49 tables (48 app + migration ledger), RLS forced on all', async () => {
     const db = new PGlite();
     await applyMigrations(db, ALL_MIGRATIONS);
     const tables = await tableNames(db);
-    expect(tables).toHaveLength(47);
+    expect(tables).toHaveLength(49);
     const { rows } = await db.query(
       `SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
          FROM pg_class c
          JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = 'public' AND c.relkind = 'r'`,
     );
-    expect(rows).toHaveLength(47);
+    expect(rows).toHaveLength(49);
     for (const row of rows) {
       expect(row.relrowsecurity, row.relname).toBe(true);
       expect(row.relforcerowsecurity, row.relname).toBe(true);
@@ -120,7 +121,7 @@ describe('DB-09 upgrade path', () => {
                 100000, 0, 100000, '${USER_A}');
     `);
     await applyMigrations(db, SLICE3);
-    expect(await tableNames(db)).toHaveLength(47);
+    expect(await tableNames(db)).toHaveLength(49);
     const { rows } = await db.query(
       `SELECT (SELECT count(*)::int FROM shops) AS shops,
               (SELECT count(*)::int FROM products) AS products,
@@ -237,6 +238,10 @@ describe('DB-09 tenant isolation sweep', () => {
         VALUES ('${SHOP_A}', 'SWEEP10', 'percent', 10);
       INSERT INTO loyalty_ledger (shop_id, customer_id, kind, delta)
         SELECT '${SHOP_A}', id, 'adjust', 5 FROM customers WHERE shop_id='${SHOP_A}' LIMIT 1;
+      INSERT INTO shop_payment_methods (shop_id, method, is_enabled)
+        VALUES ('${SHOP_A}', 'cod', true);
+      INSERT INTO order_payment_claims (shop_id, order_id, method, status, currency_code)
+        VALUES ('${SHOP_A}', '88888888-8888-8888-8888-888888888888', 'cod', 'pending_collection', 'MMK');
       INSERT INTO shop_product_images (shop_id, shop_product_id, url)
         VALUES ('${SHOP_A}', 'dddddddd-dddd-dddd-dddd-dddddddddddd',
                 'https://example.com/sweep.jpg');

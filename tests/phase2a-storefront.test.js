@@ -25,6 +25,7 @@ const MIGRATIONS = [
   '0015_hardening.sql',
   '0016_members_platform.sql',
   '0017_catalog_images_visibility.sql',
+  '0023_full_payment_cod.sql',
 ];
 
 let db;
@@ -88,6 +89,9 @@ beforeAll(async () => {
     .send({ name: 'Moon Glow', slug: SLUG, currencyCode: 'MMK' })
     .expect(201);
   shopId = shop.body.shop.id;
+  // COD is opt-in for new shops (0023): owner enables it.
+  await request(app).put(`/shops/${shopId}/payment-methods`).set(OWNER)
+    .send({ paymentMethods: [{ method: 'cod', enabled: true }] }).expect(200);
 
   const serum = await request(app)
     .post(`/shops/${shopId}/products`)

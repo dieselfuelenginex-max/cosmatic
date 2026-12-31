@@ -28,5 +28,6 @@
 | 20 | `0020_user_phone.sql` | 418 | `ee4c2e9e5a9b3d949c0bb7fa8f937b836dcb2d555f7ee53026c3830d217c1381` |
 | 21 | `0021_shop_branding.sql` | 1702 | `995e2d8145ced6c87351e1aec12c9383182575738339c4a40625c8afd17a7117` |
 | 22 | `0022_competitor_features.sql` | 5224 | `b734a9f270dc4d71742ff4b1431e113150b8083dcae6d294787b332663e01512` |
+| 23 | `0023_full_payment_cod.sql` | 8267 | `8bb3f9c37bb9d0a58844497352bdcfc4231eaab3dc8cf69b17d800e2a80478dd` |
 
-Total: 22 migrations.
+Total: 23 migrations.

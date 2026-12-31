@@ -34,6 +34,7 @@ const MIGRATIONS = [
   '0015_hardening.sql',
   '0016_members_platform.sql',
   '0017_catalog_images_visibility.sql',
+  '0023_full_payment_cod.sql',
   '0018_mfa_lockout_recovery.sql',
 ];
 

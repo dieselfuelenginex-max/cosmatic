@@ -43,7 +43,7 @@ describe('env validation', () => {
 });
 
 describe('drizzle schema', () => {
-  it('exports exactly the 44 tables (37 Slice 1+2+3 + 3 auth + 2 members/platform + 1 catalog images + 1 MFA recovery codes)', () => {
+  it('exports exactly the tables incl. 0023 payment methods + claims', () => {
     const tables = Object.values(schema)
       .filter((v) => is(v, PgTable))
       .map((t) => getTableName(t))
@@ -63,6 +63,7 @@ describe('drizzle schema', () => {
       'inventory_balances',
       'inventory_movements',
       'order_items',
+      'order_payment_claims',
       'order_status_history',
       'orders',
       'payment_allocations',
@@ -80,6 +81,7 @@ describe('drizzle schema', () => {
       'shop_ai_settings',
       'shop_invites',
       'shop_members',
+      'shop_payment_methods',
       'shop_product_images',
       'shop_product_variants',
       'shop_products',

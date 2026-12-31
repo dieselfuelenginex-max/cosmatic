@@ -12,44 +12,165 @@ import {
   fileToResizedDataUrl, isStorageNotConfiguredError, uploadPayloadFromDataUrl,
 } from '../lib/catalog.js';
 import {
-  IconCheck, IconCopy, IconGlobe, IconImage, IconMoney, IconMoon, IconStore,
-  IconTrash, IconUpload,
+  IconCheck, IconCopy, IconGlobe, IconImage, IconMoney, IconMoon, IconPlus,
+  IconStore, IconTrash, IconUpload, IconWallet,
 } from '../components/icons.jsx';
+import {
+  PAYMENT_METHOD_LABEL_KEY, TRANSFER_METHODS, blankPaymentMethod,
+  buildPaymentMethodsPayload, ensurePaymentMethodCards,
+  legacyPaymentInfoFromMethods, normalizePaymentMethods,
+  paymentMethodsFromLegacy, validatePaymentMethods,
+} from '../lib/payment-methods.js';
 import {
   AmberAlert, ShopLogo, StatusChip, Switch, groupCapCls, hostOf,
   rowMetaCls, rowNameCls, setGroupCls, setIconCls, setRowCls,
 } from './ShopLayout.jsx';
 
-function paymentFormOf(shop) {
-  const info = shop.payment_info || shop.paymentInfo || {};
-  return {
-    slug: shop.slug || '',
-    kbzName: info.kbzpay?.name || '',
-    kbzPhone: info.kbzpay?.phone || '',
-    waveName: info.wavepay?.name || '',
-    wavePhone: info.wavepay?.phone || '',
-  };
+function legacyCardsOf(shop) {
+  return ensurePaymentMethodCards(
+    paymentMethodsFromLegacy(shop.payment_info || shop.paymentInfo || {}));
 }
 
 const ghostSmCls =
   'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-3.5 text-sm font-bold text-primary disabled:opacity-40';
 
-function PayRow({ logo, logoCls, name, meta, chip }) {
+const METHOD_LOGO = {
+  kbzpay: { text: 'KBZ', cls: 'bg-[#2f5aa8] text-white' },
+  wavepay: { text: 'W', cls: 'bg-[#e8b81c] text-[#4a3800]' },
+  bank_transfer: { text: null, cls: 'bg-primary-soft text-primary' },
+  cod: { text: null, cls: 'bg-primary-deep text-white' },
+};
+
+const METHOD_GROUPS = [
+  { key: 'wallets', labelKey: 'Mobile wallet များ', types: ['kbzpay', 'wavepay'] },
+  { key: 'bank', labelKey: 'ဘဏ်ငွေလွှဲ', types: ['bank_transfer'] },
+  { key: 'cod', labelKey: 'ပစ္စည်းရောက်မှ ငွေချေ (COD)', types: ['cod'] },
+];
+
+/** One payment-method card: enable switch, account/QR/instructions
+ *  fields (COD: instructions only), display order, field errors. */
+function PaymentMethodCard({ row, errors, disabled, onChange, onRemove }) {
+  const { t } = useI18n();
+  const logo = METHOD_LOGO[row.method];
+  const name = t(PAYMENT_METHOD_LABEL_KEY[row.method]);
+  const isCod = row.method === 'cod';
+  const errFor = (field) => errors.find((e) => e.field === field);
+  const fieldError = (field) => {
+    const err = errFor(field);
+    return err ? (
+      <span role="alert" className="mt-1.5 block text-[12.5px] font-semibold text-danger">
+        {t(err.messageKey)}
+      </span>
+    ) : null;
+  };
+  const meta = isCod
+    ? t('ပစ္စည်းရောက်မှ ငွေကောက်ခံပါ')
+    : row.accountNumber
+      ? `${row.accountNumber}${row.accountHolderName ? ` · ${row.accountHolderName}` : ''}`
+      : t('မသတ်မှတ်ရသေးပါ — ဝယ်သူတွေ ဒီနည်းနဲ့ ငွေချေလို့ မရပါ');
+  const setField = (field) => (e) => onChange({ [field]: e.target.value });
+
   return (
-    <div className="flex items-start gap-[13px] p-4">
-      <span aria-hidden="true"
-        className={`flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] text-[13px] font-extrabold ${logoCls}`}>
-        {logo}
-      </span>
-      <span className="min-w-0 flex-1 pt-0.5">
-        <span className={`block ${rowNameCls}`}>{name}</span>
-        <span className={`block ${rowMetaCls} whitespace-normal`}>{meta}</span>
-      </span>
-      {chip}
+    <div className="p-4">
+      <div className="flex items-start gap-[13px]">
+        <span aria-hidden="true"
+          className={`flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] text-[13px] font-extrabold ${logo.cls}`}>
+          {logo.text || (isCod
+            ? <IconMoney className="h-5 w-5" /> : <IconWallet className="h-5 w-5" />)}
+        </span>
+        <span className="min-w-0 flex-1 pt-0.5">
+          <span className={`flex flex-wrap items-center gap-2 ${rowNameCls}`}>
+            {name}
+            {isCod && (
+              <span className="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-extrabold text-success">
+                {t('အခမဲ့ (FREE)')}
+              </span>
+            )}
+          </span>
+          <span className={`block ${rowMetaCls} whitespace-normal`}>{meta}</span>
+          <span className={`block ${rowMetaCls} whitespace-normal`}>
+            {t('ဖွင့်ထားရင် ဝယ်သူတွေ checkout မှာ ရွေးနိုင်ပါတယ်')}
+          </span>
+        </span>
+        <span className="flex shrink-0 flex-col items-end gap-2">
+          <Switch checked={row.enabled} disabled={disabled}
+            label={`${name} — ${t('ဖွင့်ထားတယ် (On)')}`}
+            onChange={() => onChange({ enabled: !row.enabled })} />
+          {row.enabled
+            ? <StatusChip tone="green">{t('ဖွင့်ထားတယ် (On)')}</StatusChip>
+            : <StatusChip tone="grey">{t('ပိတ်ထားတယ် (Off)')}</StatusChip>}
+        </span>
+      </div>
+
+      <fieldset className="mt-4 grid gap-5 sm:grid-cols-2">
+        <legend className="sr-only">{name}</legend>
+        {!isCod && (
+          <>
+            <Field label={t('အကောင့်အမည်')}>
+              <input className={inputCls} value={row.accountHolderName} disabled={disabled}
+                onChange={setField('accountHolderName')} autoComplete="name"
+                aria-invalid={Boolean(errFor('accountHolderName'))} />
+              {fieldError('accountHolderName')}
+            </Field>
+            <Field label={row.method === 'bank_transfer'
+              ? t('ဘဏ်အကောင့် နံပါတ်') : t('ဖုန်းနံပါတ်')}>
+              <input className={inputCls} value={row.accountNumber} disabled={disabled}
+                onChange={setField('accountNumber')}
+                placeholder={row.method === 'bank_transfer' ? '' : '09…'}
+                inputMode={row.method === 'bank_transfer' ? 'numeric' : 'tel'}
+                autoComplete="off"
+                aria-invalid={Boolean(errFor('accountNumber'))} />
+              {fieldError('accountNumber')}
+            </Field>
+            {row.method === 'bank_transfer' && (
+              <Field label={t('ဘဏ်နာမည်')}>
+                <input className={inputCls} value={row.bankName} disabled={disabled}
+                  onChange={setField('bankName')}
+                  aria-invalid={Boolean(errFor('bankName'))} />
+                {fieldError('bankName')}
+              </Field>
+            )}
+            <Field label={t('QR ပုံ URL (မထည့်လည်းရ)')}>
+              <input className={inputCls} value={row.qrImageUrl} disabled={disabled}
+                onChange={setField('qrImageUrl')} placeholder="https://…"
+                inputMode="url" autoCapitalize="none"
+                aria-invalid={Boolean(errFor('qrImageUrl'))} />
+              {fieldError('qrImageUrl')}
+            </Field>
+            {/^https?:\/\//i.test(row.qrImageUrl.trim()) && (
+              <div>
+                <img src={row.qrImageUrl.trim()} alt={t('QR code scan ပြီး လွှဲနိုင်ပါတယ်')}
+                  className="h-36 w-36 rounded-control border border-line bg-white object-contain p-2" />
+              </div>
+            )}
+          </>
+        )}
+        <div className="sm:col-span-2">
+          <Field label={t('ဝယ်သူအတွက် ညွှန်ကြားချက် (မထည့်လည်းရ)')}>
+            <textarea className={`${inputCls} h-auto min-h-20 py-3`} value={row.instructions}
+              disabled={disabled} onChange={setField('instructions')} maxLength={1000}
+              aria-invalid={Boolean(errFor('instructions'))} />
+            {fieldError('instructions')}
+          </Field>
+        </div>
+        <Field label={t('ပြသမှု အစီအစဉ်')}>
+          <input className={inputCls} type="number" min="0" max="999" step="1"
+            value={row.displayOrder} disabled={disabled}
+            onChange={setField('displayOrder')}
+            aria-invalid={Boolean(errFor('displayOrder'))} />
+          {fieldError('displayOrder')}
+        </Field>
+        {onRemove && (
+          <div className="flex items-end">
+            <button type="button" className={btnGhostCls} disabled={disabled} onClick={onRemove}>
+              <IconTrash className="h-4 w-4" /> {t('ဒီအကောင့် ဖယ်မယ်')}
+            </button>
+          </div>
+        )}
+      </fieldset>
     </div>
   );
 }
-
 
 /** One branding image (logo/banner): preview, file upload (canvas
  *  resize -> R2), URL fallback, remove. Owner-only via `disabled`. */
@@ -158,20 +279,52 @@ export default function StorefrontSettings() {
   const { theme, toggleTheme } = useTheme();
   const { shopId } = useParams();
   const { shop, role, readOnly, reloadShop } = useOutletContext();
-  const [form, setForm] = useState(() => paymentFormOf(shop));
+  const [form, setForm] = useState(() => ({ slug: shop.slug || '' }));
+  const [methods, setMethods] = useState(() => legacyCardsOf(shop));
+  const [methodsLoading, setMethodsLoading] = useState(false);
+  const [methodsError, setMethodsError] = useState(null);
+  const [methodsReloadKey, setMethodsReloadKey] = useState(0);
+  const [showErrors, setShowErrors] = useState(false);
   const [copied, setCopied] = useState(false);
   const { busy, error, done, run } = useSubmit();
   const isOwner = role === 'OWNER';
   const disabled = !isOwner || readOnly || busy;
+  const methodsDisabled = disabled || methodsLoading;
 
-  // Re-sync when the shop reloads (e.g. after a save).
-  const shopKey = `${shop.id}|${shop.slug}|${JSON.stringify(shop.payment_info || shop.paymentInfo || {})}`;
-  useEffect(() => { setForm(paymentFormOf(shop)); }, [shopKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Re-sync slug when the shop reloads (e.g. after a save). Payment
+  // cards are owned by the payment-methods endpoint below.
+  const shopKey = `${shop.id}|${shop.slug}`;
+  useEffect(() => { setForm({ slug: shop.slug || '' }); }, [shopKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // PUT is owner-only; GET is attempted for any role so managers get
+  // an accurate read-only view when permitted. A load failure keeps
+  // the legacy cards visible (warning for owners only) — saving
+  // still goes through PUT so nothing is silently dropped.
+  useEffect(() => {
+    let cancelled = false;
+    setMethodsLoading(true);
+    api.get(`/shops/${shopId}/payment-methods`)
+      .then((res) => {
+        if (cancelled) return;
+        setMethods(ensurePaymentMethodCards(
+          normalizePaymentMethods(res.paymentMethods || [])));
+        setMethodsError(null);
+      })
+      .catch((err) => { if (!cancelled && isOwner) setMethodsError(err); })
+      .finally(() => { if (!cancelled) setMethodsLoading(false); });
+    return () => { cancelled = true; };
+  }, [shopId, isOwner, methodsReloadKey]);
 
   const publicLink = `${typeof window !== 'undefined' ? window.location.origin : ''}/s/${shop.slug}`;
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
-  const kbzSet = Boolean(form.kbzName.trim() && form.kbzPhone.trim());
-  const waveSet = Boolean(form.waveName.trim() && form.wavePhone.trim());
+  const validationErrors = validatePaymentMethods(methods);
+  const patchMethod = (index, patch) => setMethods((rows) => rows.map(
+    (row, i) => (i === index ? { ...row, ...patch } : row)));
+  const addMethod = (method) => setMethods((rows) => [
+    ...rows, blankPaymentMethod(method, rows.length),
+  ]);
+  const removeMethod = (index) => setMethods(
+    (rows) => rows.filter((_, i) => i !== index));
 
   async function copyLink() {
     try {
@@ -190,14 +343,6 @@ export default function StorefrontSettings() {
     setTimeout(() => setCopied(false), 2000);
   }
 
-  function accountOrNull(name, phone) {
-    const n = name.trim();
-    const p = phone.trim();
-    if (!n && !p) return null;
-    if (!n || !p) return undefined; // incomplete pair
-    return { name: n, phone: p };
-  }
-
   function submit(e) {
     e.preventDefault();
     run(async () => {
@@ -205,15 +350,28 @@ export default function StorefrontSettings() {
       if (!isValidSlug(slug)) {
         throw new Error(t('Slug က အင်္ဂလိပ်စာလုံးသေး၊ ဂဏန်း၊ - သာ ဖြစ်ရမယ်'));
       }
-      const kbzpay = accountOrNull(form.kbzName, form.kbzPhone);
-      const wavepay = accountOrNull(form.waveName, form.wavePhone);
-      if (kbzpay === undefined || wavepay === undefined) {
-        throw new Error(t('အမည် နဲ့ ဖုန်း နှစ်ခုလုံး ထည့်ပါ သို့မဟုတ် နှစ်ခုလုံး ဗလာထားပါ'));
+      if (validationErrors.length) {
+        setShowErrors(true);
+        const summary = [...new Set(validationErrors.map(
+          (err) => `${t(PAYMENT_METHOD_LABEL_KEY[err.method])}: ${t(err.messageKey)}`))];
+        throw new Error(`${t('အမှားများ ပြင်ပေးပါ')} — ${summary.join(' · ')}`);
       }
+      // Payment methods first (owner-only PUT), then the legacy
+      // settings PATCH keeps slug + paymentInfo mirror in sync.
+      const saved = await api.put(`/shops/${shopId}/payment-methods`,
+        buildPaymentMethodsPayload(methods));
       await api.patch(`/shops/${shopId}/settings`, {
         ...(slug !== shop.slug ? { slug } : {}),
-        paymentInfo: { kbzpay, wavepay },
+        paymentInfo: legacyPaymentInfoFromMethods(methods),
       });
+      setShowErrors(false);
+      setMethodsError(null);
+      if (Array.isArray(saved?.paymentMethods)) {
+        setMethods(ensurePaymentMethodCards(
+          normalizePaymentMethods(saved.paymentMethods)));
+      } else {
+        setMethodsReloadKey((k) => k + 1);
+      }
       await reloadShop?.();
     }, t('သိမ်းပြီးပြီ'));
   }
@@ -279,69 +437,67 @@ export default function StorefrontSettings() {
           </div>
         </section>
 
-        <p className={groupCapCls}>{t('ငွေလွှဲ အကောင့်များ')}</p>
-        <section className="overflow-hidden rounded-card border border-line bg-surface py-[2px]">
-          <PayRow
-            logo="KBZ" logoCls="bg-[#2f5aa8] text-white" name="KBZPay"
-            meta={kbzSet
-              ? `${form.kbzPhone} · ${form.kbzName}`
-              : t('မသတ်မှတ်ရသေးပါ — ဝယ်သူတွေ ဒီနည်းနဲ့ ငွေချေလို့ မရပါ')}
-            chip={kbzSet
-              ? <StatusChip tone="green">{t('ဖွင့်ထားတယ် (On)')}</StatusChip>
-              : <StatusChip tone="amber">{t('စတင် သတ်မှတ်မယ်')}</StatusChip>}
-          />
-          <fieldset className="grid gap-5 border-t border-line px-4 py-4 sm:grid-cols-2">
-            <legend className="sr-only">KBZPay</legend>
-            <Field label={t('အကောင့်အမည်')}>
-              <input className={inputCls} value={form.kbzName} disabled={disabled}
-                onChange={set('kbzName')} autoComplete="name" />
-            </Field>
-            <Field label={t('ဖုန်းနံပါတ်')}>
-              <input className={inputCls} type="tel" value={form.kbzPhone} disabled={disabled}
-                onChange={set('kbzPhone')} placeholder="09…" autoComplete="tel" />
-            </Field>
-          </fieldset>
-
-          <div className="border-t border-line">
-            <PayRow
-              logo="W" logoCls="bg-[#e8b81c] text-[#4a3800]" name="WavePay"
-              meta={waveSet
-                ? `${form.wavePhone} · ${form.waveName}`
-                : t('မသတ်မှတ်ရသေးပါ — ဝယ်သူတွေ ဒီနည်းနဲ့ ငွေချေလို့ မရပါ')}
-              chip={waveSet
-                ? <StatusChip tone="green">{t('ဖွင့်ထားတယ် (On)')}</StatusChip>
-                : <StatusChip tone="amber">{t('စတင် သတ်မှတ်မယ်')}</StatusChip>}
-            />
+        <p className={groupCapCls}>{t('ငွေပေးချေနည်းများ')}</p>
+        {!isOwner && (
+          <AmberAlert>
+            <b className="font-extrabold">
+              {t('ငွေပေးချေနည်း ပြင်ဆင်မှုကို ဆိုင်ပိုင်ရှင်ပဲ လုပ်နိုင်ပါတယ်')}
+            </b>
+          </AmberAlert>
+        )}
+        {methodsError && (
+          <AmberAlert action={(
+            <button type="button" className={btnGhostCls}
+              onClick={() => setMethodsReloadKey((k) => k + 1)}>
+              {t('ပြန်ကြိုးစားမယ်')}
+            </button>
+          )}>
+            <b className="font-extrabold">
+              {t('ငွေပေးချေနည်း အချက်အလက် ဖတ်မရပါ — အရင် သိမ်းထားတဲ့ အကောင့်တွေပဲ ပြထားပါတယ်')}
+            </b>
+          </AmberAlert>
+        )}
+        {methodsLoading && (
+          <p role="status" className="text-sm text-muted">{t('ခဏစောင့်ပါ…')}</p>
+        )}
+        {METHOD_GROUPS.map((group) => (
+          <div key={group.key} className="contents">
+            <p className={groupCapCls}>{t(group.labelKey)}</p>
+            <section className="overflow-hidden rounded-card border border-line bg-surface py-[2px]">
+              {methods.map((row, index) => (group.types.includes(row.method) ? (
+                <div key={row.id ?? `${row.method}-${index}`}
+                  className={methods.findIndex((m) => group.types.includes(m.method)) === index ? '' : 'border-t border-line'}>
+                  <PaymentMethodCard
+                    row={row}
+                    errors={showErrors
+                      ? validationErrors.filter((err) => err.index === index) : []}
+                    disabled={methodsDisabled}
+                    onChange={(patch) => patchMethod(index, patch)}
+                    onRemove={TRANSFER_METHODS.includes(row.method)
+                      && methods.filter((m) => m.method === row.method).length > 1
+                      ? () => removeMethod(index) : null}
+                  />
+                </div>
+              ) : null))}
+              {group.types.filter((type) => TRANSFER_METHODS.includes(type)).map((type) => (
+                <div key={type} className="border-t border-line px-4 py-3">
+                  <button type="button" className={btnGhostCls} disabled={methodsDisabled}
+                    onClick={() => addMethod(type)}>
+                    <IconPlus className="h-4 w-4" />
+                    {t(PAYMENT_METHOD_LABEL_KEY[type])} — {t('အကောင့် ထပ်ထည့်မယ်')}
+                  </button>
+                </div>
+              ))}
+            </section>
           </div>
-          <fieldset className="grid gap-5 border-t border-line px-4 py-4 sm:grid-cols-2">
-            <legend className="sr-only">WavePay</legend>
-            <Field label={t('အကောင့်အမည်')}>
-              <input className={inputCls} value={form.waveName} disabled={disabled}
-                onChange={set('waveName')} autoComplete="name" />
-            </Field>
-            <Field label={t('ဖုန်းနံပါတ်')}>
-              <input className={inputCls} type="tel" value={form.wavePhone} disabled={disabled}
-                onChange={set('wavePhone')} placeholder="09…" autoComplete="tel" />
-            </Field>
-          </fieldset>
-
-          <div className="border-t border-line">
-            <PayRow
-              logo={<IconMoney className="h-5 w-5" />}
-              logoCls="bg-primary-deep text-white"
-              name={t('ပစ္စည်းရောက်မှ ငွေချေ (COD)')}
-              meta={t('ပစ္စည်းရောက်မှ ငွေကောက်ခံပါ')}
-              chip={<StatusChip tone="green">{t('ဖွင့်ထားတယ် (On)')}</StatusChip>}
-            />
-          </div>
-          <p className="border-t border-line px-4 py-4 text-[12.5px] leading-[1.55] text-muted">
-            {t('ဝယ်သူက ငွေလွှဲရမည့် အကောင့် အမည် နဲ့ ဖုန်း')}
-          </p>
-        </section>
+        ))}
+        <p className="text-[12.5px] leading-[1.55] text-muted">
+          {t('ဝယ်သူက ငွေလွှဲရမည့် အကောင့် အမည် နဲ့ ဖုန်း')}
+        </p>
 
         <div>
           <SubmitFeedback error={error} done={done} />
-          <button className={`${btnCls} mt-1 min-h-[54px] w-full text-base sm:w-auto`} disabled={disabled}>
+          <button className={`${btnCls} mt-1 min-h-[54px] w-full text-base sm:w-auto`} disabled={disabled || methodsLoading}>
             {t('သိမ်းမယ်')}
           </button>
         </div>

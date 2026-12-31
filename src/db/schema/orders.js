@@ -351,3 +351,33 @@ export const refunds = pgTable(
     check('refunds_status_check', sql`${t.status} IN ('recorded', 'voided')`),
   ],
 );
+
+// 0023 — shop payment methods + structured payment claims.
+export const shopPaymentMethods = pgTable('shop_payment_methods', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  shopId: uuid('shop_id').notNull().references(() => shops.id, { onDelete: 'restrict' }),
+  method: text('method').notNull(),
+  isEnabled: boolean('is_enabled').notNull().default(false),
+  accountHolderName: text('account_holder_name'),
+  accountNumber: text('account_number'),
+  bankName: text('bank_name'),
+  qrImageUrl: text('qr_image_url'),
+  instructions: text('instructions'),
+  displayOrder: bigint('display_order', { mode: 'number' }).notNull().default(0),
+  createdAt: ts('created_at'), updatedAt: ts('updated_at'),
+}, (t) => [unique('shop_payment_methods_shop_method_unique').on(t.shopId, t.method),
+  unique('shop_payment_methods_shop_id_unique').on(t.shopId, t.id)]);
+
+export const orderPaymentClaims = pgTable('order_payment_claims', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  shopId: uuid('shop_id').notNull().references(() => shops.id, { onDelete: 'restrict' }),
+  orderId: uuid('order_id').notNull(),
+  method: text('method').notNull(),
+  status: text('status').notNull().default('pending_verification'),
+  claimedAmountMinor: money('claimed_amount_minor'),
+  verifiedAmountMinor: money('verified_amount_minor'),
+  currencyCode: char('currency_code', { length: 3 }).notNull(),
+  transactionReference: text('transaction_reference'),
+  createdAt: ts('created_at'), updatedAt: ts('updated_at'),
+}, (t) => [unique('order_payment_claims_shop_id_unique').on(t.shopId, t.id),
+  index('order_payment_claims_order_idx').on(t.shopId, t.orderId)]);

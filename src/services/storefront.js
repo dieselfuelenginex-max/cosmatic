@@ -8,6 +8,7 @@ import { getSubscriptionStatus } from './subscriptions.js';
 import { getSlipStorage } from '../storage/slip-storage.js';
 import { resolveProductImages, primaryImageUrl } from './catalog-images.js';
 import { claimPromoCode, redeemLoyaltyPoints, writeLoyaltyLedger } from './promotions.js';
+import { requireEnabledPaymentMethod, destinationSnapshot, createPaymentClaim } from './shop-payments.js';
 
 /**
  * Phase 2A public storefront.
@@ -423,7 +424,7 @@ export async function placePublicOrder(
   if (storedSlip !== undefined) {
     return placePublicOrderInTx(client, { shop, body, now, storedSlip });
   }
-  if (!['kbzpay', 'wavepay', 'cod'].includes(body.paymentMethod)) {
+  if (!['kbzpay', 'wavepay', 'bank_transfer', 'cod'].includes(body.paymentMethod)) {
     throw new ServiceError('VALIDATION', `unknown paymentMethod ${body.paymentMethod}`);
   }
   if (body.paymentMethod !== 'cod' && !body.paymentSlip) {
@@ -459,12 +460,16 @@ async function placePublicOrderInTx(client, { shop, body, now, storedSlip }) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new ServiceError('VALIDATION', 'order needs at least one item');
   }
-  if (!['kbzpay', 'wavepay', 'cod'].includes(paymentMethod)) {
+  if (!['kbzpay', 'wavepay', 'bank_transfer', 'cod'].includes(paymentMethod)) {
     throw new ServiceError('VALIDATION', `unknown paymentMethod ${paymentMethod}`);
   }
 
   // Subscription policy gate before any stock/customer writes.
   await assertShopAcceptsPublicOrders(client, shopId);
+  // Backend payment-method enforcement (never frontend-only):
+  // COD/transfer must be enabled+configured by the shop owner.
+  const methodRow = await requireEnabledPaymentMethod(client, shopId, paymentMethod);
+  const destSnapshot = destinationSnapshot(methodRow);
 
   // Slip was stored before this transaction (see placePublicOrder
   // / checkout route): private R2 key XOR inline base64, never a
@@ -623,10 +628,10 @@ async function placePublicOrderInTx(client, { shop, body, now, storedSlip }) {
             customer_name, customer_phone, shipping_address,
             customer_note, payment_method, payment_slip_url,
             payment_slip_storage_key, created_by_user_id,
-            promo_code, loyalty_points_redeemed)
+            promo_code, loyalty_points_redeemed, payment_destination_snapshot)
          VALUES ($1, $2, $3, $4, $5, $6,
                  CASE WHEN $4 = 'confirmed' THEN now() ELSE NULL END,
-                 $7, $8, $16, $17, $9, $10, $11, $12, $9, $13, $14, $15, NULL, $18, $19)
+                 $7, $8, $16, $17, $9, $10, $11, $12, $9, $13, $14, $15, NULL, $18, $19, $20::jsonb)
          RETURNING id, order_number`,
         [
           shopId,
@@ -648,6 +653,7 @@ async function placePublicOrderInTx(client, { shop, body, now, storedSlip }) {
           totalMinor,
           appliedPromoCode,
           loyalty.points,
+          JSON.stringify(destSnapshot),
         ],
       );
       await client.query('RELEASE SAVEPOINT order_number_attempt');
@@ -659,6 +665,10 @@ async function placePublicOrderInTx(client, { shop, body, now, storedSlip }) {
     }
   }
 
+  const paymentClaim = await createPaymentClaim(client, {
+    shopId, orderId: order.id, methodRow, totalMinor,
+    currencyCode, body, storedSlip,
+  });
   if (loyalty.points > 0) {
     await writeLoyaltyLedger(client, { shopId, customerId, orderId: order.id,
       kind: 'redeem', delta: -loyalty.points, balanceAfter: loyalty.balanceAfter });
@@ -733,6 +743,8 @@ async function placePublicOrderInTx(client, { shop, body, now, storedSlip }) {
     totalMinor,
     currencyCode,
     paymentMethod,
+    paymentClaim,
+    paymentDestination: destSnapshot,
     items: lines.map((l) => ({
       variantId: l.variantId,
       productName: l.productName,

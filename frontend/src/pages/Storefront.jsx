@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api, createAttemptKeyTracker } from '../lib/api.js';
-import { formatMinor } from '../lib/money.js';
+import { formatMinor, minorToMajorInput, parseMajorToMinor } from '../lib/money.js';
+import {
+  PAYMENT_METHOD_LABEL_KEY, buildCheckoutClaim, checkoutAmountDue,
+  enabledValidPaymentMethods, paymentMethodsFromShop, promoPreviewAmounts,
+} from '../lib/payment-methods.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { HeaderControls } from '../lib/theme.jsx';
 import {
@@ -408,9 +412,13 @@ export default function Storefront() {
 
   // Real shop data only: tagline/payment/hero render when present.
   const tagline = shop.description || shop.tagline || '';
-  const payInfo = shop.paymentInfo || shop.payment_info || {};
-  const payMethods = [payInfo.kbzpay && 'KBZPay', payInfo.wavepay && 'WavePay']
-    .filter(Boolean).join(' · ');
+  // Only enabled, usable methods are advertised (explicit empty
+  // paymentMethods = none; legacy paymentInfo only as fallback).
+  const offeredMethods = enabledValidPaymentMethods(paymentMethodsFromShop(shop).methods);
+  const codOffered = offeredMethods.some((m) => m.method === 'cod');
+  const payMethods = [...new Set(offeredMethods
+    .filter((m) => m.method !== 'cod')
+    .map((m) => t(PAYMENT_METHOD_LABEL_KEY[m.method])))].join(' · ');
   const bannerUrl = shop.bannerUrl || shop.banner_url || null;
   const hero = (!bannerUrl && !search && !category && page === 1)
     ? products.find((p) => !isSoldOut(p) && primaryImageUrl(p)) || null
@@ -487,10 +495,15 @@ export default function Storefront() {
               </section>
             )}
             <div className="flex flex-wrap gap-x-3.5 gap-y-2 text-meta font-semibold text-muted">
-              <span className="inline-flex items-center gap-1.5">
-                <IconCheck className="h-[15px] w-[15px] text-brand" />
-                {t('ပစ္စည်းရောက်မှ ငွေချေ (COD)')}
-              </span>
+              {codOffered && (
+                <span className="inline-flex items-center gap-1.5">
+                  <IconCheck className="h-[15px] w-[15px] text-brand" />
+                  {t('ပစ္စည်းရောက်မှ ငွေချေ (COD)')}
+                  <span className="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-extrabold text-success">
+                    {t('အခမဲ့ (FREE)')}
+                  </span>
+                </span>
+              )}
               {payMethods && (
                 <span className="inline-flex items-center gap-1.5">
                   <IconShield className="h-[15px] w-[15px] text-brand" />
@@ -989,12 +1002,20 @@ function CartDrawer({ cart, currency, onClose, onQuantity, onRemove, onCheckout 
 
 function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
   const { t } = useI18n();
-  const paymentInfo = shop.paymentInfo || {};
+  // Only enabled, usable methods (explicit empty list = none at all;
+  // legacy paymentInfo is only a fallback when the field is absent).
+  const offered = enabledValidPaymentMethods(paymentMethodsFromShop(shop).methods);
   const [form, setForm] = useState({ name: '', phone: '', address: '', note: '', promoCode: '', loyaltyPoints: '' });
   const [promoInfo, setPromoInfo] = useState(null);
-  const [method, setMethod] = useState(() => (
-    paymentInfo.kbzpay ? 'kbzpay' : paymentInfo.wavepay ? 'wavepay' : 'cod'
-  ));
+  const [promoCheckedFor, setPromoCheckedFor] = useState('');
+  // Selection is by row (a shop may list two accounts of one type);
+  // the POST still sends the method enum.
+  const rowKey = (m, i) => String(m.id ?? `${m.method}-${i}`);
+  const [selectedKey, setSelectedKey] = useState(
+    () => (offered.length ? rowKey(offered[0], 0) : ''));
+  const selectedIndex = offered.findIndex((m, i) => rowKey(m, i) === selectedKey);
+  const selected = selectedIndex >= 0 ? offered[selectedIndex] : offered[0] || null;
+  const method = selected?.method || null;
   const [slip, setSlip] = useState(null);
   const [slipBusy, setSlipBusy] = useState(false);
   const { busy, error, run, setError } = useSubmit();
@@ -1003,14 +1024,45 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
   // new attempt with a fresh key.
   const attemptKeys = useRef(createAttemptKeyTracker());
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
-  const account = method === 'kbzpay' ? paymentInfo.kbzpay
-    : method === 'wavepay' ? paymentInfo.wavepay : null;
 
-  const methods = [
-    ['kbzpay', 'KBZPay'],
-    ['wavepay', 'WavePay'],
-    ['cod', t('ပစ္စည်းရောက်မှ ငွေချေ (COD)')],
-  ];
+  // Full amount due, after promo + loyalty discounts.
+  const subtotalMinor = cartSubtotal(cart);
+  const promoFingerprint = `${form.promoCode.trim()}|${subtotalMinor}|${form.phone.trim()}`;
+  const promoStale = Boolean(form.promoCode.trim()) && promoCheckedFor !== promoFingerprint;
+  const preview = !promoStale ? promoPreviewAmounts(promoInfo) : null;
+  const amounts = checkoutAmountDue({
+    subtotalMinor,
+    promoDiscountMinor: preview?.hasPromo ? preview.discountMinor : 0,
+    loyaltyPoints: Number(form.loyaltyPoints) || 0,
+    serverTotalMinor: preview?.totalMinor ?? null,
+    currency,
+  });
+  const dueMinor = amounts.dueMinor;
+
+  // Transfer-claim inputs (all required for transfer methods). The
+  // claimed amount mirrors the amount due until the customer edits
+  // it; the sender name mirrors the customer name until edited.
+  const [claim, setClaim] = useState({
+    amount: '', amountTouched: false, reference: '',
+    senderName: '', senderTouched: false, transferredAt: '',
+  });
+  useEffect(() => {
+    if (!claim.amountTouched) {
+      setClaim((c) => (c.amountTouched ? c
+        : { ...c, amount: minorToMajorInput(dueMinor, currency) }));
+    }
+  }, [dueMinor, currency, claim.amountTouched]);
+  useEffect(() => {
+    if (!claim.senderTouched) {
+      setClaim((c) => (c.senderTouched ? c : { ...c, senderName: form.name }));
+    }
+  }, [form.name, claim.senderTouched]);
+  const setClaimField = (key, touchedKey) => (e) => setClaim((c) => ({
+    ...c, [key]: e.target.value, ...(touchedKey ? { [touchedKey]: true } : {}),
+  }));
+  const claimedMinor = parseMajorToMinor(claim.amount, currency);
+  const claimDiffers = method && method !== 'cod'
+    && claimedMinor !== null && claimedMinor !== dueMinor;
 
   async function onSlipFile(e) {
     const file = e.target.files?.[0];
@@ -1035,12 +1087,24 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
     e.preventDefault();
     const fail = (msg) => run(async () => { throw new Error(msg); });
     if (cart.length === 0) return fail(t('ခြင်းထဲမှာ ပစ္စည်း မရှိပါ'));
+    if (!selected) {
+      return fail(t('ဒီဆိုင်မှာ လက်ရှိ ငွေပေးချေနည်း မရှိသေးပါ — အော်ဒါ တင်လို့ မရပါ။ ဆိုင်ကို ဆက်သွယ်ပေးပါ။'));
+    }
     if (!form.name.trim()) return fail(t('အမည် ထည့်ပါ'));
     if (form.phone.replace(/\D/g, '').length < 7) return fail(t('ဖုန်းနံပါတ် မှန်မှန် ထည့်ပါ'));
     if (!form.address.trim()) return fail(t('လိပ်စာ ထည့်ပါ'));
-    if (method !== 'cod' && !account) {
-      return fail(t('ဒီနည်းလမ်းအတွက် ဆိုင်က အကောင့် မသတ်မှတ်ရသေးပါ'));
+    if (promoStale) {
+      return fail(t('Promo code ကို အရင် စစ်ပေးပါ — လျှော့စျေး ပါတဲ့ ပမာဏကို သိရအောင်ပါ'));
     }
+    const claimResult = buildCheckoutClaim({
+      method,
+      claimedAmountInput: claim.amount,
+      transactionReference: claim.reference,
+      senderName: claim.senderName,
+      transferredAt: claim.transferredAt,
+      currency,
+    });
+    if (!claimResult.ok) return fail(t(claimResult.errors[0]));
     if (method !== 'cod' && !slip) return fail(t('ငွေလွှဲ slip ပုံ တင်ပါ'));
     const body = {
       customerName: form.name.trim(),
@@ -1048,6 +1112,7 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
       shippingAddress: form.address.trim(),
       ...(form.note.trim() ? { customerNote: form.note.trim() } : {}),
       paymentMethod: method,
+      ...claimResult.fields,
       ...(form.promoCode.trim() ? { promoCode: form.promoCode.trim() } : {}),
       ...(Number(form.loyaltyPoints) > 0 ? { loyaltyPointsRedeem: Number(form.loyaltyPoints) } : {}),
       items: cart.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
@@ -1060,6 +1125,15 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
       onPlaced({ ...res.order, paymentMethod: method });
     });
   }
+
+  const amountRow = (label, minor, strong = false) => (
+    <div className="flex items-baseline justify-between gap-3 text-sm">
+      <span className="text-muted">{label}</span>
+      <span className={`tabular-nums text-ink ${strong ? 'text-lg font-extrabold' : 'font-bold'}`}>
+        {formatMinor(minor, currency)}
+      </span>
+    </div>
+  );
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-5">
@@ -1087,11 +1161,13 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
             </li>
           ))}
         </ul>
-        <div className="flex items-baseline justify-between gap-3 border-t border-line pt-3.5 text-sm">
-          <span className="text-muted">{t('စုစုပေါင်း')}</span>
-          <span className="text-lg font-extrabold tabular-nums text-ink">
-            {formatMinor(cartSubtotal(cart), currency)}
-          </span>
+        <div className="space-y-1.5 border-t border-line pt-3.5">
+          {amountRow(t('ပစ္စည်းဖိုး'), subtotalMinor)}
+          {amounts.promoDiscountMinor > 0
+            && amountRow(t('လျှော့စျေး'), -amounts.promoDiscountMinor)}
+          {amounts.loyaltyDiscountMinor > 0
+            && amountRow(t('Loyalty မှတ်'), -amounts.loyaltyDiscountMinor)}
+          {amountRow(t('ပေးချေရမည့် စုစုပေါင်း'), dueMinor, true)}
         </div>
         {cart.length === 0 && <EmptyState text={t('ဈေးခြင်း ဗလာ ဖြစ်နေပါတယ်')} />}
       </section>
@@ -1116,7 +1192,7 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={t('Promo code (မထည့်လည်းရ)')}>
             <input className={`${inputCls} h-[54px] border-line-strong`} value={form.promoCode}
-              onChange={set('promoCode')} placeholder="SAVE10" />
+              onChange={set('promoCode')} placeholder="SAVE10" autoCapitalize="none" />
           </Field>
           <Field label={t('Loyalty မှတ် သုံးမယ် (မထည့်လည်းရ)')}>
             <input className={`${inputCls} h-[54px] border-line-strong`} type="number" min="0"
@@ -1127,18 +1203,27 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
           try {
             const r = await api.post(`/public/shops/${encodeURIComponent(slug)}/promo-preview`, {
               code: form.promoCode.trim() || 'NONE',
-              subtotalMinor: cartSubtotal(cart),
+              subtotalMinor,
               ...(form.phone.trim() ? { customerPhone: form.phone.trim() } : {}),
+              ...(Number(form.loyaltyPoints) > 0
+                ? { loyaltyPointsRedeem: Number(form.loyaltyPoints) } : {}),
             });
             setPromoInfo(r);
-          } catch { setPromoInfo(null); }
+            setPromoCheckedFor(promoFingerprint);
+          } catch { setPromoInfo(null); setPromoCheckedFor(''); }
         }}>{t('Promo စစ်မယ်')}</button>
-        {promoInfo && (
+        {promoInfo && !promoStale && (
           <p className="text-sm text-muted">
-            {promoInfo.promo
-              ? `${t('လျှော့စျေး')} ${formatMinor(promoInfo.promo.discountMinor, currency)}`
+            {preview?.hasPromo
+              ? `${t('လျှော့စျေး')} ${formatMinor(preview.discountMinor, currency)}`
               : t('Promo code မမှန်ပါ')}
-            {promoInfo.loyaltyPoints != null && ` · ${t('Loyalty မှတ်')} ${promoInfo.loyaltyPoints}`}
+            {preview?.loyaltyPoints != null && ` · ${t('Loyalty မှတ်')} ${preview.loyaltyPoints}`}
+          </p>
+        )}
+        {promoStale && (
+          <p role="alert" className="flex items-start gap-2.5 rounded-control border border-warning-soft bg-warning-soft/60 px-4 py-3.5 text-sm leading-relaxed text-warning">
+            <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
+            {t('Promo code ကို အရင် စစ်ပေးပါ — လျှော့စျေး ပါတဲ့ ပမာဏကို သိရအောင်ပါ')}
           </p>
         )}
 
@@ -1146,40 +1231,129 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
           <legend className="mb-2 block text-meta font-bold text-ink">
             {t('ငွေပေးချေနည်း')}
           </legend>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {methods.map(([value, label]) => (
-              <label key={value}
-                className={`flex min-h-[54px] cursor-pointer items-center gap-2.5 rounded-control border px-3.5 py-2.5 text-sm leading-relaxed ${
-                  method === value
-                    ? 'border-brand bg-tint font-bold text-primary shadow-[0_0_0_3px_var(--color-tint)]'
-                    : 'border-line-strong bg-surface text-ink'}`}>
-                <input type="radio" name="paymentMethod" value={value}
-                  checked={method === value} onChange={() => setMethod(value)} />
-                {label}
-              </label>
-            ))}
-          </div>
+          {offered.length === 0 ? (
+            <p role="alert" className="flex items-start gap-2.5 rounded-control border border-warning-soft bg-warning-soft/60 px-4 py-3.5 text-sm leading-relaxed text-warning">
+              <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
+              {t('ဒီဆိုင်မှာ လက်ရှိ ငွေပေးချေနည်း မရှိသေးပါ — အော်ဒါ တင်လို့ မရပါ။ ဆိုင်ကို ဆက်သွယ်ပေးပါ။')}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {offered.map((m, i) => {
+                const key = rowKey(m, i);
+                const active = selected && rowKey(selected, selectedIndex) === key;
+                return (
+                  <label key={key}
+                    className={`flex min-h-[54px] cursor-pointer items-center gap-2.5 rounded-control border px-3.5 py-2.5 text-sm leading-relaxed ${
+                      active
+                        ? 'border-brand bg-tint font-bold text-primary shadow-[0_0_0_3px_var(--color-tint)]'
+                        : 'border-line-strong bg-surface text-ink'}`}>
+                    <input type="radio" name="paymentMethod" value={m.method}
+                      checked={Boolean(active)} onChange={() => setSelectedKey(key)} />
+                    <span className="min-w-0 flex-1">
+                      {t(PAYMENT_METHOD_LABEL_KEY[m.method])}
+                      {m.method !== 'cod' && m.accountNumber
+                        && <span className="block truncate text-meta font-normal text-muted">{m.accountNumber}</span>}
+                    </span>
+                    {m.method === 'cod' && (
+                      <span className="shrink-0 rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-extrabold text-success">
+                        {t('အခမဲ့ (FREE)')}
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+          )}
         </fieldset>
 
-        {method !== 'cod' && (
+        {selected && method === 'cod' && (
+          <div className="space-y-2 rounded-card border border-dashed border-line-strong bg-tint/50 p-4 text-sm">
+            <p className="flex flex-wrap items-center gap-2 font-bold text-ink">
+              {t('ပစ္စည်းရောက်မှ ငွေချေ (COD)')}
+              <span className="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-extrabold text-success">
+                {t('အခမဲ့ (FREE)')}
+              </span>
+            </p>
+            <p className="text-muted">{t('ပစ္စည်းရောက်မှ ငွေသားဖြင့် ပေးချေပါ')}</p>
+            {selected.instructions && (
+              <p className="whitespace-pre-line leading-relaxed text-ink">{selected.instructions}</p>
+            )}
+            <div className="border-t border-line pt-2.5">
+              {amountRow(t('ပစ္စည်းရောက်ချိန်တွင် ပေးချေရမည့် ပမာဏ'), dueMinor, true)}
+            </div>
+          </div>
+        )}
+
+        {selected && method !== 'cod' && (
           <div className="space-y-4 rounded-card border border-dashed border-line-strong bg-tint/50 p-4">
-            {account ? (
-              <div className="text-sm">
-                <p className="text-muted">{t('ငွေလွှဲရန် အကောင့်')}</p>
+            <div>
+              {amountRow(t('ပေးချေရမည့် စုစုပေါင်း'), dueMinor, true)}
+              <p className="mt-1 text-meta text-muted">{t('ဒီပမာဏ အပြည့်အဝ လွှဲပေးပါ')}</p>
+            </div>
+            <div className="text-sm">
+              <p className="text-muted">{t('ငွေလွှဲရန် အကောင့်')}</p>
+              {selected.bankName && (
                 <p className="mt-1 font-medium text-ink">
-                  {t('အကောင့်အမည်')}: {account.name}
+                  {t('ဘဏ်နာမည်')}: {selected.bankName}
                 </p>
+              )}
+              {selected.accountHolderName && (
+                <p className="mt-1 font-medium text-ink">
+                  {t('အကောင့်အမည်')}: {selected.accountHolderName}
+                </p>
+              )}
+              {selected.accountNumber && (
                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-ink">{account.phone}</span>
-                  <CopyButton text={account.phone} />
+                  <span className="font-semibold tabular-nums text-ink">{selected.accountNumber}</span>
+                  <CopyButton text={selected.accountNumber} />
                 </div>
+              )}
+            </div>
+            {selected.qrImageUrl && (
+              <div>
+                <img src={selected.qrImageUrl} alt={t('QR code scan ပြီး လွှဲနိုင်ပါတယ်')}
+                  className="h-52 w-52 max-w-full rounded-control border border-line bg-white object-contain p-2" />
+                <p className="mt-1.5 text-meta text-muted">{t('QR code scan ပြီး လွှဲနိုင်ပါတယ်')}</p>
               </div>
-            ) : (
-              <p role="alert" className="flex items-start gap-2.5 rounded-control border border-warning-soft bg-warning-soft/60 px-4 py-3.5 text-sm leading-relaxed text-warning">
-                <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
-                {t('ဒီနည်းလမ်းအတွက် ဆိုင်က အကောင့် မသတ်မှတ်ရသေးပါ')}
+            )}
+            {selected.instructions && (
+              <p className="whitespace-pre-line text-sm leading-relaxed text-ink">
+                {selected.instructions}
               </p>
             )}
+
+            <fieldset className="space-y-4">
+              <legend className="mb-1 block text-meta font-bold text-ink">
+                {t('ငွေလွှဲထားတဲ့ အချက်အလက်')}
+              </legend>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field label={`${t('လွှဲထားတဲ့ ပမာဏ')} (${currency})`}>
+                  <input className={`${inputCls} border-line-strong`} required inputMode="decimal"
+                    value={claim.amount} onChange={setClaimField('amount', 'amountTouched')} />
+                </Field>
+                <Field label={t('ငွေလွှဲ အကိုးအကား (transaction ID)')}>
+                  <input className={`${inputCls} border-line-strong`} required
+                    value={claim.reference} onChange={setClaimField('reference')}
+                    autoCapitalize="none" autoComplete="off" />
+                </Field>
+                <Field label={t('ငွေလွှဲသူ အမည်')}>
+                  <input className={`${inputCls} border-line-strong`} required
+                    value={claim.senderName} onChange={setClaimField('senderName', 'senderTouched')}
+                    autoComplete="name" />
+                </Field>
+                <Field label={t('ငွေလွှဲတဲ့ အချိန်')}>
+                  <input className={`${inputCls} border-line-strong`} required type="datetime-local"
+                    value={claim.transferredAt} onChange={setClaimField('transferredAt')} />
+                </Field>
+              </div>
+              {claimDiffers && (
+                <p role="alert" className="flex items-start gap-2.5 rounded-control border border-warning-soft bg-warning-soft/60 px-4 py-3.5 text-sm leading-relaxed text-warning">
+                  <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                  {t('လွှဲထားတဲ့ ပမာဏ က ပေးချေရမည့် ပမာဏ နဲ့ မတူပါ — ဆိုင်က စစ်ဆေးပြီး ဆက်သွယ်ပါမယ်')}
+                </p>
+              )}
+            </fieldset>
+
             <div>
               <span className="mb-1 block text-meta font-medium text-ink">
                 {t('ငွေလွှဲ slip ပုံ တင်မယ်')}
@@ -1206,7 +1380,7 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
 
         <SubmitFeedback error={error} />
         <button className={`${btnCls} min-h-[54px] w-full text-base font-extrabold disabled:bg-surface-2 disabled:text-muted disabled:opacity-100`}
-          disabled={busy || slipBusy || cart.length === 0}>
+          disabled={busy || slipBusy || cart.length === 0 || offered.length === 0}>
           {(busy || slipBusy) && (
             <span aria-hidden="true" className="h-[18px] w-[18px] shrink-0 rounded-full border-[2.5px] border-current/30 border-t-current motion-safe:animate-spin" />
           )}
@@ -1215,6 +1389,11 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
         {cart.length === 0 && (
           <p className="text-center text-meta leading-relaxed text-muted">
             {t('ခြင်းထဲမှာ ပစ္စည်း မရှိပါ')}
+          </p>
+        )}
+        {offered.length === 0 && cart.length > 0 && (
+          <p className="text-center text-meta leading-relaxed text-muted">
+            {t('ဒီဆိုင်မှာ လက်ရှိ ငွေပေးချေနည်း မရှိသေးပါ — အော်ဒါ တင်လို့ မရပါ။ ဆိုင်ကို ဆက်သွယ်ပေးပါ။')}
           </p>
         )}
       </form>
@@ -1245,7 +1424,7 @@ function Confirmation({ order, currency, onBack }) {
         </dl>
         <p className="mt-3.5 text-sm leading-relaxed text-muted">
           {order.paymentMethod && order.paymentMethod !== 'cod'
-            ? t('ဆိုင်က ငွေလွှဲ slip ကို စစ်ဆေးပြီး အတည်ပြုပေးပါမယ်။')
+            ? t('ဆိုင်က ငွေလွှဲမှုကို စစ်ဆေးပြီး အတည်ပြုပေးပါမယ်။')
             : t('ဆိုင်က အော်ဒါကို အတည်ပြုပြီး ဆက်သွယ်ပေးပါမယ်။')}
         </p>
       </section>

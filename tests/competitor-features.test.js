@@ -13,6 +13,7 @@ const MIGRATIONS = [
   '0012_product_metadata.sql','0013_phase2a_storefront.sql','0014_first_party_auth.sql',
   '0020_user_phone.sql','0021_shop_branding.sql','0015_hardening.sql',
   '0016_members_platform.sql','0017_catalog_images_visibility.sql',
+  '0023_full_payment_cod.sql',
   '0022_competitor_features.sql',
 ];
 let db, app, OWNER, shopId, variantId, expiredVariantId;
@@ -26,6 +27,10 @@ beforeAll(async () => {
   const shop = await request(app).post('/shops').set(OWNER)
     .send({ name: 'Moon', slug: 'moon', currencyCode: 'MMK' }).expect(201);
   shopId = shop.body.shop.id;
+  await request(app).put(`/shops/${shopId}/payment-methods`).set(OWNER)
+    .send({ paymentMethods: [{ method: 'cod', enabled: true },
+      { method: 'kbzpay', enabled: true, accountHolderName: 'Test', accountNumber: '09123456789' },
+      { method: 'wavepay', enabled: true, accountHolderName: 'Test', accountNumber: '09123456789' }] }).expect(200);
   const p = await request(app).post(`/shops/${shopId}/products`).set(OWNER).send({
     customName: 'Serum', variants: [{ customVariantName: '30ml', sku: 'S1',
       priceMinor: 2000000, stockQuantity: 10, expiryDate: day(5), barcode: '8851234567890' }],

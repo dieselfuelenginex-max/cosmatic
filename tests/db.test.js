@@ -21,6 +21,7 @@ const MIGRATIONS = [
   '0015_hardening.sql',
   '0016_members_platform.sql',
   '0017_catalog_images_visibility.sql',
+  '0023_full_payment_cod.sql',
   '0018_mfa_lockout_recovery.sql',
 ];
 
@@ -84,7 +85,7 @@ beforeAll(async () => {
 });
 
 describe('DB-01 foundation', () => {
-  it('migrations apply cleanly and create exactly the 44 tables (37 Slice 1+2+3 + 3 auth + 2 members/platform + 1 catalog images + 1 MFA recovery codes)', async () => {
+  it('migrations apply cleanly and create exactly the tables incl. 0023 payment methods + claims', async () => {
     const { rows } = await db.query(
       `SELECT table_name FROM information_schema.tables
        WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
@@ -106,6 +107,7 @@ describe('DB-01 foundation', () => {
       'inventory_movements',
       'loyalty_ledger',
       'order_items',
+      'order_payment_claims',
       'order_status_history',
       'orders',
       'payment_allocations',
@@ -124,6 +126,7 @@ describe('DB-01 foundation', () => {
       'shop_ai_settings',
       'shop_invites',
       'shop_members',
+      'shop_payment_methods',
       'shop_product_images',
       'shop_product_variants',
       'shop_products',

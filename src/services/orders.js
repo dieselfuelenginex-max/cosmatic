@@ -8,6 +8,7 @@ import { generateOrderNumber } from './order-number.js';
 import { applyInventoryMovement } from './inventory.js';
 import { toSafeInt, toSafeMinor, mulMinor, sumMinor, addMinor } from './money.js';
 import { writeAuditLog } from './audit.js';
+import { verifyPayment, collectCod } from './shop-payments.js';
 
 /**
  * Order lifecycle (OD-08): draft -> confirmed -> completed,
@@ -362,8 +363,11 @@ export async function completeOrder(client, { shopId, orderId, userId }) {
       `cannot complete order in status ${order.status}`,
     );
   }
+  if (order.payment_status === 'cod_pending') {
+    await collectCod(client, { shopId, orderId, userId });
+  }
   const paymentStatus = await applyStatusUpdate(client, {
-    shopId, orderId, order, toStatus: 'completed',
+    shopId, orderId, order: { ...order, payment_status: order.payment_status === 'cod_pending' ? 'paid' : order.payment_status }, toStatus: 'completed',
   });
   await writeHistory(client, {
     shopId,
@@ -449,8 +453,20 @@ export async function transitionOrderStatus(
     });
   }
 
+  // Unified ledger: advancing a pending transfer = verification;
+  // completing COD = collection. Both create payment+allocation.
+  let effectiveOrder = order;
+  if (order.payment_status === 'pending_verification' &&
+      ['confirmed', 'delivering', 'completed'].includes(toStatus)) {
+    await verifyPayment(client, { shopId, orderId, userId });
+    effectiveOrder = { ...order, payment_status: 'paid' };
+  }
+  if (order.payment_status === 'cod_pending' && toStatus === 'completed') {
+    await collectCod(client, { shopId, orderId, userId });
+    effectiveOrder = { ...order, payment_status: 'paid' };
+  }
   const paymentStatus = await applyStatusUpdate(client, {
-    shopId, orderId, order, toStatus,
+    shopId, orderId, order: effectiveOrder, toStatus,
   });
   await writeHistory(client, {
     shopId,

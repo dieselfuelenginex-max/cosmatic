@@ -39,6 +39,7 @@ const MIGRATIONS = [
   '0015_hardening.sql',
   '0016_members_platform.sql',
   '0017_catalog_images_visibility.sql',
+  '0023_full_payment_cod.sql',
 ];
 
 const USER_A = '11111111-1111-1111-1111-111111111111';

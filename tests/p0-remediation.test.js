@@ -50,7 +50,9 @@ const ENV_KEYS = [
   'NODE_ENV',
 ];
 const savedEnv = {};
+let slipSeq = 0;
 const SLIP = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==';
+const uniqueSlip = () => `data:image/png;base64,${Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,++slipSeq]).toString('base64')}`;
 // PNG bytes declared as jpeg: magic-byte mismatch.
 const BAD_SLIP = 'data:image/jpeg;base64,iVBORw0KGgoAAAANSUhEUg==';
 
@@ -162,11 +164,12 @@ beforeAll(async () => {
 
   db = new PGlite();
   await applyMigrations(db, [
-    ...ALL_MIGRATIONS,
+    ...ALL_MIGRATIONS.filter((f) => f !== '0023_full_payment_cod.sql'),
     '0015_hardening.sql',
     '0016_members_platform.sql',
     '0017_catalog_images_visibility.sql',
     '0018_mfa_lockout_recovery.sql',
+    '0023_full_payment_cod.sql',
   ]);
 
   await insertUser('owner', 'owner@p0.example.com');
@@ -191,6 +194,10 @@ beforeAll(async () => {
     .send({ name: 'P0 Shop', slug: 'p0-shop', currencyCode: 'MMK' })
     .expect(201);
   shopId = shop.body.shop.id;
+  await request(app).put(`/shops/${shopId}/payment-methods`).set(as('owner'))
+    .send({ paymentMethods: [{ method: 'cod', enabled: true },
+      { method: 'kbzpay', enabled: true, accountHolderName: 'Test', accountNumber: '09123456789' },
+      { method: 'wavepay', enabled: true, accountHolderName: 'Test', accountNumber: '09123456789' }] }).expect(200);
   const other = await request(app)
     .post('/shops')
     .set(as('otherOwner'))
@@ -290,18 +297,19 @@ describe('P0-1 checkout with/without R2', () => {
     expect(codDetail.body.order.has_payment_slip).toBe(false);
     expect(codDetail.body.order.payment_slip_url).toBeNull();
 
+    const prepaidSlip = uniqueSlip();
     const prepaid = await publicOrder({
       paymentMethod: 'kbzpay',
-      paymentSlip: SLIP,
+      paymentSlip: prepaidSlip,
     }).expect(201);
     const row = await orderRow(prepaid.body.order.orderId);
-    expect(row.payment_slip_url).toBe(SLIP);
+    expect(row.payment_slip_url).toBe(prepaidSlip);
     expect(row.payment_slip_storage_key).toBeNull();
     const detail = await request(app)
       .get(`/shops/${shopId}/orders/${prepaid.body.order.orderId}`)
       .set(as('owner'))
       .expect(200);
-    expect(detail.body.order.payment_slip_url).toBe(SLIP);
+    expect(detail.body.order.payment_slip_url).toBe(prepaidSlip);
     expect(detail.body.order).not.toHaveProperty('payment_slip_storage_key');
   });
 
@@ -316,7 +324,7 @@ describe('P0-1 checkout with/without R2', () => {
     setR2(true);
     const res = await publicOrder({
       paymentMethod: 'kbzpay',
-      paymentSlip: SLIP,
+      paymentSlip: uniqueSlip(),
     }).expect(201);
     const orderId = res.body.order.orderId;
     const row = await orderRow(orderId);
@@ -361,7 +369,7 @@ describe('P0-1 checkout with/without R2', () => {
     setR2(true);
     const res = await publicOrder({
       paymentMethod: 'cod',
-      paymentSlip: SLIP,
+      paymentSlip: uniqueSlip(),
     }).expect(201);
     const row = await orderRow(res.body.order.orderId);
     expect(row.payment_slip_storage_key).toMatch(/^private\/payment-slips\//);
@@ -386,7 +394,7 @@ describe('P0-1 checkout with/without R2', () => {
     try {
       const res = await publicOrder({
         paymentMethod: 'kbzpay',
-        paymentSlip: SLIP,
+        paymentSlip: uniqueSlip(),
       }).expect(503);
       expect(res.body.error.code).toBe('STORAGE_NOT_CONFIGURED');
     } finally {
@@ -401,7 +409,7 @@ describe('P0-1 checkout with/without R2', () => {
     const ordersBefore = await orderCount();
     await publicOrder({
       paymentMethod: 'kbzpay',
-      paymentSlip: SLIP,
+      paymentSlip: uniqueSlip(),
       items: [{ variantId, quantity: 999 }],
     }).expect(409);
     const calls = fetchCalls.slice(callsBefore);
@@ -413,7 +421,7 @@ describe('P0-1 checkout with/without R2', () => {
   it('duplicate checkout replays: one order, one upload; conflict is 409', async () => {
     setR2(true);
     const headers = { 'Idempotency-Key': 'p0-duplicate-1' };
-    const body = { paymentMethod: 'kbzpay', paymentSlip: SLIP };
+    const body = { paymentMethod: 'kbzpay', paymentSlip: uniqueSlip() };
     const callsBefore = fetchCalls.length;
     const ordersBefore = await orderCount();
     const first = await publicOrder(body, headers).expect(201);

@@ -36,7 +36,8 @@ export const ALL_MIGRATIONS = [
   '0014_first_party_auth.sql',
   '0020_user_phone.sql', // additive; auth code selects users.phone
   '0021_shop_branding.sql',
-  '0022_competitor_features.sql', // additive; shop routes select logo/banner
+  '0022_competitor_features.sql',
+  '0023_full_payment_cod.sql', // additive; shop routes select logo/banner
 ];
 
 export async function applyMigrations(db, files = ALL_MIGRATIONS) {

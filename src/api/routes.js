@@ -62,6 +62,11 @@ import {
   uploadShopBrandingImage,
 } from '../services/shop-branding.js';
 import { deleteProductImageObject } from '../storage/product-images.js';
+import {
+  ensurePaymentMethods, listPaymentMethods, updatePaymentMethods,
+  verifyPayment, rejectPayment, collectCod, resubmitPaymentClaim,
+  getPaymentHistory,
+} from '../services/shop-payments.js';
 
 /**
  * Slice 4 core API. All shop routes run inside one tenant-context
@@ -144,7 +149,7 @@ export { resetPublicRateLimits };
 
 function validatePaymentSlip(slip, paymentMethod) {
   if (slip === undefined || slip === null) {
-    if (paymentMethod === 'kbzpay' || paymentMethod === 'wavepay') {
+    if (['kbzpay','wavepay','bank_transfer'].includes(paymentMethod)) {
       throw new HttpError(
         'VALIDATION',
         `paymentSlip is required for ${paymentMethod}`,
@@ -194,6 +199,7 @@ export function registerRoutes(app, ctx) {
             `INSERT INTO shop_settings (shop_id, updated_by_user_id) VALUES ($1, $2)`,
             [shopId, req.user.id],
           );
+          await ensurePaymentMethods(client, shopId, { legacy: false, userId: req.user.id });
           const subscription = await startTrialSubscription(client, { shopId });
           await audit(
             client,
@@ -245,7 +251,8 @@ export function registerRoutes(app, ctx) {
         [shopId],
       );
       return {
-        shop: { ...rows[0], payment_info: normalizePaymentInfo(rows[0].payment_info) },
+        shop: { ...rows[0], payment_info: normalizePaymentInfo(rows[0].payment_info),
+                paymentMethods: await listPaymentMethods(client, shopId) },
         role,
       };
     }),
@@ -359,6 +366,15 @@ export function registerRoutes(app, ctx) {
           ...updated.rows[0],
           payment_info: normalizePaymentInfo(updated.rows[0].payment_info),
         };
+        if (body.paymentInfo !== undefined) {
+          const curMethods = await listPaymentMethods(client, c.shopId);
+          await updatePaymentMethods(client, { shopId: c.shopId, userId: c.userId,
+            methods: curMethods.map((m) => (m.method === 'kbzpay' || m.method === 'wavepay')
+              ? { ...m, enabled: Boolean(shop.payment_info[m.method]),
+                  accountHolderName: shop.payment_info[m.method]?.name ?? null,
+                  accountNumber: shop.payment_info[m.method]?.phone ?? null }
+              : m) });
+        }
         await audit(client, c, 'shop.settings_update', 'shop', c.shopId, {
           slug: shop.slug,
           paymentInfo: shop.payment_info,
@@ -375,6 +391,26 @@ export function registerRoutes(app, ctx) {
       { mutation: true, ownerOnly: true },
     ),
   );
+
+  app.get('/shops/:shopId/payment-methods', shopRoute(async (client, c) => ({
+    paymentMethods: await listPaymentMethods(client, c.shopId),
+  })));
+  const paymentMethodBody = z.object({
+    method: z.enum(['kbzpay','wavepay','bank_transfer','cod']),
+    enabled: z.boolean(),
+    accountHolderName: z.string().max(100).nullable().optional(),
+    accountNumber: z.string().max(50).nullable().optional(),
+    bankName: z.string().max(100).nullable().optional(),
+    qrImageUrl: z.string().url().max(2048).refine((u)=>/^https?:\/\//i.test(u)).nullable().optional(),
+    instructions: z.string().max(1000).nullable().optional(),
+    displayOrder: z.number().int().min(0).max(999).optional(),
+  }).strict();
+  app.put('/shops/:shopId/payment-methods', shopRoute(async (client, c) => {
+    const body = parse(z.object({ paymentMethods: z.array(paymentMethodBody).min(1).max(4) }).strict(), c.req.body);
+    const paymentMethods = await updatePaymentMethods(client, {
+      shopId: c.shopId, userId: c.userId, methods: body.paymentMethods });
+    return { paymentMethods };
+  }, { mutation: true, ownerOnly: true }));
 
   // Owner-only branding image upload (logo/banner) via the shared
   // product-image R2 pipeline; 503 when R2 is unconfigured (the
@@ -442,14 +478,19 @@ export function registerRoutes(app, ctx) {
     if (!shop) throw new HttpError('NOT_FOUND', 'shop not found');
     return shop;
   }
-  const publicShopView = (shop) => ({
+  const publicShopView = (shop, paymentMethods = []) => ({
     id: shop.id,
     name: shop.name,
     slug: shop.slug,
     currencyCode: shop.currency_code,
     paymentInfo: normalizePaymentInfo(shop.payment_info),
+    paymentMethods,
     ...brandingView(shop),
   });
+  async function enabledMethods(shop) {
+    return withTenantContext(pool, { shopId: shop.id },
+      (client) => listPaymentMethods(client, shop.id, { enabledOnly: true }));
+  }
 
   app.get(
     '/public/shops/:slug',
@@ -472,7 +513,7 @@ export function registerRoutes(app, ctx) {
         (client) =>
           listPublicProducts(client, { shopId: shop.id, ...query }),
       );
-      return { shop: publicShopView(shop), ...result };
+      return { shop: publicShopView(shop, await enabledMethods(shop)), ...result };
     }),
   );
 
@@ -493,7 +534,7 @@ export function registerRoutes(app, ctx) {
           }),
       );
       if (!product) throw new HttpError('NOT_FOUND', 'product not found');
-      return { shop: publicShopView(shop), product };
+      return { shop: publicShopView(shop, await enabledMethods(shop)), product };
     }),
   );
 
@@ -508,7 +549,12 @@ export function registerRoutes(app, ctx) {
           customerPhone: z.string().min(5).max(50),
           shippingAddress: z.string().min(1).max(1000),
           customerNote: z.string().max(1000).optional(),
-          paymentMethod: z.enum(['kbzpay', 'wavepay', 'cod']),
+          paymentMethod: z.enum(['kbzpay', 'wavepay', 'bank_transfer', 'cod']),
+          claimedAmountMinor: z.number().int().positive().optional(),
+          transactionReference: z.string().min(1).max(200).optional(),
+          senderName: z.string().min(1).max(150).optional(),
+          senderAccount: z.string().min(1).max(100).optional(),
+          transferredAt: z.string().datetime().optional(),
           // Unknown item fields (e.g. a client-sent price) are
           // stripped by Zod; prices always come from the DB.
           items: z
@@ -588,6 +634,36 @@ export function registerRoutes(app, ctx) {
       } catch (err) {
         // Compensating delete: the order transaction failed, so
         // the uploaded slip must not linger unreferenced.
+        if (storedSlip?.storageKey) await slipStorage.delete(storedSlip.storageKey);
+        throw err;
+      }
+    }),
+  );
+
+  app.post(
+    '/public/shops/:slug/orders/:orderNumber/payment-claim',
+    handler(async (req) => {
+      await assertPublicRateLimit(pool, req, 'publicOrders');
+      const shop = await publicShopOr404(req.params.slug);
+      const body = parse(z.object({
+        customerPhone: z.string().min(5).max(50),
+        claimedAmountMinor: z.number().int().positive(),
+        transactionReference: z.string().min(1).max(200),
+        senderName: z.string().min(1).max(150).optional(),
+        senderAccount: z.string().min(1).max(100).optional(),
+        transferredAt: z.string().datetime().optional(),
+        paymentSlip: z.string().max(3_000_000),
+      }).strict(), req.body);
+      const paymentSlip = validatePaymentSlip(body.paymentSlip, 'kbzpay');
+      const slipStorage = getSlipStorage();
+      const storedSlip = await slipStorage.store({ shopId: shop.id, dataUrl: paymentSlip });
+      try {
+        const result = await withTenantContext(pool, { shopId: shop.id }, (client) =>
+          resubmitPaymentClaim(client, { shopId: shop.id,
+            orderNumber: req.params.orderNumber,
+            body: { ...body, paymentSlip }, storedSlip }));
+        return created(result);
+      } catch (err) {
         if (storedSlip?.storageKey) await slipStorage.delete(storedSlip.storageKey);
         throw err;
       }
@@ -1362,6 +1438,8 @@ export function registerRoutes(app, ctx) {
                 COALESCE(o.customer_phone, cu.phone) AS customer_phone,
                 o.shipping_address, o.customer_note,
                 o.payment_method, o.payment_status, o.reserved_until,
+                o.payment_destination_snapshot, o.cod_collected_amount_minor,
+                o.cod_collected_at, o.cod_collected_by_user_id,
                 o.payment_slip_url, o.payment_slip_storage_key,
                 o.confirmed_at, o.completed_at, o.cancelled_at,
                 o.created_at
@@ -1404,7 +1482,8 @@ export function registerRoutes(app, ctx) {
         ...num(orderRow),
         ...slipViewForOrder(rows[0]),
       };
-      return { order, items: items.rows.map(num), payment };
+      const history = await getPaymentHistory(client, c.shopId, orderId);
+      return { order: { ...order, paymentClaim: history.claim }, items: items.rows.map(num), payment, paymentHistory: history };
     }),
   );
 
@@ -1464,6 +1543,43 @@ export function registerRoutes(app, ctx) {
       { mutation: true, ownerOnly: true, skipReadOnlyCheck: true },
     ),
   );
+
+  app.get('/shops/:shopId/orders/:orderId/payment', shopRoute(async (client, c) => {
+    const orderId = parse(uuid, c.req.params.orderId);
+    return getPaymentHistory(client, c.shopId, orderId);
+  }));
+  app.post('/shops/:shopId/orders/:orderId/payment/verify', shopRoute(async (client, c) => {
+    const orderId = parse(uuid, c.req.params.orderId);
+    const body = parse(z.object({
+      verifiedAmountMinor: z.number().int().positive().optional(),
+      note: z.string().max(500).nullable().optional(),
+      overpaymentResolution: z.string().min(1).max(500).nullable().optional(),
+    }).strict().default({}), c.req.body ?? {});
+    const idem = await beginIdempotency(client, { req: c.req, shopId: c.shopId, userId: c.userId, operation: 'payment.verify' });
+    if (idem.replay) return { __status: idem.replay.status, body: idem.replay.body };
+    const result = await verifyPayment(client, { shopId: c.shopId, orderId, userId: c.userId, ...body });
+    await idem.complete(200, result);
+    return result;
+  }, { mutation: true }));
+  app.post('/shops/:shopId/orders/:orderId/payment/reject', shopRoute(async (client, c) => {
+    const orderId = parse(uuid, c.req.params.orderId);
+    const body = parse(z.object({
+      reason: z.string().min(1).max(500),
+      requestResubmission: z.boolean().default(true),
+    }).strict(), c.req.body);
+    return rejectPayment(client, { shopId: c.shopId, orderId, userId: c.userId, ...body });
+  }, { mutation: true }));
+  app.post('/shops/:shopId/orders/:orderId/payment/collect-cod', shopRoute(async (client, c) => {
+    const orderId = parse(uuid, c.req.params.orderId);
+    const body = parse(z.object({
+      collectedAmountMinor: z.number().int().positive().optional(),
+    }).strict().default({}), c.req.body ?? {});
+    const idem = await beginIdempotency(client, { req: c.req, shopId: c.shopId, userId: c.userId, operation: 'payment.collect_cod' });
+    if (idem.replay) return { __status: idem.replay.status, body: idem.replay.body };
+    const result = await collectCod(client, { shopId: c.shopId, orderId, userId: c.userId, ...body });
+    await idem.complete(200, result);
+    return result;
+  }, { mutation: true }));
 
   // -------------------------------------------------------- payments
   app.post(

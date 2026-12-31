@@ -113,11 +113,12 @@ function Badge({ count, className = '' }) {
     </span>
   );
 }
-export function Switch({ checked, onChange, label }) {
+export function Switch({ checked, onChange, label, disabled = false }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label}
+      disabled={disabled}
       onClick={onChange}
-      className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors ${checked ? 'bg-brand' : 'bg-line-strong'}`}>
+      className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${checked ? 'bg-brand' : 'bg-line-strong'}`}>
       <span aria-hidden="true"
         className={`absolute top-[3px] h-[26px] w-[26px] rounded-full bg-white shadow transition-all ${checked ? 'right-[3px]' : 'left-[3px]'}`} />
     </button>
