@@ -61,7 +61,7 @@ export function ErrorBox({ error, onRetry }) {
       <p>{error?.message || t('အမှားဖြစ်သွားတယ်')}</p>
       {onRetry && (
         <button onClick={onRetry}
-          className="mt-2 inline-flex h-12 items-center rounded-control bg-primary px-4 text-sm font-medium text-on-primary">
+          className="mt-2 inline-flex h-11 items-center rounded-control bg-primary px-4 text-sm font-medium text-on-primary">
           {t('ပြန်ကြိုးစားမယ်')}
         </button>
       )}
@@ -81,8 +81,8 @@ export function PermissionBox({ text }) {
 
 export function Empty({ text, action }) {
   return (
-    <div className="rounded-card border border-line bg-surface px-5 py-8 text-center">
-      <span className="mx-auto flex h-[58px] w-[58px] items-center justify-center rounded-full bg-primary-soft text-brand" aria-hidden="true">
+    <div className="rounded-card border border-line bg-surface px-4 py-6 text-center">
+      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-brand" aria-hidden="true">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
       </span>
       <p className="mt-3 text-sm leading-relaxed text-muted">{text}</p>
@@ -92,13 +92,13 @@ export function Empty({ text, action }) {
 }
 
 export const inputCls =
-  'min-h-[54px] w-full rounded-control border-[1.5px] border-line-strong bg-surface px-[15px] text-base text-ink placeholder:text-muted focus:border-brand disabled:bg-background';
+  'min-h-[48px] w-full rounded-control border-[1.5px] border-line-strong bg-surface px-3.5 text-base text-ink placeholder:text-muted focus:border-brand disabled:bg-background';
 export const labelCls = 'mb-2 block text-[13px] font-bold text-ink';
 export const btnCls =
-  'inline-flex h-12 min-h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control bg-primary px-[18px] text-[15px] font-bold text-on-primary transition-colors hover:bg-brand active:bg-brand disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-11 min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control bg-primary px-4 text-sm font-bold leading-[1.35] text-on-primary transition-colors hover:bg-brand active:bg-brand disabled:cursor-not-allowed disabled:opacity-40';
 export const btnGhostCls =
-  'inline-flex h-12 min-h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-line-strong bg-surface px-[18px] text-[15px] font-bold text-primary transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-40';
-export const cardCls = 'min-w-0 rounded-card border border-line bg-surface p-5';
+  'inline-flex h-11 min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-line-strong bg-surface px-4 text-sm font-bold leading-[1.35] text-primary transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-40';
+export const cardCls = 'min-w-0 rounded-card border border-line bg-surface p-4 sm:p-5';
 
 export function Field({ label, children }) {
   return (
@@ -141,7 +141,7 @@ export function SubmitFeedback({ error, done }) {
 
 /** Design-system helpers (Figma: GLOVERA — Shop Management Dashboard). */
 export const eyebrowCls = 'text-eyebrow font-medium uppercase tracking-[0.08em] text-muted';
-export const pageTitleCls = 'text-2xl font-semibold leading-snug tracking-tight text-ink sm:text-[28px]';
+export const pageTitleCls = 'text-[21px] font-semibold leading-snug tracking-tight text-ink sm:text-[28px]';
 export const sectionTitleCls = 'text-[17px] font-semibold text-ink';
 export const chipCls =
   'inline-flex max-w-full items-center gap-1.5 truncate whitespace-nowrap rounded-full px-2.5 py-1 text-[11.5px] font-bold leading-[1.35]';
@@ -193,10 +193,10 @@ export function KpiCard({ label, value, sub, icon }) {
  *  Replaces generic KPI icon cards on the dashboard. */
 export function SummaryPanel({ eyebrow, heroLabel, heroValue, heroSub, stats = [], alert }) {
   return (
-    <section className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-[#1f382e] to-[#14261e] p-[22px] text-[#eef4e6]">
+    <section className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-[#1f382e] to-[#14261e] p-4 text-[#eef4e6] sm:p-[22px]">
       {eyebrow && <p className="text-eyebrow font-semibold uppercase tracking-[0.08em] text-lime">{eyebrow}</p>}
       <p className="mt-3 text-meta text-white/80">{heroLabel}</p>
-      <p className="mt-[7px] text-[36px] font-extrabold leading-[1.2] tracking-tight tabular-nums">{heroValue}</p>
+      <p className="mt-[7px] text-[30px] font-extrabold leading-[1.2] tracking-tight tabular-nums sm:text-[36px]">{heroValue}</p>
       {heroSub && <p className="mt-1 text-sm text-white/80">{heroSub}</p>}
       {stats.length > 0 && (
         <div className="mt-5 grid grid-cols-3 divide-x divide-white/20 border-t border-white/20 pt-4">
@@ -220,7 +220,7 @@ export function ProfileCard({ name, email, phone, roleLabel, planLabel, action }
   return (
     <section className={cardCls}>
       <div className="flex items-center gap-4">
-        <span className="flex h-[68px] w-[68px] shrink-0 ring-4 ring-primary-soft items-center justify-center rounded-full bg-lime text-2xl font-bold text-primary-deep" aria-hidden="true">{initial}</span>
+        <span className="flex h-14 w-14 shrink-0 ring-4 ring-primary-soft items-center justify-center rounded-full bg-lime text-xl font-bold text-primary-deep" aria-hidden="true">{initial}</span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-lg font-semibold leading-snug text-ink">{name || email}</p>
           {email && name && <p className="truncate text-sm text-muted">{email}</p>}
@@ -284,7 +284,7 @@ export function BottomSheet({ open, title, onClose, children }) {
         <div className="flex items-start justify-between gap-3">
           <h3 className="min-w-0 text-lg font-semibold leading-snug text-ink">{title}</h3>
           <button type="button" onClick={onClose} aria-label={t('ပိတ်မယ်')}
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-muted hover:bg-background">
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-background">
             <span aria-hidden="true" className="text-xl leading-none">×</span>
           </button>
         </div>
@@ -312,7 +312,7 @@ export class ErrorBoundary extends Component {
           {en ? 'Please reload the page.' : 'Page ကို ပြန် load လုပ်ပေးပါ။'}
         </p>
         <button
-          className="mt-4 inline-flex h-12 items-center rounded-control bg-primary px-4 text-sm font-medium text-on-primary"
+          className="mt-4 inline-flex h-11 items-center rounded-control bg-primary px-4 text-sm font-medium text-on-primary"
           onClick={() => window.location.reload()}
         >
           {en ? 'Reload' : 'ပြန် load မယ်'}

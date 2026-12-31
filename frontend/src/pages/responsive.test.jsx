@@ -26,7 +26,7 @@ describe('responsive layout guards (390px)', () => {
   });
   it('buttons meet 44px tap target', () => {
     const ui = read('../components/ui.jsx');
-    expect(ui).toContain('h-12 min-h-12');
+    expect(ui).toContain('h-11 min-h-11'); // 44px tap target, compact
     expect(ui).not.toContain('h-10 min-h-10');
   });
   it('auth pages fill mobile width (no tiny centered card)', () => {
@@ -35,7 +35,7 @@ describe('responsive layout guards (390px)', () => {
     expect(s).not.toContain('max-w-sm');
     expect(s).toContain('w-full rounded-card');
     const ui = read('../components/ui.jsx');
-    expect(ui).toContain('min-h-[54px] w-full');
+    expect(ui).toContain('min-h-[48px] w-full');
     expect(ui).toContain('text-base'); // readable, no mobile auto-zoom
     for (const f of ['./Shops.jsx', './Account.jsx']) {
       expect(read(f)).toContain('mx-auto w-full max-w-2xl');

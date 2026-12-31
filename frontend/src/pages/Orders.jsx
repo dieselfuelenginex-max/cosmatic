@@ -13,7 +13,7 @@ import {
   useLoad, useSubmit,
 } from '../components/ui.jsx';
 import {
-  IconCheck, IconChevronRight, IconImage, IconMoney, IconPlus,
+  IconCheck, IconChevronRight, IconCopy, IconImage, IconMoney, IconPlus,
   IconSearch, IconTruck, IconWallet, IconX,
 } from '../components/icons.jsx';
 
@@ -89,9 +89,39 @@ function SearchInput({ value, onChange, placeholder }) {
   return (
     <div className="relative">
       <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
-      <input className={`${inputCls} h-[50px] min-h-[50px] pl-10`} placeholder={placeholder}
+      <input className={`${inputCls} h-12 pl-10`} placeholder={placeholder}
         value={value} onChange={onChange} />
     </div>
+  );
+}
+
+/** Copy order number with feedback (clipboard + fallback). */
+export function OrderIdCopy({ orderNumber, className = '' }) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+  if (!orderNumber) return null;
+  async function copy() {
+    let ok = false;
+    try { await navigator.clipboard.writeText(orderNumber); ok = true; } catch {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = orderNumber;
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        ok = document.execCommand('copy'); ta.remove();
+      } catch { ok = false; }
+    }
+    if (ok) { setCopied(true); setTimeout(() => setCopied(false), 2000); }
+  }
+  return (
+    <button type="button" onClick={copy}
+      aria-label={t('Order ID ကူးမယ်')} title={t('Order ID ကူးမယ်')}
+      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-background hover:text-primary ${className}`}>
+      {copied
+        ? <IconCheck className="h-[18px] w-[18px] text-brand" />
+        : <IconCopy className="h-[18px] w-[18px]" />}
+      <span role="status" className="sr-only">{copied ? t('ကူးပြီးပြီ') : ''}</span>
+    </button>
   );
 }
 
@@ -342,16 +372,19 @@ function OrderCard({
     ? (PAYMENT_METHOD_LABEL[o.payment_method]
       ? t(PAYMENT_METHOD_LABEL[o.payment_method]) : o.payment_method)
     : '';
-  const dangerBtn = 'inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap '
-    + 'rounded-control border border-danger-soft bg-surface px-[18px] text-[15px] '
+  const dangerBtn = 'inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap '
+    + 'rounded-control border border-danger-soft bg-surface px-3 text-sm leading-[1.35] '
     + 'font-bold text-danger disabled:cursor-not-allowed disabled:opacity-40';
   return (
-    <article className="rounded-card border border-line bg-surface p-[18px]">
+    <article className="rounded-card border border-line bg-surface p-4">
       <div className="flex items-center justify-between gap-2.5">
-        <Link to={`/shops/${shopId}/orders/${o.id}`}
-          className="min-w-0 truncate text-[13px] font-extrabold tabular-nums text-ink">
-          {o.order_number}
-        </Link>
+        <span className="-my-2 flex min-w-0 items-center">
+          <Link to={`/shops/${shopId}/orders/${o.id}`}
+            className="min-w-0 truncate text-[13px] font-extrabold tabular-nums text-ink">
+            {o.order_number}
+          </Link>
+          <OrderIdCopy orderNumber={o.order_number} className="-mr-1 w-9" />
+        </span>
         <span className="shrink-0 whitespace-nowrap text-xs text-faint">
           {whenLabel(o.created_at, t, lang)}
         </span>
@@ -482,16 +515,26 @@ function OrderList({ shopId, shop, readOnly, counts }) {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [error, setError] = useState(null);
+  // Searching must look across ALL statuses: a completed order
+  // searched from the "to verify" tab previously showed empty
+  // because only that tab's orders were ever fetched.
+  const searching = debouncedSearch.trim().length > 0;
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(id);
+  }, [search]);
   const { busy, error: actionError, done, run } = useSubmit();
 
   const fetchPage = useCallback(
     async (offset) => {
       const qs = new URLSearchParams({ limit: PAGE_SIZE, offset });
-      if (status) qs.set('status', status);
+      if (status && !searching) qs.set('status', status);
+      if (searching) qs.set('limit', 100);
       return api.get(`/shops/${shopId}/orders?${qs}`);
     },
-    [shopId, status],
+    [shopId, status, searching],
   );
 
   const reload = useCallback(async () => {
@@ -587,7 +630,8 @@ function OrderList({ shopId, shop, readOnly, counts }) {
     <section className="space-y-3">
       <SearchInput placeholder={t('Order နံပါတ် / ဝယ်သူ / ဖုန်း ရှာမယ်…')}
         value={search} onChange={(e) => setSearch(e.target.value)} />
-      <SegTabs tabs={orderedTabs} value={status} onChange={setStatus}
+      <SegTabs tabs={orderedTabs} value={searching ? '' : status}
+        onChange={(v) => { setSearch(''); setDebouncedSearch(''); setStatus(v); }}
         label={t('အော်ဒါ အခြေအနေ')} />
       <SubmitFeedback error={actionError} done={done} />
       {loading && <Loading />}
@@ -901,8 +945,8 @@ export function OrderDetail() {
 
   const groupCap = 'mb-[-8px] ml-1 text-[11px] font-bold uppercase tracking-[0.13em] text-faint';
   const kv = 'flex items-baseline justify-between gap-4 border-b border-line py-3 text-[13.5px] last:border-b-0';
-  const dangerBtn = 'inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap '
-    + 'rounded-control border border-danger-soft bg-surface px-[18px] text-[15px] '
+  const dangerBtn = 'inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap '
+    + 'rounded-control border border-danger-soft bg-surface px-3 text-sm leading-[1.35] '
     + 'font-bold text-danger disabled:cursor-not-allowed disabled:opacity-40';
   const methodLabel = paymentMethod
     ? (PAYMENT_METHOD_LABEL[paymentMethod]
@@ -912,17 +956,20 @@ export function OrderDetail() {
   return (
     <div className="space-y-5">
       {/* Screen 11 backbar: round back, title + id meta, status chip. */}
-      <div className="flex min-h-12 items-center gap-3">
+      <div className="flex min-h-11 items-center gap-2">
         <Link to={`/shops/${shopId}/orders`} aria-label={t('အော်ဒါ')}
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-primary">
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-primary">
           <IconChevronRight className="h-5 w-5 rotate-180" />
         </Link>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-base font-semibold leading-[1.45] text-ink">
             {t('အော်ဒါ အသေးစိတ်')}
           </span>
-          <span className="block truncate text-xs leading-[1.5] text-muted">
-            {order.order_number} · {whenLabel(order.created_at, t, lang)}
+          <span className="flex min-w-0 items-center gap-0.5 text-xs leading-[1.5] text-muted">
+            <span className="truncate tabular-nums">
+              {order.order_number} · {whenLabel(order.created_at, t, lang)}
+            </span>
+            <OrderIdCopy orderNumber={order.order_number} className="-my-2" />
           </span>
         </span>
         <span className={`${chipCls} shrink-0 ${statusChip(order.status)}`}>
@@ -941,7 +988,7 @@ export function OrderDetail() {
           <p className={groupCap}>{t('ဝယ်သူ')}</p>
           <section className="rounded-card border border-line bg-surface p-4 sm:p-[18px]">
             <div className="flex items-center gap-3.5">
-              <Avatar name={customerName || '?'} size={52} />
+              <Avatar name={customerName || '?'} size={44} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-base font-semibold leading-[1.4] text-ink">
                   {customerName || t('ဝယ်သူ မရွေးထား')}

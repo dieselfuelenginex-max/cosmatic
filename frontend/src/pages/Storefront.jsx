@@ -427,32 +427,32 @@ export default function Storefront() {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-20 border-b border-line bg-background/95 backdrop-blur">
-        <div className="mx-auto flex min-h-[72px] max-w-6xl items-center gap-3 px-5 py-3">
+        <div className="mx-auto flex min-h-[60px] max-w-6xl items-center gap-2 px-4 py-2 sm:gap-3 sm:px-5">
           {(shop.logoUrl || shop.logo_url) ? (
             <img src={shop.logoUrl || shop.logo_url} alt=""
-              className="h-12 w-12 shrink-0 rounded-full border border-line bg-surface object-cover" />
+              className="h-10 w-10 shrink-0 rounded-full border border-line bg-surface object-cover sm:h-12 sm:w-12" />
           ) : (
             <span aria-hidden="true"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-lime text-lg font-extrabold text-primary-deep">
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime text-base font-extrabold text-primary-deep sm:h-12 sm:w-12">
               {(shop.name || 'C').trim().charAt(0).toUpperCase()}
             </span>
           )}
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-1.5 text-[8.5px] font-bold uppercase leading-tight tracking-[0.24em] text-faint">
+            <p className="hidden items-center gap-1.5 text-[8.5px] font-bold uppercase leading-tight tracking-[0.24em] text-faint sm:flex">
               <BrandLogo size={16} /> GLOVERA
             </p>
-            <h1 className="truncate text-[25px] font-extrabold leading-[1.15] tracking-tight text-ink">
+            <h1 className="truncate text-lg font-extrabold leading-[1.3] tracking-tight text-ink sm:text-[25px]">
               {shop.name}
             </h1>
             {tagline && (
-              <p className="mt-0.5 truncate text-meta leading-relaxed text-muted">{tagline}</p>
+              <p className="mt-0.5 hidden truncate text-meta leading-relaxed text-muted sm:block">{tagline}</p>
             )}
           </div>
           <HeaderControls />
           <button
             type="button"
             aria-label={`${t('ဈေးခြင်း')}${count > 0 ? ` · ${count}` : ''}`}
-            className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-primary"
+            className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-primary"
             onClick={() => setCartOpen(true)}
           >
             <IconCart className="h-[21px] w-[21px]" />
@@ -465,7 +465,7 @@ export default function Storefront() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-5 pb-32 pt-5">
+      <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-4 sm:px-5 sm:pt-5">
         {view === 'confirmed' && confirmation ? (
           <Confirmation
             order={confirmation}
@@ -486,7 +486,7 @@ export default function Storefront() {
             }}
           />
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-4">
             <OfflineBanner />
             {bannerUrl && !search && !category && page === 1 && (
               <section className="overflow-hidden rounded-[20px] border border-line bg-surface">
@@ -518,7 +518,7 @@ export default function Storefront() {
             <div className="relative">
               <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-faint" />
               <input
-                className={`${inputCls} h-[50px] border-line-strong pl-11`}
+                className={`${inputCls} h-12 border-line-strong pl-10`}
                 placeholder={t('ပစ္စည်း ရှာမယ်…')}
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
@@ -551,7 +551,7 @@ export default function Storefront() {
                 </div>
               </section>
             )}
-            <div className="-mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1.5 [mask-image:linear-gradient(90deg,#000_88%,transparent)] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:[mask-image:none]">
+            <div className="-mx-4 flex snap-x gap-1.5 overflow-x-auto px-4 pb-1.5 sm:-mx-5 sm:px-5 [mask-image:linear-gradient(90deg,#000_88%,transparent)] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:[mask-image:none]">
               {[['', 'အမျိုးအစား အားလုံး'], ...CATEGORIES].map(([value, label]) => (
                 <button
                   key={value || 'all'}
@@ -559,8 +559,8 @@ export default function Storefront() {
                   aria-pressed={category === value}
                   onClick={() => { setCategory(value); setPage(1); }}
                   className={category === value
-                    ? 'flex min-h-11 shrink-0 snap-start items-center whitespace-nowrap rounded-full border border-primary bg-primary px-4 py-2.5 text-meta font-semibold text-on-primary'
-                    : 'flex min-h-11 shrink-0 snap-start items-center whitespace-nowrap rounded-full border border-line-strong bg-surface px-4 py-2.5 text-meta font-semibold text-muted'}
+                    ? 'flex min-h-11 shrink-0 snap-start items-center whitespace-nowrap rounded-full border border-primary bg-primary px-3.5 py-2 text-[13px] font-semibold leading-[1.35] text-on-primary'
+                    : 'flex min-h-11 shrink-0 snap-start items-center whitespace-nowrap rounded-full border border-line-strong bg-surface px-3.5 py-2 text-[13px] font-semibold leading-[1.35] text-muted'}
                 >
                   {t(label)}
                 </button>
@@ -661,7 +661,7 @@ export default function Storefront() {
                         </p>
                         <button
                           type="button"
-                          className={`${btnCls} mt-2.5 min-h-12 w-full px-2 text-meta font-extrabold disabled:border disabled:border-line-strong disabled:bg-surface-2 disabled:text-muted disabled:opacity-100`}
+                          className={`${btnCls} mt-2.5 w-full px-2 text-[13px] font-extrabold disabled:border disabled:border-line-strong disabled:bg-surface-2 disabled:text-muted disabled:opacity-100`}
                           disabled={soldOut || atCap || !cartProduct.variantId}
                           onClick={() => add(cartProduct)}
                         >

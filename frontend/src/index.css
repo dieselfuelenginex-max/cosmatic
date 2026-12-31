@@ -71,11 +71,15 @@
 }
 
 body {
-  font-family: Inter,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font-family: Inter,-apple-system,"Segoe UI",Roboto,"Noto Sans Myanmar","Myanmar Text",Padauk,sans-serif;
   @apply bg-background text-ink antialiased;
   line-height: 1.6; /* v3: breathable leading, was cramped */
 }
-h1, h2, h3, h4 { line-height: 1.25; }
+h1, h2, h3, h4 { line-height: 1.3; }
+/* Buttons: compact leading so tall Burmese glyphs are not clipped
+   inside the 44px control height (KB: line-height by size). */
+button { line-height: 1.35; }
+:root[lang="my"] button { letter-spacing: 0; }
 p, li, dd, dt { line-height: 1.6; }
 
 /* Visible keyboard/tap focus everywhere (audit U5). */

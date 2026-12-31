@@ -217,7 +217,7 @@ export const EN = {
   'ပစ္စည်းရောက်မှ ငွေချေ (COD)': 'Cash on delivery (COD)',
   'ငွေလွှဲရန် အကောင့်': 'Account to transfer to',
   'အကောင့်အမည်': 'Account name',
-  'ကူးမယ်': 'Copy', 'ကူးပြီးပြီ': 'Copied',
+  'ကူးမယ်': 'Copy', 'ကူးပြီးပြီ': 'Copied', 'Order ID ကူးမယ်': 'Copy order ID',
   'ငွေလွှဲ slip ပုံ တင်မယ်': 'Upload payment slip',
   'ငွေလွှဲ slip': 'Payment slip',
   'slip ပုံ ရွေးပါ': 'Choose slip image',
@@ -733,7 +733,7 @@ export function LangToggle({ className = '' }) {
       type="button"
       onClick={() => setLang(value)}
       aria-pressed={lang === value}
-      className={`inline-flex h-full items-center whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium ${
+      className={`inline-flex h-full items-center whitespace-nowrap rounded-full px-2 text-[11.5px] font-semibold leading-none ${
         lang === value ? 'bg-primary text-on-primary' : 'text-muted'
       }`}
     >
@@ -741,8 +741,8 @@ export function LangToggle({ className = '' }) {
     </button>
   );
   return (
-    <div className={`inline-flex h-12 shrink-0 items-center gap-1 rounded-full border border-line bg-surface p-1 ${className}`}>
-      <IconGlobe className="ml-1 h-5 w-5 shrink-0 text-muted" />
+    <div className={`inline-flex h-11 shrink-0 items-center gap-0.5 rounded-full border border-line bg-surface p-0.5 ${className}`}>
+      <IconGlobe className="ml-1.5 hidden h-4 w-4 shrink-0 text-muted min-[420px]:block" />
       {seg('en', 'EN')}
       {seg('mm', 'မြန်မာ')}
     </div>

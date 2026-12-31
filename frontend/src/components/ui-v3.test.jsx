@@ -4,7 +4,7 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 describe('GLOVERA v3 design system', () => {
   it('line-height 1.6 and 48px controls', () => {
     expect(read('../index.css')).toContain('line-height: 1.6');
-    expect(read('./ui.jsx')).toContain('h-12 min-h-12');
+    expect(read('./ui.jsx')).toContain('h-11 min-h-11');
   });
   it('summary panel, profile, plan card, bottom sheet exist', () => {
     const ui = read('./ui.jsx');

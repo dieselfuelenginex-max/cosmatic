@@ -54,9 +54,9 @@ export function ThemeToggle({ className = '' }) {
       aria-pressed={dark}
       aria-label={t(dark ? 'အလင်း theme' : 'အမှောင် theme')}
       title={t(dark ? 'အလင်း theme' : 'အမှောင် theme')}
-      className={`inline-flex h-12 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:bg-background ${className}`}
+      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:bg-background ${className}`}
     >
-      {dark ? <IconSun className="h-5 w-5" /> : <IconMoon className="h-5 w-5" />}
+      {dark ? <IconSun className="h-[18px] w-[18px]" /> : <IconMoon className="h-[18px] w-[18px]" />}
     </button>
   );
 }
@@ -72,7 +72,7 @@ export function HeaderControls({ className = '', corner = false }) {
     ? 'fixed right-4 top-4 z-30 sm:right-5 sm:top-5'
     : '';
   return (
-    <span className={`inline-flex shrink-0 items-center gap-2 ${cornerCls} ${className}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1.5 ${cornerCls} ${className}`}>
       <LangToggle />
       <ThemeToggle />
     </span>
