@@ -168,3 +168,8 @@ input, select, textarea { min-width: 0; max-width: 100%; }
 }
 :root[lang="my"] table { max-width: 100%; }
 :root[lang="my"] td, :root[lang="my"] th { overflow-wrap: anywhere; }
+
+/* Screenshot fix 2027-01-01: MM overflow guards must not defeat
+   intentional nowrap/scroll tabs (specificity beat Tailwind). */
+:root[lang="my"] .whitespace-nowrap { white-space: nowrap; overflow-wrap: normal; }
+:root[lang="my"] .shrink-0 { flex-shrink: 0; }

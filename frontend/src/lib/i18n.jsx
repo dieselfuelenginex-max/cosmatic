@@ -561,7 +561,7 @@ export const EN = {
   'ဆိုင်လည်ပတ်ရန်': 'Run the shop',
   'ဆိုင် နဲ့ အကောင့်': 'Shop & account',
   'ကျန်တာအားလုံး အလုပ်အလိုက် စုထားပါတယ်': 'Everything else, grouped by job',
-  'ကိုယ်ရေးအချက်အလက် ပြင်မယ်': 'Edit profile',
+  'ကိုယ်ရေးအချက်အလက် ပြင်မယ်': 'Edit profile', 'ကိုယ်ရေးပြင်မယ်': 'Edit profile',
   'အမည်၊ ပုံ၊ ဖုန်း': 'Name, photo, phone',
   'Password နဲ့ လုံခြုံရေး': 'Password & security',
   'Session များ၊ နှစ်ဆင့် စစ်ဆေးမှု': 'Sessions, two-step check',

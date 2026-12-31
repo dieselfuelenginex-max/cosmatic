@@ -240,19 +240,19 @@ export function FilterChip({ active, count, onClick, children }) {
 export function SegTabs({ tabs, value, onChange, label }) {
   return (
     <div role="tablist" aria-label={label}
-      className="flex gap-1 overflow-x-auto rounded-[14px] bg-surface-2 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      className="flex gap-1 overflow-x-auto rounded-[14px] bg-surface-2 p-1 [mask-image:linear-gradient(90deg,#000_92%,transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {tabs.map((tab) => {
         const active = value === tab.value;
         return (
           <button key={tab.value || 'all'} type="button" role="tab" aria-selected={active}
             onClick={() => onChange(tab.value)}
-            className={`flex min-h-11 min-w-[104px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-2 text-[13px] ${
+            className={`flex min-h-11 shrink-0 grow basis-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-4 py-2 text-center text-[13px] leading-[1.45] ${
               active
                 ? 'bg-surface font-extrabold text-ink shadow-[0_1px_4px_rgba(20,38,30,0.14)]'
                 : 'font-semibold text-muted'}`}>
             {tab.label}
             {tab.count !== undefined && tab.count > 0 && (
-              <span className={`rounded-full px-[7px] text-[11px] font-extrabold leading-[18px] tabular-nums ${
+              <span className={`shrink-0 rounded-full px-[7px] text-[11px] font-extrabold leading-[18px] tabular-nums ${
                 active ? 'bg-warning-soft text-warning' : 'bg-danger text-on-primary'}`}>
                 {tab.count}
               </span>

@@ -41,4 +41,16 @@ describe('responsive layout guards (390px)', () => {
       expect(read(f)).toContain('mx-auto w-full max-w-2xl');
     }
   });
+
+  it('MM guards do not defeat nowrap scroll tabs; profile labels short', () => {
+    const css = read('../index.css');
+    expect(css).toContain(':root[lang="my"] .whitespace-nowrap { white-space: nowrap;');
+    expect(css).toContain(':root[lang="my"] .shrink-0 { flex-shrink: 0; }');
+    const prod = read('./Products.jsx');
+    expect(prod).toContain('shrink-0 grow basis-auto');
+    expect(prod).not.toContain('min-w-[104px] flex-1');
+    const layout = read('./ShopLayout.jsx');
+    expect(layout).toContain("t('ကိုယ်ရေးပြင်မယ်')");
+    expect(layout).not.toContain("t('ကိုယ်ရေးအချက်အလက် ပြင်မယ်')");
+  });
 });

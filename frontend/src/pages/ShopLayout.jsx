@@ -483,7 +483,7 @@ function AvatarMenu({ shop, roleLabel, planName, subscription, variant }) {
               </p>
             </div>
             <div className={`${setGroupCls} mt-5`}>
-              {sheetRow('/account', IconUser, t('ကိုယ်ရေးအချက်အလက် ပြင်မယ်'), t('အမည်၊ ပုံ၊ ဖုန်း'))}
+              {sheetRow('/account', IconUser, t('ကိုယ်ရေးပြင်မယ်'), t('အမည်၊ ပုံ၊ ဖုန်း'))}
               {sheetRow('/shops', IconStore, t('ဆိုင်ပြောင်းမယ်'),
                 shops && shops.length > 1 ? shops.map((s) => s.name).join(' · ') : shop.name)}
               {sheetRow(`/shops/${shopId}/subscription`, IconCrown,
@@ -592,11 +592,11 @@ export function MorePage() {
         planLabel={plan ? `${plan.planName} plan` : null}
         action={<>
           <Link to="/account"
-            className="inline-flex min-h-11 flex-1 items-center justify-center rounded-control border border-line-strong bg-surface px-3.5 text-sm font-bold text-primary">
-            {t('ကိုယ်ရေးအချက်အလက် ပြင်မယ်')}
+            className="inline-flex min-h-11 min-w-0 flex-1 basis-0 items-center justify-center whitespace-nowrap rounded-control border border-line-strong bg-surface px-2 py-2.5 text-center text-sm font-bold leading-[1.45] text-primary">
+            {t('ကိုယ်ရေးပြင်မယ်')}
           </Link>
           <Link to="/shops"
-            className="inline-flex min-h-11 flex-1 items-center justify-center rounded-control border border-line-strong bg-surface px-3.5 text-sm font-bold text-primary">
+            className="inline-flex min-h-11 min-w-0 flex-1 basis-0 items-center justify-center whitespace-nowrap rounded-control border border-line-strong bg-surface px-2 py-2.5 text-center text-sm font-bold leading-[1.45] text-primary">
             {t('ဆိုင်ပြောင်းမယ်')}
           </Link>
         </>}
