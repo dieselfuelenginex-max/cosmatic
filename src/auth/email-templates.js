@@ -1,8 +1,8 @@
 /**
  * Branded transactional email templates (HTML + plain text).
  *
- * Design: GLOVERA Figma identity — dark green #1F382E header,
- * warm off-white #F6F5F2 page, white card, lime #C7E08C accent.
+ * Design: clean white transactional layout (Bitget-style) with
+ * the hosted GLOVERA logo, dark-green CTA, and light-gray info box.
  * Table layout + inline styles only (email-client safe, no external
  * assets/fonts). Burmese primary copy with a small English line.
  * Every interpolated value is HTML-escaped; action URLs are built
@@ -41,36 +41,63 @@ export function renderBrandedEmail({
   const bodyHtml = bodyMy
     .map(
       (line) =>
-        `<p style="margin:0 0 14px;font-size:15px;line-height:1.75;color:#1C2B23;">${escapeHtml(line)}</p>`,
+        `<p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:#374151;">${escapeHtml(line)}</p>`,
     )
     .join('');
   const html = `<!doctype html>
 <html lang="my">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(headingMy)}</title></head>
-<body style="margin:0;padding:0;background:#F6F5F2;font-family:${FONT};">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F5F2;padding:32px 16px;">
-<tr><td align="center">
-<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;background:#FFFFFF;border:1px solid #E7E5DC;border-radius:16px;overflow:hidden;">
-<tr><td style="background:#1F382E;padding:28px 32px;">
-<img src="https://api.glovera.app/glovera-logo.png" alt="GLOVERA" width="48" height="48" style="display:block;border-radius:11px;margin-bottom:12px;"><div style="font-size:24px;font-weight:700;letter-spacing:2px;color:#C7E08C;">GLOVERA</div>
-<div style="margin-top:4px;font-size:10px;letter-spacing:3px;color:#B9C4B4;">SHOP MANAGEMENT</div>
-</td></tr>
-<tr><td style="padding:32px;">
-<h1 style="margin:0 0 6px;font-size:21px;line-height:1.5;color:#1F382E;">${escapeHtml(headingMy)}</h1>
-<p style="margin:0 0 20px;font-size:13px;color:#7A857C;">${escapeHtml(headingEn)}</p>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>${escapeHtml(headingMy)}</title>
+<style>
+  :root { color-scheme: light; supported-color-schemes: light; }
+  body { margin:0 !important; padding:0 !important; background:#FFFFFF !important; }
+  @media only screen and (max-width:620px) {
+    .email-shell { padding:0 !important; }
+    .email-content { padding:28px 22px 32px !important; }
+    .email-heading { font-size:23px !important; }
+  }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#FFFFFF;font-family:${FONT};color:#111827;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;background:#FFFFFF;">
+<tr><td align="center" class="email-shell" style="padding:24px 16px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#FFFFFF;border:1px solid #E5E7EB;border-radius:16px;overflow:hidden;">
+<tr><td style="height:4px;line-height:4px;font-size:4px;background:#1F382E;">&nbsp;</td></tr>
+<tr><td class="email-content" style="padding:34px 40px 38px;background:#FFFFFF;">
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 34px;">
+<tr>
+<td style="padding-right:12px;vertical-align:middle;"><img src="https://api.glovera.app/glovera-logo.png" alt="GLOVERA logo" width="42" height="42" style="display:block;width:42px;height:42px;border:0;border-radius:10px;"></td>
+<td style="vertical-align:middle;"><div style="font-size:20px;line-height:1.2;font-weight:700;letter-spacing:1.6px;color:#111827;">GLOVERA</div><div style="margin-top:3px;font-size:10px;line-height:1.4;letter-spacing:2px;color:#6B7280;">SHOP MANAGEMENT</div></td>
+</tr>
+</table>
+<h1 class="email-heading" style="margin:0 0 8px;font-size:25px;line-height:1.45;font-weight:700;color:#111827;">${escapeHtml(headingMy)}</h1>
+<p style="margin:0 0 28px;font-size:13px;line-height:1.6;color:#6B7280;">${escapeHtml(headingEn)}</p>
 ${bodyHtml}
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0;">
-<tr><td style="border-radius:10px;background:#1F382E;">
-<a href="${url}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;">${escapeHtml(buttonLabelMy)} · ${escapeHtml(buttonLabelEn)}</a>
-</td></tr></table>
-<p style="margin:0 0 8px;font-size:13px;line-height:1.7;color:#5F6B62;">${escapeHtml(expiryMy)}</p>
-<p style="margin:0 0 20px;font-size:13px;line-height:1.7;color:#5F6B62;">${escapeHtml(ignoreMy)}</p>
-<p style="margin:0;font-size:12px;line-height:1.7;color:#7A857C;">${escapeHtml(bodyEn)}</p>
-<p style="margin:16px 0 0;font-size:12px;line-height:1.7;color:#7A857C;word-break:break-all;">ခလုတ် မနှိပ်ရရင် ဒီလင့်ခ်ကို browser မှာ ကူးထည့်ပါ:<br><a href="${url}" style="color:#2E5A44;">${url}</a></p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:28px 0 24px;">
+<tr><td align="center">
+<table role="presentation" cellpadding="0" cellspacing="0">
+<tr><td align="center" style="border-radius:10px;background:#1F382E;">
+<a href="${url}" style="display:inline-block;padding:13px 30px;font-size:15px;line-height:1.5;font-weight:600;color:#FFFFFF;text-decoration:none;">${escapeHtml(buttonLabelMy)} · ${escapeHtml(buttonLabelEn)}</a>
 </td></tr>
-<tr><td style="padding:20px 32px;border-top:1px solid #E7E5DC;background:#FFFFFB;">
-<p style="margin:0;font-size:12px;line-height:1.7;color:#7A857C;">GLOVERA — ဆိုင်စီမံခန့်ခွဲမှု စနစ်<br><a href="https://glovera.app" style="color:#2E5A44;text-decoration:none;">glovera.app</a> · ဒီ email ကို ပြန်မဖြေပါနဲ့ (no-reply)</p>
+</table>
+</td></tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;background:#F3F4F6;border-radius:12px;">
+<tr><td style="padding:16px 18px;">
+<p style="margin:0 0 6px;font-size:14px;line-height:1.7;color:#374151;">${escapeHtml(expiryMy)}</p>
+<p style="margin:0;font-size:14px;line-height:1.7;color:#4B5563;">${escapeHtml(ignoreMy)}</p>
+</td></tr>
+</table>
+<p style="margin:0 0 18px;font-size:13px;line-height:1.7;color:#6B7280;">${escapeHtml(bodyEn)}</p>
+<p style="margin:0;font-size:12px;line-height:1.7;color:#6B7280;word-break:break-all;">ခလုတ် မနှိပ်ရရင် ဒီလင့်ခ်ကို browser မှာ ကူးထည့်ပါ:<br><a href="${url}" style="color:#1F382E;text-decoration:underline;">${url}</a></p>
+</td></tr>
+<tr><td style="padding:20px 40px 26px;border-top:1px solid #E5E7EB;background:#FFFFFF;">
+<p style="margin:0;font-size:12px;line-height:1.7;color:#6B7280;">GLOVERA — ဆိုင်စီမံခန့်ခွဲမှု စနစ်<br><a href="https://glovera.app" style="color:#374151;text-decoration:none;">glovera.app</a> · ဒီ email ကို ပြန်မဖြေပါနဲ့ (no-reply)</p>
 </td></tr>
 </table>
 </td></tr>
@@ -115,7 +142,7 @@ export function passwordResetEmail({ actionUrl }) {
       buttonLabelMy: 'Password ပြန်သတ်မှတ်မယ်',
       buttonLabelEn: 'Reset password',
       actionUrl,
-      expiryMy: '⏱ ဒီလင့်ခ်က ၁ နာရီအတွင်းပဲ အသုံးပြုလို့ရပါတယ်။',
+      expiryMy: 'ဒီလင့်ခ်က ၁ နာရီအတွင်းပဲ အသုံးပြုလို့ရပါတယ်။',
       ignoreMy:
         'သင် မတောင်းဆိုခဲ့ရင် ဒီ email ကို လျစ်လျူရှုလိုက်ပါ — သင့် password မပြောင်းလဲပါဘူး။',
     }),
@@ -138,7 +165,7 @@ export function verificationEmail({ actionUrl }) {
       buttonLabelMy: 'Email အတည်ပြုမယ်',
       buttonLabelEn: 'Verify email',
       actionUrl,
-      expiryMy: '⏱ ဒီလင့်ခ်က ၂၄ နာရီအတွင်းပဲ အသုံးပြုလို့ရပါတယ်။',
+      expiryMy: 'ဒီလင့်ခ်က ၂၄ နာရီအတွင်းပဲ အသုံးပြုလို့ရပါတယ်။',
       ignoreMy:
         'သင် အကောင့် မဖွင့်ခဲ့ရင် ဒီ email ကို လျစ်လျူရှုလိုက်ပါ။',
     }),
@@ -162,7 +189,7 @@ export function inviteEmail({ actionUrl, shopName, role }) {
       buttonLabelMy: 'ဖိတ်ခေါ်မှု လက်ခံမယ်',
       buttonLabelEn: 'Accept invite',
       actionUrl,
-      expiryMy: '⏱ ဒီဖိတ်ခေါ်စာက ၇ ရက်အတွင်းပဲ အသုံးပြုလို့ရပါတယ်။',
+      expiryMy: 'ဒီဖိတ်ခေါ်စာက ၇ ရက်အတွင်းပဲ အသုံးပြုလို့ရပါတယ်။',
       ignoreMy:
         'သင့်ကို မဖိတ်ခေါ်ထားဘူးဆိုရင် ဒီ email ကို လျစ်လျူရှုလိုက်ပါ။',
     }),

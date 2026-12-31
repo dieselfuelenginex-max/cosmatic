@@ -30,7 +30,12 @@ describe('branded email templates', () => {
       actionUrl: 'https://glovera.app/reset-password?token=abc',
     });
     expect(subject).toBe('GLOVERA password ပြန်သတ်မှတ်ရန်');
-    expect(html).toContain('#1F382E');
+    expect(html).toContain('background:#FFFFFF');
+    expect(html).toContain('https://api.glovera.app/glovera-logo.png');
+    expect(html).toContain('font-size:15px;line-height:1.7');
+    expect(html).toContain('background:#F3F4F6');
+    expect(html).toContain('name="color-scheme" content="light"');
+    expect(html).not.toContain('COSMATIC');
     expect(html).toContain('GLOVERA');
     expect(html).toContain('Password ပြန်သတ်မှတ်မယ်');
     expect(html).toContain('၁ နာရီ');
@@ -82,7 +87,8 @@ describe('branded email templates', () => {
     const payloads = calls.map((c) => JSON.parse(c.init.body));
     for (const p of payloads) {
       expect(p.from).toBe('GLOVERA <noreply@glovera.app>');
-      expect(p.html).toContain('#1F382E');
+      expect(p.html).toContain('https://api.glovera.app/glovera-logo.png');
+      expect(p.html).not.toContain('COSMATIC');
       expect(p.text.length).toBeGreaterThan(50);
     }
     expect(payloads[0].subject).toContain('password');
