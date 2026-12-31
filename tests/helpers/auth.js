@@ -38,6 +38,7 @@ export const ALL_MIGRATIONS = [
   '0021_shop_branding.sql',
   '0022_competitor_features.sql',
   '0023_full_payment_cod.sql', // additive; shop routes select logo/banner
+  '0024_communication_core.sql', // additive; communication channel routes
 ];
 
 export async function applyMigrations(db, files = ALL_MIGRATIONS) {

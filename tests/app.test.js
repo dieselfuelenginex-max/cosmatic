@@ -43,7 +43,7 @@ describe('env validation', () => {
 });
 
 describe('drizzle schema', () => {
-  it('exports exactly the tables incl. 0023 payment methods + claims', () => {
+  it('exports exactly the tables incl. 0024 communication core', () => {
     const tables = Object.values(schema)
       .filter((v) => is(v, PgTable))
       .map((t) => getTableName(t))
@@ -53,6 +53,9 @@ describe('drizzle schema', () => {
       'auth_tokens',
       'brands',
       'categories',
+      'channel_identities',
+      'communication_delivery_logs',
+      'conversations',
       'currencies',
       'customer_addresses',
       'customers',
@@ -62,6 +65,7 @@ describe('drizzle schema', () => {
       'ingredients',
       'inventory_balances',
       'inventory_movements',
+      'messages',
       'order_items',
       'order_payment_claims',
       'order_status_history',
@@ -79,6 +83,7 @@ describe('drizzle schema', () => {
       'rate_limit_buckets',
       'refunds',
       'shop_ai_settings',
+      'shop_channels',
       'shop_invites',
       'shop_members',
       'shop_payment_methods',
@@ -95,6 +100,7 @@ describe('drizzle schema', () => {
       'user_identities',
       'user_sessions',
       'users',
+      'webhook_events',
     ]);
   });
 });

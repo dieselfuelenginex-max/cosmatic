@@ -34,6 +34,7 @@ const ALL_MIGRATIONS = [
   '0020_user_phone.sql', '0021_shop_branding.sql',
   '0022_competitor_features.sql',
   '0023_full_payment_cod.sql',
+  '0024_communication_core.sql',
 ];
 const SLICE12 = ALL_MIGRATIONS.slice(0, 8);
 const SLICE3 = ALL_MIGRATIONS.slice(8);
@@ -80,18 +81,18 @@ async function asApp(db, context, fn) {
 }
 
 describe('DB-09 clean install', () => {
-  it('fresh database + all migrations = exactly 49 tables (48 app + migration ledger), RLS forced on all', async () => {
+  it('fresh database + all migrations = exactly 55 tables (54 app + migration ledger), RLS forced on all', async () => {
     const db = new PGlite();
     await applyMigrations(db, ALL_MIGRATIONS);
     const tables = await tableNames(db);
-    expect(tables).toHaveLength(49);
+    expect(tables).toHaveLength(55);
     const { rows } = await db.query(
       `SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
          FROM pg_class c
          JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = 'public' AND c.relkind = 'r'`,
     );
-    expect(rows).toHaveLength(49);
+    expect(rows).toHaveLength(55);
     for (const row of rows) {
       expect(row.relrowsecurity, row.relname).toBe(true);
       expect(row.relforcerowsecurity, row.relname).toBe(true);
@@ -121,7 +122,7 @@ describe('DB-09 upgrade path', () => {
                 100000, 0, 100000, '${USER_A}');
     `);
     await applyMigrations(db, SLICE3);
-    expect(await tableNames(db)).toHaveLength(49);
+    expect(await tableNames(db)).toHaveLength(55);
     const { rows } = await db.query(
       `SELECT (SELECT count(*)::int FROM shops) AS shops,
               (SELECT count(*)::int FROM products) AS products,
@@ -245,6 +246,18 @@ describe('DB-09 tenant isolation sweep', () => {
       INSERT INTO shop_product_images (shop_id, shop_product_id, url)
         VALUES ('${SHOP_A}', 'dddddddd-dddd-dddd-dddd-dddddddddddd',
                 'https://example.com/sweep.jpg');
+      INSERT INTO shop_channels (shop_id, channel, status)
+        VALUES ('${SHOP_A}', 'telegram', 'enabled');
+      INSERT INTO channel_identities (id, shop_id, channel, external_user_id)
+        VALUES ('22222222-2222-4222-8222-222222222222', '${SHOP_A}', 'telegram', 'ext-sweep');
+      INSERT INTO conversations (id, shop_id, channel, identity_id)
+        VALUES ('33333333-3333-4333-8333-333333333333', '${SHOP_A}', 'telegram',
+                '22222222-2222-4222-8222-222222222222');
+      INSERT INTO messages (shop_id, conversation_id, channel, direction, sender_type, body)
+        VALUES ('${SHOP_A}', '33333333-3333-4333-8333-333333333333',
+                'telegram', 'inbound', 'customer', 'sweep');
+      INSERT INTO communication_delivery_logs (shop_id, channel, kind)
+        VALUES ('${SHOP_A}', 'telegram', 'generic');
     `);
 
     const { rows: tenantTables } = await db.query(
@@ -252,7 +265,13 @@ describe('DB-09 tenant isolation sweep', () => {
         WHERE table_schema = 'public' AND column_name = 'shop_id'
         ORDER BY table_name`,
     );
-    const tables = tenantTables.map((r) => r.table_name);
+    // webhook_events carries a nullable shop_id but is
+    // platform-scoped (platform-admin-only RLS, 0024): tenant
+    // contexts must read 0 rows even for their own shop, so it is
+    // excluded from the own-shop-seeded sweep and covered by
+    // tests/communication-phase1.test.js instead.
+    const tables = tenantTables.map((r) => r.table_name)
+      .filter((t) => t !== 'webhook_events');
     // 22 tenant tables carry shop_id (shops itself uses id).
     expect(tables.length).toBeGreaterThanOrEqual(20);
 

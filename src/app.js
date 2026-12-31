@@ -10,6 +10,7 @@ import { registerPlatformRoutes } from './api/platform-routes.js';
 import { registerShopExtrasRoutes } from './api/shop-extras-routes.js';
 import { registerCatalogRoutes } from './api/catalog-routes.js';
 import { registerPromoRoutes } from './api/promo-routes.js';
+import { registerCommunicationRoutes, registerTelegramOwnerLinkRoute } from './api/communication-routes.js';
 import { sendError } from './api/http.js';
 import { createCorsMiddleware, parseCorsOrigins } from './api/cors.js';
 import { createSecurityHeaders } from './api/security-headers.js';
@@ -79,6 +80,8 @@ export function createApp(deps = {}) {
   registerShopExtrasRoutes(app, ctx);
   registerCatalogRoutes(app, ctx);
   registerPromoRoutes(app, ctx);
+  registerCommunicationRoutes(app, { ...ctx, telegram: deps.telegram });
+  registerTelegramOwnerLinkRoute(app, { ...ctx, telegram: deps.telegram });
 
   app.use((req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'route not found' } });

@@ -708,6 +708,49 @@ export const EN = {
   'slip ပါလာတယ်': 'slip attached',
   'slip စစ်ဆေးရန် မလိုပါ': 'No slip to verify',
   'စစ်ဆေးရန်': 'to verify',
+  // Telegram communication settings
+  'ဆက်သွယ်ရေး': 'Communication',
+  'အော်ဒါ အသိပေးချက်များ အခမဲ့ ပို့နိုင်ပါတယ်': 'Order notifications are free',
+  'Bot မချိတ်ဆက်ရသေးပါ': 'Bot not connected yet',
+  'Telegram ဖွင့်မယ်': 'Enable Telegram',
+  'ပိတ်ထားရင် Telegram ကနေ ဘာမှ မပို့ပါ':
+    'When off, nothing is sent via Telegram',
+  'ဝယ်သူဆီ အသိပေးချက် ပို့မယ်': 'Send notifications to customers',
+  'အော်ဒါ အခြေအနေ ပြောင်းရင် ဝယ်သူကို အသိပေးမယ် — အခမဲ့':
+    'Notify customers when their order status changes — free',
+  'ဆိုင်ပိုင်ရှင်ဆီ အသိပေးချက် ပို့မယ်': 'Send notifications to the shop owner',
+  'အော်ဒါအသစ် ဝင်ရင် သင့် Telegram ကို အသိပေးမယ်':
+    'Get notified on your Telegram when a new order arrives',
+  'အလိုအလျောက် ပြန်စာ (auto-reply)': 'Auto-reply',
+  'ပိတ်ထားရင် auto-reply လုံးဝ မပို့ပါ — Basic / Pro plan မှာ ရပါတယ်':
+    'When off, no auto-replies are sent at all — available on Basic / Pro plans',
+  'ဝယ်သူ ချိတ်ဆက်ရန် လင့်ခ်': 'Customer connection link',
+  'ဒီလင့်ခ်ကို ဝယ်သူတွေကို မျှဝေပါ — နှိပ်ရင် ဆိုင်နဲ့ ချိတ်ဆက်ပြီးသား ဖြစ်မယ်':
+    'Share this link with customers — tapping it connects them to your shop',
+  'Bot မသတ်မှတ်ရသေးပါ — လင့်ခ် အစား code ကိုပဲ ပြထားပါတယ်':
+    'The bot is not set up yet — showing the code instead of a link',
+  'Code မရှိသေးပါ — Telegram ဖွင့်ပြီးမှ code ရပါမယ်':
+    'No code yet — enable Telegram to get a code',
+  'ချိတ်ဆက်ရန် code': 'Connection code',
+  'Code အသစ် ပြောင်းမယ်': 'Generate a new code',
+  'Code အသစ် ပြောင်းရင် လင့်ခ်အဟောင်း အလုပ်မလုပ်တော့ပါ။ ဆက်လုပ်မလား?':
+    'Generating a new code stops the old link from working. Continue?',
+  'Code အသစ် ပြောင်းပြီးပြီ': 'New code generated',
+  'ကျွန်တော့် Telegram ချိတ်ဆက်မယ် (ဆိုင်ပိုင်ရှင်)':
+    'Connect my Telegram (owner)',
+  'သင့် Telegram ကို ဆိုင်နဲ့ ချိတ်ဆက်ပြီး အော်ဒါအသိပေးချက်များ လက်ခံပါ':
+    'Connect your Telegram to the shop to receive order notifications',
+  'ဒီလင့်ခ်ကို နှိပ်ပြီး Telegram မှာ စတင်ပါ':
+    'Tap this link and press Start in Telegram',
+  'သက်တမ်းကုန်မည့်အချိန်': 'Expires at',
+  'Telegram setting ကို ဆိုင်ပိုင်ရှင်ပဲ ပြင်လို့ရပါတယ်':
+    'Only the shop owner can change Telegram settings',
+  'Telegram setting ဖတ်မရပါ': 'Could not load Telegram settings',
+  'Telegram setting သိမ်းပြီးပြီ': 'Telegram settings saved',
+  'လင့်ခ် ကူးမယ်': 'Copy link',
+  'Code ကူးမယ်': 'Copy code',
+  'ကူးမရပါ — လင့်ခ်ကို ကိုယ်တိုင် ကူးယူပါ':
+    'Could not copy — please copy the link manually',
 
 };
 

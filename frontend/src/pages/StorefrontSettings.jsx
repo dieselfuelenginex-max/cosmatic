@@ -25,6 +25,7 @@ import {
   AmberAlert, ShopLogo, StatusChip, Switch, groupCapCls, hostOf,
   rowMetaCls, rowNameCls, setGroupCls, setIconCls, setRowCls,
 } from './ShopLayout.jsx';
+import TelegramSettings from './TelegramSettings.jsx';
 
 function legacyCardsOf(shop) {
   return ensurePaymentMethodCards(
@@ -502,6 +503,8 @@ export default function StorefrontSettings() {
           </button>
         </div>
       </form>
+
+      <TelegramSettings shopId={shopId} isOwner={isOwner} readOnly={readOnly} />
 
       <p className={groupCapCls}>{t('ဦးစားပေး setting များ')}</p>
       <section className={setGroupCls}>

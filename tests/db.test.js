@@ -23,6 +23,7 @@ const MIGRATIONS = [
   '0017_catalog_images_visibility.sql',
   '0023_full_payment_cod.sql',
   '0018_mfa_lockout_recovery.sql',
+  '0024_communication_core.sql',
 ];
 
 // Fixed fixture IDs
@@ -85,7 +86,7 @@ beforeAll(async () => {
 });
 
 describe('DB-01 foundation', () => {
-  it('migrations apply cleanly and create exactly the tables incl. 0023 payment methods + claims', async () => {
+  it('migrations apply cleanly and create exactly the tables incl. 0024 communication core', async () => {
     const { rows } = await db.query(
       `SELECT table_name FROM information_schema.tables
        WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
@@ -96,6 +97,9 @@ describe('DB-01 foundation', () => {
       'auth_tokens',
       'brands',
       'categories',
+      'channel_identities',
+      'communication_delivery_logs',
+      'conversations',
       'currencies',
       'customer_addresses',
       'customers',
@@ -106,6 +110,7 @@ describe('DB-01 foundation', () => {
       'inventory_balances',
       'inventory_movements',
       'loyalty_ledger',
+      'messages',
       'order_items',
       'order_payment_claims',
       'order_status_history',
@@ -124,6 +129,7 @@ describe('DB-01 foundation', () => {
       'rate_limit_buckets',
       'refunds',
       'shop_ai_settings',
+      'shop_channels',
       'shop_invites',
       'shop_members',
       'shop_payment_methods',
@@ -140,6 +146,7 @@ describe('DB-01 foundation', () => {
       'user_identities',
       'user_sessions',
       'users',
+      'webhook_events',
     ]);
   });
 

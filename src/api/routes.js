@@ -56,6 +56,7 @@ import { PAYMENT_METHODS } from '../db/schema/orders.js';
 import { createShopProduct } from '../services/shop-products.js';
 import { seedDemoProducts, DEMO_PRODUCTS } from '../services/demo-seed.js';
 import { buildAssistantReplyWithProvider } from '../services/assistant.js';
+import { notifyOwnersOfOrder, processDeliveries, telegramConfig } from '../communication/telegram.js';
 import {
   brandingView,
   clearShopBrandingImage,
@@ -623,6 +624,13 @@ export function registerRoutes(app, ctx) {
             return created(responseBody);
           },
         );
+        // Owner Telegram notification: post-commit, best effort,
+        // never blocks or fails checkout.
+        if (!result.__slipReplay && result.body?.order) {
+          notifyOwnersOfOrder(pool, { shopId: shop.id, order: result.body.order })
+            .then(() => processDeliveries(pool, { config: telegramConfig() }))
+            .catch(() => {});
+        }
         if (result.__slipReplay) {
           // Lost a concurrent-duplicate race: our upload is not
           // referenced by any order, delete it and replay.
