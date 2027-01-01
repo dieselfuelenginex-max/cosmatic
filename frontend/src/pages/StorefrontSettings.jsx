@@ -33,13 +33,13 @@ function legacyCardsOf(shop) {
 }
 
 const ghostSmCls =
-  'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border-[1.5px] border-line-strong bg-surface px-4 text-sm font-bold text-primary shadow-soft transition hover:bg-primary-soft disabled:opacity-40 disabled:shadow-none';
+  'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control border-[1.5px] border-line-strong bg-surface px-4 text-sm font-bold text-primary transition hover:bg-primary-soft disabled:opacity-40 disabled:shadow-none';
 
 const METHOD_LOGO = {
-  kbzpay: { text: 'KBZ', cls: 'bg-[#2f5aa8] text-white' },
-  wavepay: { text: 'W', cls: 'bg-[#e8b81c] text-[#4a3800]' },
+  kbzpay: { text: 'KBZ', cls: 'bg-info text-on-info' },
+  wavepay: { text: 'W', cls: 'bg-warning-soft text-warning' },
   bank_transfer: { text: null, cls: 'bg-primary-soft text-primary' },
-  cod: { text: null, cls: 'bg-primary-deep text-white' },
+  cod: { text: null, cls: 'bg-primary text-on-primary' },
 };
 
 const METHOD_GROUPS = [
@@ -73,9 +73,9 @@ function PaymentMethodCard({ row, errors, disabled, onChange, onRemove }) {
 
   return (
     <div className="p-4">
-      <div className="flex items-start gap-[13px]">
+      <div className="flex items-start gap-3">
         <span aria-hidden="true"
-          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[13px] font-extrabold shadow-soft ring-4 ring-primary-soft/50 ${logo.cls}`}>
+          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${logo.cls}`}>
           {logo.text || (isCod
             ? <IconMoney className="h-5 w-5" /> : <IconWallet className="h-5 w-5" />)}
         </span>
@@ -83,7 +83,7 @@ function PaymentMethodCard({ row, errors, disabled, onChange, onRemove }) {
           <span className={`flex flex-wrap items-center gap-2 ${rowNameCls}`}>
             {name}
             {isCod && (
-              <span className="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-extrabold text-success">
+              <span className="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-bold text-success">
                 {t('အခမဲ့ (FREE)')}
               </span>
             )}
@@ -141,7 +141,7 @@ function PaymentMethodCard({ row, errors, disabled, onChange, onRemove }) {
             {/^https?:\/\//i.test(row.qrImageUrl.trim()) && (
               <div>
                 <img src={row.qrImageUrl.trim()} alt={t('QR code scan ပြီး လွှဲနိုင်ပါတယ်')}
-                  className="h-36 w-36 rounded-3xl border border-line bg-white object-contain p-2 shadow-soft" />
+                  className="h-36 w-36 rounded-card border border-line bg-white object-contain p-2" />
               </div>
             )}
           </>
@@ -231,10 +231,10 @@ function BrandingEditor({ shopId, shop, kind, title, hint, maxSide, disabled, on
         {kind === 'logo' ? (
           <ShopLogo shop={shop} size={64} />
         ) : current ? (
-          <img src={current} alt="" className="h-16 w-28 shrink-0 rounded-3xl border border-line object-cover shadow-soft" />
+          <img src={current} alt="" className="h-16 w-28 shrink-0 rounded-card border border-line object-cover" />
         ) : (
           <span aria-hidden="true"
-            className="flex h-16 w-28 shrink-0 items-center justify-center rounded-3xl border-[1.5px] border-dashed border-line-strong bg-surface-2 text-faint">
+            className="flex h-16 w-28 shrink-0 items-center justify-center rounded-card border-[1.5px] border-dashed border-line-strong bg-surface-2 text-faint">
             <IconImage className="h-6 w-6" />
           </span>
         )}
@@ -381,16 +381,16 @@ export default function StorefrontSettings() {
     <div className="flex flex-col gap-5">
       <div>
         <span className="section-bar" aria-hidden="true" />
-        <h2 className="mt-3 text-[23px] font-extrabold leading-[1.25] tracking-[-0.02em] text-ink lg:text-[26px]">
+        <h2 className="mt-3 text-[23px] font-bold leading-[1.25] tracking-[-0.02em] text-ink lg:text-[26px]">
           {t('ဆိုင် လင့်ခ် နဲ့ ငွေလွှဲ')}
         </h2>
-        <p className="mt-[5px] text-[13px] leading-[1.55] text-muted">
+        <p className="mt-1 text-[13px] leading-[1.55] text-muted">
           {shop.name} · {hostOf()}/s/{shop.slug}
         </p>
       </div>
       {!isOwner && (
         <AmberAlert>
-          <b className="font-extrabold">{t('ဆိုင်ပိုင်ရှင် (OWNER) ပဲ ပြင်လို့ရပါတယ်')}</b>
+          <b className="font-bold">{t('ဆိုင်ပိုင်ရှင် (OWNER) ပဲ ပြင်လို့ရပါတယ်')}</b>
         </AmberAlert>
       )}
 
@@ -442,7 +442,7 @@ export default function StorefrontSettings() {
         <p className={groupCapCls}>{t('ငွေပေးချေနည်းများ')}</p>
         {!isOwner && (
           <AmberAlert>
-            <b className="font-extrabold">
+            <b className="font-bold">
               {t('ငွေပေးချေနည်း ပြင်ဆင်မှုကို ဆိုင်ပိုင်ရှင်ပဲ လုပ်နိုင်ပါတယ်')}
             </b>
           </AmberAlert>
@@ -454,7 +454,7 @@ export default function StorefrontSettings() {
               {t('ပြန်ကြိုးစားမယ်')}
             </button>
           )}>
-            <b className="font-extrabold">
+            <b className="font-bold">
               {t('ငွေပေးချေနည်း အချက်အလက် ဖတ်မရပါ — အရင် သိမ်းထားတဲ့ အကောင့်တွေပဲ ပြထားပါတယ်')}
             </b>
           </AmberAlert>
@@ -465,7 +465,7 @@ export default function StorefrontSettings() {
         {METHOD_GROUPS.map((group) => (
           <div key={group.key} className="contents">
             <p className={groupCapCls}>{t(group.labelKey)}</p>
-            <section className="premium-card overflow-hidden py-[2px]">
+            <section className="surface-card overflow-hidden py-0.5">
               {methods.map((row, index) => (group.types.includes(row.method) ? (
                 <div key={row.id ?? `${row.method}-${index}`}
                   className={methods.findIndex((m) => group.types.includes(m.method)) === index ? '' : 'border-t border-line'}>

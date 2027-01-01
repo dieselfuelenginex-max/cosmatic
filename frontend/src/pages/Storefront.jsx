@@ -60,23 +60,21 @@ const tagLabel = (t, key) => {
   return TAG_MY[norm] ? t(TAG_MY[norm]) : key;
 };
 
-/* Pink premium storefront (mockup hifi-mockup-pink-full.html +
-   customer concept image): gradient pill actions, rounded-3xl
-   shadow cards, category circles, sheet/drawer surfaces.
-   Visual only — every class here is presentation; cart, API,
-   checkout and EN/MM logic below are unchanged. Token colours
-   (surface / primary-soft / ink …) flip with the dark theme;
-   the fixed pink gradient keeps white text in both themes. */
+/* KB storefront (audit §6): porcelain surface, flat emerald
+   actions, photo-forward product cards, rose for sale/featured
+   only. Visual only — cart, API, checkout and EN/MM logic below
+   are unchanged. Token colours flip with the dark theme;
+   on-primary text keeps AA on the primary fill in both themes. */
 const pillPrimaryCls =
-  'inline-flex min-h-11 max-w-full shrink-0 items-center justify-center gap-1.5 rounded-full text-center bg-gradient-to-r from-[#ec2c7d] to-[#c2185b] px-5 text-sm font-extrabold leading-[1.35] text-white shadow-[0_10px_24px_rgba(216,17,95,0.30)] transition hover:brightness-105 active:brightness-95 disabled:cursor-not-allowed disabled:bg-none disabled:bg-surface-2 disabled:text-muted disabled:shadow-none';
+  'inline-flex min-h-11 max-w-full shrink-0 items-center justify-center gap-1.5 rounded-control text-center bg-primary px-5 text-sm font-bold leading-[1.35] text-on-primary transition hover:bg-primary-hover active:bg-primary-hover disabled:cursor-not-allowed disabled:bg-none disabled:bg-surface-2 disabled:text-muted disabled:shadow-none';
 const pillGhostCls =
-  'inline-flex min-h-11 max-w-full shrink-0 items-center justify-center gap-1.5 rounded-full text-center border-[1.5px] border-line-strong bg-surface px-5 text-sm font-extrabold leading-[1.35] text-primary shadow-sm transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex min-h-11 max-w-full shrink-0 items-center justify-center gap-1.5 rounded-control text-center border-[1.5px] border-line-strong bg-surface px-5 text-sm font-bold leading-[1.35] text-ink transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50';
 const panelCls =
-  'min-w-0 rounded-3xl border border-line bg-surface p-4 shadow-[0_12px_32px_rgba(190,40,100,0.08)] sm:p-5';
+  'min-w-0 rounded-card border border-line bg-surface p-4 sm:p-5';
 const fieldCls =
-  'min-h-[48px] w-full rounded-2xl border-[1.5px] border-line-strong bg-surface px-4 text-base text-ink placeholder:text-muted focus:border-brand disabled:bg-background';
+  'min-h-[48px] w-full rounded-control border-[1.5px] border-line-strong bg-surface px-4 text-base text-ink placeholder:text-muted focus:border-accent disabled:bg-surface-2';
 const qtyBtnCls =
-  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40';
+  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40';
 const CATEGORY_ICONS = {
   '': IconLayers, cleanser: IconSparkles, serum: IconStar,
   moisturizer: IconShield, sunscreen: IconSun, makeup: IconEye,
@@ -105,12 +103,12 @@ function OfflineBanner() {
   const { t } = useI18n();
   if (useOnline()) return null;
   return (
-    <div role="alert" className="flex items-center gap-3 rounded-3xl border border-warning-soft bg-warning-soft/60 p-4 shadow-sm">
+    <div role="alert" className="flex items-center gap-3 rounded-card border border-warning-soft bg-warning-soft/60 p-4 shadow-sm">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-warning-soft text-warning">
         <IconAlert className="h-5 w-5" />
       </span>
       <p className="min-w-0 break-words text-sm leading-relaxed text-ink">
-        <b className="font-extrabold">{t('အင်တာနက် ပြတ်နေပါတယ်')}</b>
+        <b className="font-bold">{t('အင်တာနက် ပြတ်နေပါတယ်')}</b>
         {' — '}{t('ပြန်ချိတ်မိရင် ဆက်လုပ်နိုင်ပါတယ်')}
       </p>
     </div>
@@ -124,8 +122,8 @@ function ProductSkeletonGrid() {
       className="grid grid-cols-2 items-stretch gap-3 md:grid-cols-3 lg:grid-cols-4">
       {[0, 1, 2, 3].map((i) => (
         <div key={i} aria-hidden="true"
-          className="overflow-hidden rounded-3xl border border-line bg-surface shadow-[0_12px_32px_rgba(190,40,100,0.08)]">
-          <div className="h-[108px] bg-gradient-to-br from-primary-soft to-surface-2 motion-safe:animate-pulse sm:aspect-square sm:h-auto" />
+          className="overflow-hidden rounded-card border border-line bg-surface">
+          <div className="h-[108px] bg-surface-2 motion-safe:animate-pulse sm:aspect-square sm:h-auto" />
           <div className="flex h-full flex-col p-3">
             <div className="h-3 w-2/5 rounded-full bg-line/60 motion-safe:animate-pulse" />
             <div className="mt-2.5 h-3.5 w-full rounded-full bg-line/50 motion-safe:animate-pulse" />
@@ -142,8 +140,8 @@ function ProductSkeletonGrid() {
 
 function EmptyState({ text, action }) {
   return (
-    <div className="rounded-3xl border border-dashed border-line-strong bg-surface px-5 py-10 text-center shadow-[0_12px_32px_rgba(190,40,100,0.08)]">
-      <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#ec2c7d] to-[#c2185b] text-white shadow-[0_10px_24px_rgba(216,17,95,0.30)]">
+    <div className="rounded-card border border-dashed border-line-strong bg-surface px-5 py-10 text-center">
+      <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-surface-2 text-primary">
         <IconSearch className="h-7 w-7" />
       </span>
       <p className="mx-auto mt-4 max-w-xs break-words text-sm leading-relaxed text-muted">{text}</p>
@@ -251,7 +249,7 @@ function ProductImage({ product, className }) {
     return <img src={image} alt="" loading="lazy" className={className} />;
   }
   return (
-    <span className={`flex items-center justify-center bg-tint text-primary ${className}`}>
+    <span className={`flex items-center justify-center bg-primary-soft text-primary ${className}`}>
       <IconImage className="h-8 w-8" />
     </span>
   );
@@ -407,7 +405,7 @@ export default function Storefront() {
           <div className="h-7 w-52 max-w-full rounded-full bg-line/60 motion-safe:animate-pulse" />
           <div className="h-3.5 w-72 max-w-full rounded-full bg-line/40 motion-safe:animate-pulse" />
         </div>
-        <div aria-hidden="true" className="h-40 rounded-[28px] border border-line bg-gradient-to-br from-primary-soft to-surface-2 motion-safe:animate-pulse" />
+        <div aria-hidden="true" className="h-40 rounded-card border border-line bg-surface-2 motion-safe:animate-pulse" />
         <div aria-hidden="true" className="h-[52px] rounded-full border border-line bg-surface motion-safe:animate-pulse" />
         <ProductSkeletonGrid />
       </main>
@@ -417,10 +415,10 @@ export default function Storefront() {
     return (
       <main className="mx-auto w-full max-w-md px-5 pb-16 pt-24 text-center">
         <HeaderControls corner />
-        <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-[#ec2c7d] to-[#c2185b] text-white shadow-[0_14px_32px_rgba(216,17,95,0.32)]">
+        <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-surface-2 text-primary">
           <IconStore className="h-9 w-9" />
         </span>
-        <h1 className="mt-4 text-[23px] font-extrabold leading-tight tracking-tight text-ink">{t('ဆိုင် မတွေ့ပါ')}</h1>
+        <h1 className="mt-4 text-[23px] font-bold leading-tight tracking-tight text-ink">{t('ဆိုင် မတွေ့ပါ')}</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted">
           {t('ဒီဆိုင် လင့်ခ် မမှန်ပါ သို့မဟုတ် ဆိုင် မရှိတော့ပါ။')}
         </p>
@@ -456,15 +454,15 @@ export default function Storefront() {
   const heroImage = bannerUrl || (hero ? primaryImageUrl(hero) : null);
 
   return (
-    <div className="min-h-dvh bg-gradient-to-b from-surface-2 via-background to-background">
-      <header className="sticky top-0 z-20 border-b border-line bg-background/85 pt-[env(safe-area-inset-top)] shadow-[0_8px_28px_rgba(190,40,100,0.07)] backdrop-blur">
+    <div className="min-h-dvh bg-background">
+      <header className="sticky top-0 z-20 border-b border-line bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="mx-auto flex min-h-[60px] max-w-6xl items-center gap-2 px-4 py-2 sm:gap-3 sm:px-5">
           {(shop.logoUrl || shop.logo_url) ? (
             <img src={shop.logoUrl || shop.logo_url} alt=""
-              className="h-10 w-10 shrink-0 rounded-full border-2 border-surface bg-surface object-cover shadow-md ring-2 ring-primary-soft sm:h-12 sm:w-12" />
+              className="h-10 w-10 shrink-0 rounded-full border-2 border-surface bg-surface object-cover shadow-md sm:h-12 sm:w-12" />
           ) : (
             <span aria-hidden="true"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ec2c7d] to-[#c2185b] text-base font-extrabold text-white shadow-[0_8px_20px_rgba(216,17,95,0.32)] sm:h-12 sm:w-12">
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-base font-bold text-on-primary sm:h-12 sm:w-12">
               {(shop.name || 'C').trim().charAt(0).toUpperCase()}
             </span>
           )}
@@ -488,7 +486,7 @@ export default function Storefront() {
           >
             <IconCart className="h-[21px] w-[21px]" />
             {count > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-surface bg-gradient-to-r from-[#ec2c7d] to-[#c2185b] px-1 text-eyebrow font-extrabold text-white">
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-surface bg-accent px-1 text-eyebrow font-bold text-on-accent">
                 {count}
               </span>
             )}
@@ -520,17 +518,13 @@ export default function Storefront() {
           <div className="space-y-5">
             <OfflineBanner />
             {atHome && (
-              <section className="relative overflow-hidden rounded-[28px] border border-line bg-gradient-to-br from-surface-2 via-primary-soft to-tint p-5 shadow-[0_18px_44px_rgba(190,40,100,0.14)] sm:p-7">
-                <span aria-hidden="true"
-                  className="pointer-events-none absolute -right-14 -top-20 h-56 w-56 rounded-full bg-primary/15 blur-2xl" />
-                <span aria-hidden="true"
-                  className="pointer-events-none absolute -bottom-24 left-1/3 h-48 w-48 rounded-full bg-lime/30 blur-2xl" />
+              <section className="relative overflow-hidden rounded-card border border-line bg-surface-2 p-5 sm:p-7">
                 <div className="relative flex items-center gap-4 sm:gap-6">
                   <div className="min-w-0 flex-1">
-                    <p className="text-eyebrow font-extrabold uppercase tracking-[0.16em] text-primary">
+                    <p className="text-eyebrow font-semibold uppercase tracking-[0.16em] text-gold">
                       GLOVERA
                     </p>
-                    <h2 className="mt-1.5 break-words text-[26px] font-extrabold leading-[1.25] tracking-tight text-ink sm:text-[36px]">
+                    <h2 className="mt-1.5 break-words text-[26px] font-bold leading-[1.25] tracking-tight text-ink sm:text-[36px]">
                       {shop.name}
                     </h2>
                     <p className="mt-2 line-clamp-2 max-w-md text-sm leading-relaxed text-muted">
@@ -555,10 +549,10 @@ export default function Storefront() {
                   </div>
                   {heroImage ? (
                     <img src={heroImage} alt={bannerUrl ? shop.name : ''} loading="lazy"
-                      className="h-32 w-20 shrink-0 min-[400px]:h-36 min-[400px]:w-24 rounded-[24px] border-2 border-surface object-cover shadow-[0_16px_36px_rgba(190,40,100,0.25)] min-[420px]:w-32 sm:h-48 sm:w-44" />
+                      className="h-32 w-20 shrink-0 min-[400px]:h-36 min-[400px]:w-24 rounded-card border-2 border-surface object-cover min-[420px]:w-32 sm:h-48 sm:w-44" />
                   ) : (
                     <span aria-hidden="true"
-                      className="flex h-32 w-20 shrink-0 min-[400px]:h-36 min-[400px]:w-24 items-center justify-center rounded-[24px] border-2 border-surface bg-gradient-to-br from-[#ec2c7d] to-[#8e1245] text-4xl font-extrabold text-white shadow-[0_16px_36px_rgba(190,40,100,0.25)] min-[420px]:w-32 sm:h-48 sm:w-44">
+                      className="flex h-32 w-20 shrink-0 min-[400px]:h-36 min-[400px]:w-24 items-center justify-center rounded-card border-2 border-surface bg-surface-2 text-4xl font-bold text-primary min-[420px]:w-32 sm:h-48 sm:w-44">
                       {(shop.name || 'G').trim().charAt(0).toUpperCase()}
                     </span>
                   )}
@@ -568,30 +562,30 @@ export default function Storefront() {
             {(codOffered || payMethods) && (
               <div className="flex flex-wrap gap-2 text-meta font-semibold text-muted">
                 {codOffered && (
-                  <span className="inline-flex min-h-11 max-w-full items-center gap-1.5 break-words rounded-full border border-line bg-surface px-3.5 py-2 shadow-sm">
-                    <IconCheck className="h-4 w-4 shrink-0 text-brand" />
+                  <span className="inline-flex min-h-11 max-w-full items-center gap-1.5 break-words rounded-full border border-line bg-surface px-3.5 py-2">
+                    <IconCheck className="h-4 w-4 shrink-0 text-primary" />
                     {t('ပစ္စည်းရောက်မှ ငွေချေ (COD)')}
-                    <span className="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-extrabold text-success">
+                    <span className="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-bold text-success">
                       {t('အခမဲ့ (FREE)')}
                     </span>
                   </span>
                 )}
                 {payMethods && (
-                  <span className="inline-flex min-h-11 max-w-full items-center gap-1.5 break-words rounded-full border border-line bg-surface px-3.5 py-2 shadow-sm">
-                    <IconShield className="h-4 w-4 shrink-0 text-brand" />
+                  <span className="inline-flex min-h-11 max-w-full items-center gap-1.5 break-words rounded-full border border-line bg-surface px-3.5 py-2">
+                    <IconShield className="h-4 w-4 shrink-0 text-primary" />
                     {payMethods}
                   </span>
                 )}
-                <span className="inline-flex min-h-11 max-w-full items-center gap-1.5 break-words rounded-full border border-line bg-surface px-3.5 py-2 shadow-sm">
-                  <IconTruck className="h-4 w-4 shrink-0 text-brand" />
+                <span className="inline-flex min-h-11 max-w-full items-center gap-1.5 break-words rounded-full border border-line bg-surface px-3.5 py-2">
+                  <IconTruck className="h-4 w-4 shrink-0 text-primary" />
                   {total} {t('ပစ္စည်းများ')}
                 </span>
               </div>
             )}
             <div className="relative">
-              <IconSearch className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-primary" />
+              <IconSearch className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-faint" />
               <input
-                className={`${fieldCls} h-[52px] rounded-full pl-11 shadow-[0_10px_28px_rgba(190,40,100,0.08)]`}
+                className={`${fieldCls} h-[52px] rounded-control pl-11`}
                 placeholder={t('ပစ္စည်း ရှာမယ်…')}
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
@@ -612,8 +606,8 @@ export default function Storefront() {
                   >
                     <span aria-hidden="true"
                       className={active
-                        ? 'flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#ec2c7d] to-[#c2185b] text-white shadow-[0_10px_24px_rgba(216,17,95,0.32)] ring-4 ring-primary-soft'
-                        : 'flex h-14 w-14 items-center justify-center rounded-full border border-line bg-gradient-to-br from-surface to-primary-soft text-primary shadow-sm'}>
+                        ? 'flex h-14 w-14 items-center justify-center rounded-full bg-primary text-on-primary'
+                        : 'flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface-2 text-primary'}>
                       <CatIcon className="h-6 w-6" />
                     </span>
                     <span className={`line-clamp-2 min-h-[32px] text-center text-[11.5px] font-bold leading-[1.35] ${active ? 'text-primary' : 'text-muted'}`}>
@@ -624,10 +618,10 @@ export default function Storefront() {
               })}
             </div>
             <div id="storefront-products" className="flex scroll-mt-24 items-end justify-between gap-3 pt-1">
-              <h2 className="min-w-0 break-words text-[19px] font-extrabold leading-snug tracking-tight text-ink sm:text-[22px]">
+              <h2 className="min-w-0 break-words text-[19px] font-bold leading-snug tracking-tight text-ink sm:text-[22px]">
                 {L('ဆိုင်ရှိ ပစ္စည်းများ', 'Shop products')}
               </h2>
-              <span className="shrink-0 rounded-full bg-primary-soft px-3 py-1 text-meta font-extrabold tabular-nums text-primary">
+              <span className="shrink-0 rounded-full bg-primary-soft px-3 py-1 text-meta font-bold tabular-nums text-primary">
                 {total} {t('ပစ္စည်းများ')}
               </span>
             </div>
@@ -665,13 +659,13 @@ export default function Storefront() {
                   const low = !soldOut && stock != null && stock > 0 && stock <= 5;
                   return (
                     <article key={cartProduct.variantId || p.id}
-                      className="flex h-full min-w-0 flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-[0_12px_32px_rgba(190,40,100,0.10)] transition hover:-translate-y-0.5 hover:shadow-[0_18px_40px_rgba(190,40,100,0.16)]">
+                      className="flex h-full min-w-0 flex-col overflow-hidden rounded-card border border-line bg-surface transition hover:-translate-y-0.5 hover:shadow-soft">
                       <button type="button" className="relative block w-full shrink-0 text-left"
                         onClick={() => openDetail(p)}
                         aria-label={`${t('အသေးစိတ် ကြည့်မယ်')} — ${name}`}>
-                        <span className="block bg-gradient-to-br from-primary-soft to-surface-2 p-2 pb-0">
+                        <span className="block bg-surface-2 p-2 pb-0">
                           <ProductImage product={p}
-                            className="aspect-square w-full max-h-[108px] rounded-[20px] object-cover sm:max-h-none" />
+                            className="aspect-square w-full max-h-[108px] rounded-card object-cover sm:max-h-none" />
                         </span>
                         {soldOut ? (
                           <span className="absolute inset-0 flex items-center justify-center bg-background/70">
@@ -688,7 +682,7 @@ export default function Storefront() {
                         ) : null}
                       </button>
                       <div className="flex h-full flex-col p-3">
-                        <p className="truncate text-[10.5px] font-extrabold uppercase leading-relaxed tracking-[0.11em] text-faint">
+                        <p className="truncate text-[10.5px] font-bold uppercase leading-relaxed tracking-[0.11em] text-faint">
                           {brand || cat || '\u00a0'}
                         </p>
                         <button type="button" onClick={() => openDetail(p)}
@@ -698,7 +692,7 @@ export default function Storefront() {
                         {rating && (
                           <p className="mt-1 flex items-center gap-1 text-eyebrow text-muted">
                             <IconStar className="h-3.5 w-3.5 text-warning" />
-                            <b className="font-extrabold text-warning">{rating.rating.toFixed(1)}</b>
+                            <b className="font-bold text-warning">{rating.rating.toFixed(1)}</b>
                             {rating.reviews != null && <span>· {rating.reviews}</span>}
                           </p>
                         )}
@@ -708,13 +702,13 @@ export default function Storefront() {
                         {tags.length > 0 && (
                           <span className="mt-2 flex flex-wrap content-start gap-1 overflow-hidden">
                             {tags.map((tag) => (
-                              <span key={tag} className={`${chipCls} bg-tint font-semibold text-primary`}>
+                              <span key={tag} className={`${chipCls} bg-primary-soft font-semibold text-primary`}>
                                 {tagLabel(t, tag)}
                               </span>
                             ))}
                           </span>
                         )}
-                        <p className="mt-auto pt-2 flex flex-wrap items-baseline gap-x-1.5 break-words text-[17px] font-extrabold tabular-nums leading-snug text-primary">
+                        <p className="mt-auto pt-2 flex flex-wrap items-baseline gap-x-1.5 break-words text-[17px] font-bold tabular-nums leading-snug text-primary">
                           {formatMinor(price, currency)}
                           {compareAt && (
                             <s className="ml-1.5 text-meta font-medium text-faint">
@@ -722,7 +716,7 @@ export default function Storefront() {
                             </s>
                           )}
                         </p>
-                        <p className={`text-meta font-semibold leading-relaxed ${soldOut ? 'text-danger' : low ? 'text-warning' : 'text-brand'}`}>
+                        <p className={`text-meta font-semibold leading-relaxed ${soldOut ? 'text-danger' : low ? 'text-warning' : 'text-primary'}`}>
                           {soldOut ? t('ကုန်သွားပြီ') : `${t('လက်ကျန်')} ${stock ?? '—'}`}
                           {inCart > 0 && ` · ${t('ခြင်းထဲမှာ')} ${inCart}`}
                         </p>
@@ -792,15 +786,15 @@ export default function Storefront() {
 
       {toast !== null && (
         <div role="status"
-          className="fixed inset-x-5 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-start gap-2.5 rounded-3xl bg-gradient-to-r from-[#c2185b] to-[#8e1245] px-4 py-3.5 text-sm leading-relaxed text-white shadow-[0_18px_40px_rgba(142,18,69,0.35)] sm:inset-x-auto sm:right-5 sm:mx-0 sm:w-[420px]">
-          <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-white text-[#b30f57]">
+          className="fixed inset-x-5 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-start gap-2.5 rounded-card bg-primary px-4 py-3.5 text-sm leading-relaxed text-on-primary shadow-float sm:inset-x-auto sm:right-5 sm:mx-0 sm:w-[420px]">
+          <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-surface text-primary">
             <IconCheck className="h-3.5 w-3.5" />
           </span>
           <span className="min-w-0 flex-1 break-words">
             {t('ခြင်းထဲ ထည့်ပြီးပြီ')}{toast ? ` — ${toast}` : ''}
           </span>
           <button type="button"
-            className="flex min-h-11 shrink-0 items-center rounded-full bg-white/15 px-3 font-extrabold text-white"
+            className="flex min-h-11 shrink-0 items-center rounded-full bg-on-primary/15 px-3 font-bold text-on-primary"
             onClick={() => { setToast(null); setCartOpen(true); }}>
             {t('ဈေးခြင်း')}
           </button>
@@ -808,15 +802,15 @@ export default function Storefront() {
       )}
 
       {count > 0 && view === 'shop' && !cartOpen && (
-        <div className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 mx-auto flex min-h-[64px] max-w-2xl items-center justify-between gap-3 rounded-full bg-gradient-to-r from-[#c2185b] to-[#8e1245] py-2 pl-5 pr-2 text-white shadow-[0_18px_44px_rgba(142,18,69,0.38)] sm:inset-x-5">
+        <div className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 mx-auto flex min-h-[64px] max-w-2xl items-center justify-between gap-3 rounded-card bg-primary py-2 pl-5 pr-2 text-on-primary shadow-float sm:inset-x-5">
           <div className="min-w-0 leading-snug">
-            <p className="truncate text-[15px] font-extrabold tabular-nums">
+            <p className="truncate text-[15px] font-bold tabular-nums">
               {count} · {formatMinor(cartSubtotal(cart), currency)}
             </p>
-            <p className="truncate text-meta text-white/75">{t('စုစုပေါင်း')}</p>
+            <p className="truncate text-meta text-on-primary-muted">{t('စုစုပေါင်း')}</p>
           </div>
           <button type="button" onClick={() => setCartOpen(true)}
-            className="flex min-h-12 shrink-0 items-center gap-1.5 rounded-full bg-white px-5 text-sm font-extrabold text-[#b30f57] shadow-sm">
+            className="flex min-h-12 shrink-0 items-center gap-1.5 rounded-control bg-surface px-5 text-sm font-bold text-primary shadow-sm">
             {t('ဈေးခြင်း')}
             <IconChevronRight className="h-4 w-4" />
           </button>
@@ -826,7 +820,7 @@ export default function Storefront() {
       <button
         type="button"
         aria-label={t('AI အကြံပေး')}
-        className={`fixed right-5 z-30 flex h-14 w-14 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#ec2c7d] to-[#c2185b] text-sm font-extrabold text-white shadow-[0_14px_32px_rgba(216,17,95,0.36)] sm:w-auto sm:px-5 ${
+        className={`fixed right-5 z-30 flex h-14 w-14 items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-on-primary shadow-float sm:w-auto sm:px-5 ${
           count > 0 && view === 'shop'
             ? 'bottom-[calc(6.5rem+env(safe-area-inset-bottom))]'
             : 'bottom-[max(1.25rem,env(safe-area-inset-bottom))]'}`}
@@ -851,8 +845,8 @@ export default function Storefront() {
 function DetailSection({ title, children }) {
   if (!children) return null;
   return (
-    <div className="mt-3 rounded-3xl border border-line bg-surface-2/70 p-4">
-      <h3 className="text-base font-extrabold tracking-tight text-ink">{title}</h3>
+    <div className="mt-3 rounded-card border border-line bg-surface-2/70 p-4">
+      <h3 className="text-base font-bold tracking-tight text-ink">{title}</h3>
       <div className="mt-1.5 whitespace-pre-line break-words text-sm leading-relaxed text-muted">{children}</div>
     </div>
   );
@@ -884,7 +878,7 @@ function ProductDetail({ product, loading, error, currency, cart, onAdd, onClose
 
   return (
     <Modal title={name} onClose={onClose}>
-      <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-primary-soft to-surface-2 p-2 shadow-[0_16px_40px_rgba(190,40,100,0.14)] ring-1 ring-line">
+      <div className="relative overflow-hidden rounded-card bg-surface-2 p-2 ring-1 ring-line">
         <ImageGallery images={productImages(product)} name={name} />
         {soldOut && (
           <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-background/60">
@@ -892,11 +886,11 @@ function ProductDetail({ product, loading, error, currency, cart, onAdd, onClose
           </span>
         )}
       </div>
-      <p className="mt-4 break-words text-[10.5px] font-extrabold uppercase leading-relaxed tracking-[0.11em] text-faint">
+      <p className="mt-4 break-words text-[10.5px] font-bold uppercase leading-relaxed tracking-[0.11em] text-faint">
         {brandName(product) || categoryText(product, t)}
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <p className="text-[26px] font-extrabold tabular-nums leading-tight text-primary">
+        <p className="text-[26px] font-bold tabular-nums leading-tight text-primary">
           {formatMinor(selected?.priceMinor ?? productPriceMinor(product), currency)}
         </p>
         <span className={`${chipCls} ${soldOut ? 'bg-danger-soft text-danger' : 'bg-success-soft text-success'}`}>
@@ -914,14 +908,14 @@ function ProductDetail({ product, loading, error, currency, cart, onAdd, onClose
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <BrandCategoryChips product={product} categoryLabel={categoryText(product, t)} />
         {tags.map((tag) => (
-          <span key={tag} className={`${chipCls} bg-tint font-semibold text-primary`}>
+          <span key={tag} className={`${chipCls} bg-primary-soft font-semibold text-primary`}>
             {tagLabel(t, tag)}
           </span>
         ))}
       </div>
       {loading && <Loading />}
       {error && (
-        <p role="alert" className="mt-4 flex items-start gap-2.5 rounded-3xl border border-warning-soft bg-warning-soft/60 px-4 py-3.5 text-sm leading-relaxed text-warning">
+        <p role="alert" className="mt-4 flex items-start gap-2.5 rounded-card border border-warning-soft bg-warning-soft/60 px-4 py-3.5 text-sm leading-relaxed text-warning">
           <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
           {t('အသေးစိတ် ဖတ်လို့မရပါ — အခြေခံအချက်အလက်ပဲ ပြထားပါတယ်')}
         </p>
@@ -936,15 +930,15 @@ function ProductDetail({ product, loading, error, currency, cart, onAdd, onClose
       <div className="mt-5">
         {variants.length > 1 && (
           <>
-            <p className="text-sm font-extrabold text-ink">{t('Variant ရွေးပါ')}</p>
+            <p className="text-sm font-bold text-ink">{t('Variant ရွေးပါ')}</p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               {variants.map((v) => (
                 <button key={v.id} type="button" disabled={v.soldOut}
                   aria-pressed={selected?.id === v.id}
                   onClick={() => chooseVariant(v)}
-                  className={`flex min-h-11 max-w-full items-center break-words rounded-full border px-4 py-2.5 text-left text-meta font-semibold disabled:cursor-not-allowed disabled:border-line disabled:bg-surface-2 disabled:text-muted ${
+                  className={`flex min-h-11 max-w-full items-center break-words rounded-control border px-4 py-2.5 text-left text-meta font-semibold disabled:cursor-not-allowed disabled:border-line disabled:bg-surface-2 disabled:text-muted ${
                     selected?.id === v.id
-                      ? 'border-transparent bg-gradient-to-r from-[#ec2c7d] to-[#c2185b] font-extrabold text-white shadow-[0_8px_20px_rgba(216,17,95,0.28)]'
+                      ? 'border-transparent bg-primary font-bold text-on-primary'
                       : 'border-line-strong bg-surface text-muted'}`}>
                   {v.name || 'Variant'}
                   {v.priceMinor !== null && ` · ${formatMinor(v.priceMinor, currency)}`}
@@ -954,13 +948,13 @@ function ProductDetail({ product, loading, error, currency, cart, onAdd, onClose
             </div>
           </>
         )}
-        <div className="sticky bottom-0 z-10 -mx-4 mt-5 border-t border-line bg-surface/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-4 shadow-[0_-14px_34px_rgba(190,40,100,0.10)] backdrop-blur sm:-mx-5 sm:px-5">
+        <div className="sticky bottom-0 z-10 -mx-4 mt-5 border-t border-line bg-surface/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-4 backdrop-blur sm:-mx-5 sm:px-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[22px] font-extrabold tabular-nums leading-tight text-primary">
+            <p className="text-[22px] font-bold tabular-nums leading-tight text-primary">
               {formatMinor(selected?.priceMinor ?? productPriceMinor(product), currency)}
             </p>
-            <p className={`text-meta font-semibold leading-relaxed ${soldOut ? 'text-danger' : 'text-brand'}`}>
+            <p className={`text-meta font-semibold leading-relaxed ${soldOut ? 'text-danger' : 'text-primary'}`}>
               {soldOut ? t('ကုန်သွားပြီ') : `${t('လက်ကျန်')} ${stock ?? '—'}`}
               {inCart > 0 && ` · ${t('ခြင်းထဲမှာ')} ${inCart}`}
             </p>
@@ -971,7 +965,7 @@ function ProductDetail({ product, loading, error, currency, cart, onAdd, onClose
               onClick={() => { setQuantity((q) => Math.max(1, q - 1)); setAdded(false); }}>
               <IconMinus className="h-4 w-4" />
             </button>
-            <span className="min-w-9 text-center text-sm font-extrabold tabular-nums">{quantity}</span>
+            <span className="min-w-9 text-center text-sm font-bold tabular-nums">{quantity}</span>
             <button type="button" aria-label="+" className={qtyBtnCls}
               disabled={soldOut || (remaining !== null && quantity >= remaining)}
               onClick={() => { setQuantity((q) => q + 1); setAdded(false); }}>
@@ -989,8 +983,8 @@ function ProductDetail({ product, loading, error, currency, cart, onAdd, onClose
           {soldOut ? t('ကုန်သွားပြီ') : t('ခြင်းထဲ ထည့်မယ်')}
         </button>
         {added && (
-          <p role="status" className="mt-3 flex items-center gap-2.5 rounded-3xl bg-gradient-to-r from-[#c2185b] to-[#8e1245] px-4 py-3.5 text-sm leading-relaxed text-white">
-            <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-white text-[#b30f57]">
+          <p role="status" className="mt-3 flex items-center gap-2.5 rounded-card bg-primary px-4 py-3.5 text-sm leading-relaxed text-on-primary">
+            <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-surface text-primary">
               <IconCheck className="h-3.5 w-3.5" />
             </span>
             {t('ခြင်းထဲ ထည့်ပြီးပြီ')}
@@ -1007,17 +1001,17 @@ function CartDrawer({ cart, currency, onClose, onQuantity, onRemove, onCheckout 
   const count = cartCount(cart);
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-5" role="dialog" aria-modal="true" aria-label={t('ဈေးခြင်း')}>
-      <button type="button" aria-label={t('ပိတ်မယ်')} className="absolute inset-0 bg-ink/45 backdrop-blur-[2px]" onClick={onClose} />
-      <aside className="relative flex max-h-[88dvh] w-full max-w-lg flex-col rounded-t-[32px] bg-surface shadow-[0_-18px_50px_rgba(142,18,69,0.25)] sm:rounded-[32px]">
+      <button type="button" aria-label={t('ပိတ်မယ်')} className="absolute inset-0 bg-black/45 backdrop-blur-[2px]" onClick={onClose} />
+      <aside className="relative flex max-h-[88dvh] w-full max-w-lg flex-col rounded-t-3xl bg-surface shadow-float sm:rounded-card">
         <div aria-hidden="true" className="mx-auto mt-3 h-1.5 w-11 shrink-0 rounded-full bg-line-strong sm:hidden" />
         <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-3">
-          <h2 className="flex min-w-0 items-center gap-2.5 text-[21px] font-extrabold leading-snug tracking-tight text-ink">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ec2c7d] to-[#c2185b] text-white shadow-[0_8px_20px_rgba(216,17,95,0.30)]">
+          <h2 className="flex min-w-0 items-center gap-2.5 text-[21px] font-bold leading-snug tracking-tight text-ink">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-primary">
               <IconCart className="h-5 w-5" />
             </span>
             {t('ဈေးခြင်း')}
             {count > 0 && (
-              <span className="rounded-full bg-primary-soft px-2.5 py-1 text-meta font-extrabold tabular-nums text-primary">
+              <span className="rounded-full bg-primary-soft px-2.5 py-1 text-meta font-bold tabular-nums text-primary">
                 {count}
               </span>
             )}
@@ -1039,13 +1033,13 @@ function CartDrawer({ cart, currency, onClose, onQuantity, onRemove, onCheckout 
           <ul className="space-y-3">
             {cart.map((item) => (
               <li key={item.variantId}
-                className="flex gap-3.5 rounded-3xl border border-line bg-surface-2/70 p-3.5 shadow-sm">
+                className="flex gap-3.5 rounded-card border border-line bg-surface-2/70 p-3.5 shadow-sm">
                 <ProductImage product={item}
-                  className="h-[76px] w-[64px] shrink-0 rounded-[20px] border border-line object-cover" />
+                  className="h-[76px] w-[64px] shrink-0 rounded-card border border-line object-cover" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
                     <p className="line-clamp-2 min-w-0 break-words text-sm font-bold leading-relaxed text-ink">{item.name}</p>
-                    <span className="shrink-0 text-sm font-extrabold tabular-nums text-primary">
+                    <span className="shrink-0 text-sm font-bold tabular-nums text-primary">
                       {formatMinor(item.priceMinor * item.quantity, currency)}
                     </span>
                   </div>
@@ -1061,7 +1055,7 @@ function CartDrawer({ cart, currency, onClose, onQuantity, onRemove, onCheckout 
                         onClick={() => onQuantity(item.variantId, item.quantity - 1)}>
                         <IconMinus className="h-4 w-4" />
                       </button>
-                      <span className="min-w-9 text-center text-sm font-extrabold tabular-nums">{item.quantity}</span>
+                      <span className="min-w-9 text-center text-sm font-bold tabular-nums">{item.quantity}</span>
                       <button type="button" aria-label="+" className={qtyBtnCls}
                         disabled={item.stock != null && item.quantity >= item.stock}
                         onClick={() => onQuantity(item.variantId, item.quantity + 1)}>
@@ -1080,7 +1074,7 @@ function CartDrawer({ cart, currency, onClose, onQuantity, onRemove, onCheckout 
           </ul>
         </div>
         {cart.length > 0 && (
-          <div className="border-t border-line bg-surface px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-14px_34px_rgba(190,40,100,0.08)]">
+          <div className="border-t border-line bg-surface px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
               <span className="text-muted">{t('ပစ္စည်းဖိုး')}</span>
               <span className="font-bold tabular-nums text-ink">
@@ -1089,7 +1083,7 @@ function CartDrawer({ cart, currency, onClose, onQuantity, onRemove, onCheckout 
             </div>
             <div className="mb-4 flex items-baseline justify-between gap-3">
               <span className="font-bold text-ink">{t('စုစုပေါင်း')}</span>
-              <span className="text-[22px] font-extrabold tabular-nums leading-tight text-primary">
+              <span className="text-[22px] font-bold tabular-nums leading-tight text-primary">
                 {formatMinor(cartSubtotal(cart), currency)}
               </span>
             </div>
@@ -1236,7 +1230,7 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
   const amountRow = (label, minor, strong = false) => (
     <div className="flex items-baseline justify-between gap-3 text-sm">
       <span className="min-w-0 break-words text-muted">{label}</span>
-      <span className={`shrink-0 text-right tabular-nums ${strong ? 'text-[20px] font-extrabold leading-tight text-primary' : 'font-bold text-ink'}`}>
+      <span className={`shrink-0 text-right tabular-nums ${strong ? 'text-[20px] font-bold leading-tight text-primary' : 'font-bold text-ink'}`}>
         {formatMinor(minor, currency)}
       </span>
     </div>
@@ -1250,7 +1244,7 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
           className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-primary shadow-sm">
           <IconChevronRight className="h-5 w-5 rotate-180" />
         </button>
-        <h2 className="min-w-0 break-words text-[23px] font-extrabold leading-tight tracking-tight text-ink">
+        <h2 className="min-w-0 break-words text-[23px] font-bold leading-tight tracking-tight text-ink">
           {t('အော်ဒါ အချက်အလက်')}
         </h2>
       </div>
@@ -1259,16 +1253,16 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
         <ul className="space-y-3 text-sm">
           {cart.map((item) => (
             <li key={item.variantId}
-              className="flex items-center gap-3 rounded-3xl border border-line bg-surface-2/70 p-3">
+              className="flex items-center gap-3 rounded-card border border-line bg-surface-2/70 p-3">
               <ProductImage product={item}
-                className="h-14 w-12 shrink-0 rounded-2xl border border-line object-cover" />
+                className="h-14 w-12 shrink-0 rounded-card border border-line object-cover" />
               <span className="min-w-0 flex-1 leading-relaxed">
                 <span className="line-clamp-2 break-words font-bold text-ink">{item.name}</span>
                 <span className="block truncate text-meta text-muted">
                   {item.variantName ? `${item.variantName} · ` : ''}× {item.quantity}
                 </span>
               </span>
-              <span className="shrink-0 font-extrabold tabular-nums text-primary">
+              <span className="shrink-0 font-bold tabular-nums text-primary">
                 {formatMinor(item.priceMinor * item.quantity, currency)}
               </span>
             </li>
@@ -1334,7 +1328,7 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
           </p>
         )}
         {promoStale && (
-          <p role="alert" className="flex items-start gap-2.5 rounded-3xl border border-warning-soft bg-warning-soft/60 px-4 py-3.5 text-sm leading-relaxed text-warning">
+          <p role="alert" className="flex items-start gap-2.5 rounded-card border border-warning-soft bg-warning-soft/60 px-4 py-3.5 text-sm leading-relaxed text-warning">
             <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
             {t('Promo code ကို အရင် စစ်ပေးပါ — လျှော့စျေး ပါတဲ့ ပမာဏကို သိရအောင်ပါ')}
           </p>
@@ -1345,7 +1339,7 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
             {t('ငွေပေးချေနည်း')}
           </legend>
           {offered.length === 0 ? (
-            <p role="alert" className="flex items-start gap-2.5 rounded-3xl border border-warning-soft bg-warning-soft/60 px-4 py-3.5 text-sm leading-relaxed text-warning">
+            <p role="alert" className="flex items-start gap-2.5 rounded-card border border-warning-soft bg-warning-soft/60 px-4 py-3.5 text-sm leading-relaxed text-warning">
               <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
               {t('ဒီဆိုင်မှာ လက်ရှိ ငွေပေးချေနည်း မရှိသေးပါ — အော်ဒါ တင်လို့ မရပါ။ ဆိုင်ကို ဆက်သွယ်ပေးပါ။')}
             </p>
@@ -1356,15 +1350,15 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
                 const active = selected && rowKey(selected, selectedIndex) === key;
                 return (
                   <label key={key}
-                    className={`flex min-h-[68px] cursor-pointer items-center gap-3 rounded-3xl border-2 p-4 text-sm leading-relaxed transition ${
+                    className={`flex min-h-[68px] cursor-pointer items-center gap-3 rounded-card border-2 p-4 text-sm leading-relaxed transition ${
                       active
-                        ? 'border-primary bg-gradient-to-br from-surface-2 to-primary-soft font-bold text-primary shadow-[0_12px_30px_rgba(190,40,100,0.14)]'
+                        ? 'border-primary bg-primary-soft font-bold text-ink'
                         : 'border-line bg-surface text-ink shadow-sm hover:border-line-strong'}`}>
                     <input type="radio" name="paymentMethod" value={m.method}
-                      className="h-5 w-5 shrink-0 accent-[#d8115f]"
+                      className="h-5 w-5 shrink-0 accent-primary"
                       checked={Boolean(active)} onChange={() => setSelectedKey(key)} />
                     <span aria-hidden="true"
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${active ? 'bg-gradient-to-br from-[#ec2c7d] to-[#c2185b] text-white' : 'bg-primary-soft text-primary'}`}>
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${active ? 'bg-primary text-on-primary' : 'bg-primary-soft text-primary'}`}>
                       {m.method === 'cod'
                         ? <IconMoney className="h-5 w-5" />
                         : <IconWallet className="h-5 w-5" />}
@@ -1375,12 +1369,12 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
                         && <span className="block truncate text-meta font-normal text-muted">{m.accountNumber}</span>}
                     </span>
                     {m.method === 'cod' && (
-                      <span className="shrink-0 rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-extrabold text-success">
+                      <span className="shrink-0 rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-bold text-success">
                         {t('အခမဲ့ (FREE)')}
                       </span>
                     )}
                     {active && (
-                      <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ec2c7d] to-[#c2185b] text-white">
+                      <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary">
                         <IconCheck className="h-3.5 w-3.5" />
                       </span>
                     )}
@@ -1392,10 +1386,10 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
         </fieldset>
 
         {selected && method === 'cod' && (
-          <div className="space-y-2 rounded-3xl border border-line-strong bg-surface-2/70 p-4 text-sm">
+          <div className="space-y-2 rounded-card border border-line-strong bg-surface-2/70 p-4 text-sm">
             <p className="flex flex-wrap items-center gap-2 font-bold text-ink">
               {t('ပစ္စည်းရောက်မှ ငွေချေ (COD)')}
-              <span className="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-extrabold text-success">
+              <span className="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-bold text-success">
                 {t('အခမဲ့ (FREE)')}
               </span>
             </p>
@@ -1410,7 +1404,7 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
         )}
 
         {selected && method !== 'cod' && (
-          <div className="space-y-4 rounded-3xl border border-line-strong bg-surface-2/70 p-4">
+          <div className="space-y-4 rounded-card border border-line-strong bg-surface-2/70 p-4">
             <div>
               {amountRow(t('ပေးချေရမည့် စုစုပေါင်း'), dueMinor, true)}
               <p className="mt-1 text-meta text-muted">{t('ဒီပမာဏ အပြည့်အဝ လွှဲပေးပါ')}</p>
@@ -1437,7 +1431,7 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
             {selected.qrImageUrl && (
               <div>
                 <img src={selected.qrImageUrl} alt={t('QR code scan ပြီး လွှဲနိုင်ပါတယ်')}
-                  className="h-52 w-52 max-w-full rounded-3xl border border-line bg-white object-contain p-2 shadow-sm" />
+                  className="h-52 w-52 max-w-full rounded-card border border-line bg-white object-contain p-2 shadow-sm" />
                 <p className="mt-1.5 text-meta text-muted">{t('QR code scan ပြီး လွှဲနိုင်ပါတယ်')}</p>
               </div>
             )}
@@ -1472,7 +1466,7 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
                 </Field>
               </div>
               {claimDiffers && (
-                <p role="alert" className="flex items-start gap-2.5 rounded-3xl border border-warning-soft bg-warning-soft/60 px-4 py-3.5 text-sm leading-relaxed text-warning">
+                <p role="alert" className="flex items-start gap-2.5 rounded-card border border-warning-soft bg-warning-soft/60 px-4 py-3.5 text-sm leading-relaxed text-warning">
                   <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
                   {t('လွှဲထားတဲ့ ပမာဏ က ပေးချေရမည့် ပမာဏ နဲ့ မတူပါ — ဆိုင်က စစ်ဆေးပြီး ဆက်သွယ်ပါမယ်')}
                 </p>
@@ -1486,7 +1480,7 @@ function Checkout({ shop, slug, cart, currency, onBack, onPlaced }) {
               {slip ? (
                 <div className="space-y-2">
                   <img src={slip} alt={t('ငွေလွှဲ slip')}
-                    className="max-h-64 w-auto max-w-full rounded-3xl border border-line object-contain" />
+                    className="max-h-64 w-auto max-w-full rounded-card border border-line object-contain" />
                   <label className={`${pillGhostCls} cursor-pointer`}>
                     {t('slip ပြန်ရွေးမယ်')}
                     <input type="file" accept="image/*" className="hidden" onChange={onSlipFile} />
@@ -1533,16 +1527,16 @@ function Confirmation({ order, currency, onBack }) {
     ? PAYMENT_METHOD_LABEL_KEY[order.paymentMethod] : null;
   return (
     <div className="mx-auto w-full max-w-md py-10 text-center">
-      <span className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-[#2fbf71] to-[#177245] text-white shadow-[0_18px_40px_rgba(23,114,69,0.38)] ring-8 ring-success-soft">
+      <span className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-success text-on-success ring-8 ring-success-soft">
         <IconCheck className="h-12 w-12" />
       </span>
-      <h2 className="mt-6 text-[26px] font-extrabold leading-tight tracking-tight text-ink">{t('ကျေးဇူးတင်ပါတယ်')}</h2>
+      <h2 className="mt-6 text-[26px] font-bold leading-tight tracking-tight text-ink">{t('ကျေးဇူးတင်ပါတယ်')}</h2>
       <p className="mt-1.5 text-sm leading-relaxed text-muted">{t('အော်ဒါ ရရှိပြီးပါပြီ')}</p>
-      <section className="mt-6 rounded-[28px] border border-line bg-gradient-to-br from-surface-2 to-primary-soft p-5 text-left shadow-[0_16px_40px_rgba(190,40,100,0.12)]">
+      <section className="mt-6 rounded-card border border-line bg-surface p-5 text-left">
         <dl className="divide-y divide-dashed divide-line-strong text-sm">
           <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-2 py-3">
             <dt className="text-muted">{t('အော်ဒါ နံပါတ်')}</dt>
-            <dd className="flex min-w-0 flex-wrap items-center justify-end gap-2 text-right font-extrabold tabular-nums text-ink">
+            <dd className="flex min-w-0 flex-wrap items-center justify-end gap-2 text-right font-bold tabular-nums text-ink">
               <span className="min-w-0 break-all">{order.orderNumber}</span>
               {order.orderNumber && <CopyButton text={String(order.orderNumber)} />}
             </dd>
@@ -1555,10 +1549,10 @@ function Confirmation({ order, currency, onBack }) {
           )}
           <div className="flex min-h-[52px] items-center justify-between gap-4 py-3">
             <dt className="font-bold text-ink">{t('စုစုပေါင်း')}</dt>
-            <dd className="text-right text-[22px] font-extrabold tabular-nums leading-tight text-primary">{formatMinor(order.totalMinor, cur)}</dd>
+            <dd className="text-right text-[22px] font-bold tabular-nums leading-tight text-primary">{formatMinor(order.totalMinor, cur)}</dd>
           </div>
         </dl>
-        <p className="mt-3.5 rounded-3xl bg-surface/80 px-4 py-3.5 text-center text-sm leading-relaxed text-muted">
+        <p className="mt-3.5 rounded-card bg-surface/80 px-4 py-3.5 text-center text-sm leading-relaxed text-muted">
           {order.paymentMethod && order.paymentMethod !== 'cod'
             ? t('ဆိုင်က ငွေလွှဲမှုကို စစ်ဆေးပြီး အတည်ပြုပေးပါမယ်။')
             : t('ဆိုင်က အော်ဒါကို အတည်ပြုပြီး ဆက်သွယ်ပေးပါမယ်။')}
@@ -1603,12 +1597,12 @@ function Advisor({ slug, currency, cart, onAdd, onClose }) {
 
   return (
     <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label={t('AI အကြံပေး')}>
-      <button type="button" aria-label={t('ပိတ်မယ်')} className="absolute inset-0 bg-ink/45" onClick={onClose} />
-      <section className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] w-full max-w-full flex-col rounded-t-[32px] bg-surface shadow-[0_-18px_50px_rgba(142,18,69,0.25)] sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[420px] sm:rounded-[32px]">
+      <button type="button" aria-label={t('ပိတ်မယ်')} className="absolute inset-0 bg-black/45" onClick={onClose} />
+      <section className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] w-full max-w-full flex-col rounded-t-3xl bg-surface sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[420px] sm:rounded-card">
         <div aria-hidden="true" className="mx-auto mt-3 h-1.5 w-11 shrink-0 rounded-full bg-line-strong sm:hidden" />
         <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-3">
-          <h2 className="flex items-center gap-2 text-[19px] font-extrabold leading-snug tracking-tight text-ink">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#ec2c7d] to-[#c2185b] text-white shadow-[0_8px_20px_rgba(216,17,95,0.30)]">
+          <h2 className="flex items-center gap-2 text-[19px] font-bold leading-snug tracking-tight text-ink">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-2 text-primary">
               <IconSparkles className="h-5 w-5" />
             </span>
             {t('AI အကြံပေး')}
@@ -1621,7 +1615,7 @@ function Advisor({ slug, currency, cart, onAdd, onClose }) {
         <div className="flex gap-2 overflow-x-auto overscroll-x-contain px-5 pb-1.5 pt-2 [mask-image:linear-gradient(90deg,#000_88%,transparent)]">
           {QUICK_PROMPTS.map((q) => (
             <button key={q} type="button" disabled={busy} onClick={() => send(q)}
-              className="flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border border-line-strong bg-surface px-4 py-2.5 text-meta font-semibold text-muted disabled:bg-surface-2 disabled:opacity-60">
+              className="flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-control border border-line-strong bg-surface px-4 py-2.5 text-meta font-semibold text-muted disabled:bg-surface-2 disabled:opacity-60">
               {t(q)}
             </button>
           ))}
@@ -1631,8 +1625,8 @@ function Advisor({ slug, currency, cart, onAdd, onClose }) {
             <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
               <div className={`min-w-0 max-w-[92%] break-words p-4 text-sm leading-relaxed shadow-sm ${
                 m.role === 'user'
-                  ? 'rounded-3xl rounded-br-lg bg-gradient-to-r from-[#ec2c7d] to-[#c2185b] text-white'
-                  : 'rounded-3xl rounded-bl-lg border border-line bg-surface-2 text-ink'}`}>
+                  ? 'rounded-card rounded-br-lg bg-primary text-on-primary'
+                  : 'rounded-card rounded-bl-lg border border-line bg-surface-2 text-ink'}`}>
                 <p className="whitespace-pre-line break-words leading-relaxed">{displayContent(m, i)}</p>
                 {m.products?.length > 0 && (
                   <div className="mt-3 space-y-2">
@@ -1645,14 +1639,14 @@ function Advisor({ slug, currency, cart, onAdd, onClose }) {
                       const atCap = stock != null && inCart >= stock;
                       return (
                         <div key={cartProduct.variantId || p.id}
-                          className="flex min-h-[72px] items-center gap-3 rounded-3xl border border-line bg-surface p-3 shadow-sm">
+                          className="flex min-h-[72px] items-center gap-3 rounded-card border border-line bg-surface p-3 shadow-sm">
                           <ProductImage product={p}
-                            className="h-14 w-12 shrink-0 rounded-2xl border border-line object-cover" />
+                            className="h-14 w-12 shrink-0 rounded-card border border-line object-cover" />
                           <div className="min-w-0 flex-1">
                             <p className="truncate font-semibold leading-relaxed text-ink">
                               {productDisplayName(p)}
                             </p>
-                            <p className="break-words font-extrabold tabular-nums text-ink">
+                            <p className="break-words font-bold tabular-nums text-ink">
                               {formatMinor(productPriceMinor(p), currency)}
                               <span className="font-normal text-muted">
                                 {' '}· {soldOut

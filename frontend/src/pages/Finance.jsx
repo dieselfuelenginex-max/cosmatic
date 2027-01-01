@@ -18,7 +18,7 @@ import { asList, pick, pickMinor } from '../lib/shape.js';
 function SectionHeading({ icon, children }) {
   return (
     <h2 className={`mb-4 flex min-w-0 items-center gap-2.5 ${sectionTitleCls}`}>
-      <span className="icon-circle h-10 w-10 shrink-0 ring-4 ring-primary-soft/60">
+      <span className="icon-circle h-10 w-10 shrink-0">
         {icon}
       </span>
       <span className="min-w-0 break-words">{children}</span>
@@ -52,7 +52,7 @@ function FinIcon({ direction }) {
   return (
     <span aria-hidden="true"
       className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
-        income ? 'bg-success-soft text-success ring-4 ring-success-soft/50' : 'bg-danger-soft text-danger ring-4 ring-danger-soft/50'}`}>
+        income ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'}`}>
       {income
         ? <IconChevronUp className="h-[18px] w-[18px]" />
         : <IconChevronDown className="h-[18px] w-[18px]" />}
@@ -118,24 +118,24 @@ function FinanceReport({ shopId, currency }) {
           ]} />
       )}
       {byCategory.length > 0 && (
-        <section className="premium-card px-4 py-1">
+        <section className="surface-card px-4 py-1">
           <ul className="divide-y divide-line">
             {byCategory.map((row, i) => {
               const total = pickMinor(row, 'totalMinor', 'total_minor', 'amountMinor', 'amount_minor');
               const income = row.direction === 'income';
               return (
-                <li key={row.id || row.categoryId || i} className="py-[13px]">
+                <li key={row.id || row.categoryId || i} className="py-3">
                   <div className="flex items-center gap-3">
                     <FinIcon direction={row.direction} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold leading-[1.45] text-ink">
                         {pick(row, 'categoryName', 'category_name', 'name') || '—'}
                       </span>
-                      <span className="mt-[3px] block text-xs leading-[1.5] text-muted">
+                      <span className="mt-1 block text-xs leading-[1.5] text-muted">
                         {income ? t('ဝင်ငွေ') : row.direction === 'expense' ? t('ထွက်ငွေ') : ''}
                       </span>
                     </span>
-                    <span className={`shrink-0 whitespace-nowrap text-right text-sm font-extrabold tabular-nums ${
+                    <span className={`shrink-0 whitespace-nowrap text-right text-sm font-bold tabular-nums ${
                       income ? 'text-success' : 'text-danger'}`}>
                       {total != null
                         ? `${income ? '+' : '−'}${formatMinor(Math.abs(total), currency)}`
@@ -144,7 +144,7 @@ function FinanceReport({ shopId, currency }) {
                   </div>
                   <div className="ml-14 mt-2 h-[7px] overflow-hidden rounded-full bg-surface-2"
                     aria-hidden="true">
-                    <i className={`block h-full rounded-full ${income ? 'bg-gradient-to-r from-[#ec2c7d] to-primary' : 'bg-danger'}`}
+                    <i className={`block h-full rounded-full ${income ? 'bg-primary' : 'bg-danger'}`}
                       style={{ width: `${Math.max(2, Math.round((Math.abs(total || 0) / maxCategory) * 100))}%` }} />
                   </div>
                 </li>
@@ -197,11 +197,11 @@ function WeeklyIncome({ transactions, currency }) {
   const max = Math.max(...weeks);
   if (max <= 0) return null;
   const best = weeks.indexOf(max);
-  const shades = ['bg-brand/30', 'bg-brand/50', 'bg-brand/75', 'bg-primary'];
+  const shades = ['bg-primary/30', 'bg-primary/50', 'bg-primary/75', 'bg-primary'];
   return (
-    <section className="premium-card p-5">
+    <section className="surface-card p-5">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="min-w-0 break-words text-[15px] font-extrabold text-ink">{t('အပတ်အလိုက် ဝင်ငွေ')}</h3>
+        <h3 className="min-w-0 break-words text-[15px] font-bold text-ink">{t('အပတ်အလိုက် ဝင်ငွေ')}</h3>
         <span className={`${chipCls} shrink-0 bg-success-soft text-success`}>
           {t('အကောင်းဆုံး')}: W{best + 1}
         </span>
@@ -212,7 +212,7 @@ function WeeklyIncome({ transactions, currency }) {
           <div key={i} className="flex min-w-0 flex-col items-center gap-2">
             <div className="flex h-24 w-full items-end">
               <i aria-hidden="true"
-                className={`block w-full rounded-t-full ${i === best ? 'bg-gradient-to-t from-primary to-[#ec2c7d] shadow-pink' : shades[i]}`}
+                className={`block w-full rounded-t-full ${i === best ? 'bg-primary' : shades[i]}`}
                 style={{ height: `${Math.max(4, Math.round((amount / max) * 100))}%` }} />
             </div>
             <span className="max-w-full break-words text-center text-[10.5px] leading-[1.4] text-faint">
@@ -252,23 +252,23 @@ export default function Finance() {
       <FinanceReport shopId={shopId} currency={cur} />
       {data && <WeeklyIncome transactions={data.transactions} currency={cur} />}
       <div className="flex items-center justify-between gap-3">
-        <h3 className="flex min-w-0 items-center gap-2.5 text-[17px] font-extrabold tracking-tight text-ink">
-          <span className="icon-circle h-10 w-10 shrink-0 ring-4 ring-primary-soft/60"><IconReceipt className="h-[18px] w-[18px]" /></span>
+        <h3 className="flex min-w-0 items-center gap-2.5 text-[17px] font-bold tracking-tight text-ink">
+          <span className="icon-circle h-10 w-10 shrink-0"><IconReceipt className="h-[18px] w-[18px]" /></span>
           <span className="min-w-0 break-words">{t('မကြာသေးမီ လှုပ်ရှားမှု')}</span>
         </h3>
         <a href="#record-transaction"
-          className="inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-[13px] font-bold text-brand transition hover:bg-primary-soft">
+          className="inline-flex min-h-11 shrink-0 items-center rounded-control px-3 text-[13px] font-bold text-primary transition hover:bg-primary-soft">
           {t('မှတ်တမ်းများ')}
         </a>
       </div>
-      <section className="premium-card px-4 py-1">
+      <section className="surface-card px-4 py-1">
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
         {data && (
           <>
             {data.transactions.length === 0 && (
               <div className="py-6 text-center">
-                <span className="icon-circle mx-auto mb-3 h-14 w-14 ring-4 ring-primary-soft/60">
+                <span className="icon-circle mx-auto mb-3 h-14 w-14">
                   <IconWallet className="h-6 w-6" />
                 </span>
                 <p className="text-sm text-muted">{t('မှတ်တမ်း မရှိသေးပါ')}</p>
@@ -276,7 +276,7 @@ export default function Finance() {
             )}
             <ul className="divide-y divide-line">
               {data.transactions.map((item) => (
-                <li key={item.id} className="flex items-center gap-3 py-[13px]">
+                <li key={item.id} className="flex items-center gap-3 py-3">
                   <FinIcon direction={item.direction} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold leading-[1.45] text-ink">
@@ -284,14 +284,14 @@ export default function Finance() {
                         || categoryName(item.category_id)
                         || (item.direction === 'income' ? t('ဝင်ငွေ') : t('ထွက်ငွေ'))}
                     </span>
-                    <span className="mt-[3px] block truncate text-xs leading-[1.5] text-muted">
+                    <span className="mt-1 block truncate text-xs leading-[1.5] text-muted">
                       {new Date(item.occurred_at).toLocaleDateString(lang === 'en' ? 'en-GB' : 'my-MM')}
                       {categoryName(item.category_id) && item.description
                         ? ` · ${categoryName(item.category_id)}` : ''}
                       {' · '}{item.direction === 'income' ? t('ဝင်ငွေ') : t('ထွက်ငွေ')}
                     </span>
                   </span>
-                  <span className={`shrink-0 whitespace-nowrap text-right text-sm font-extrabold tabular-nums ${
+                  <span className={`shrink-0 whitespace-nowrap text-right text-sm font-bold tabular-nums ${
                     item.direction === 'income' ? 'text-success' : 'text-danger'}`}>
                     {item.direction === 'income' ? '+' : '−'}{formatMinor(item.amount_minor, cur)}
                   </span>
@@ -393,7 +393,7 @@ export default function Finance() {
         </form>
         <ul className="mt-3 flex flex-wrap gap-2 text-sm">
           {(data?.categories || []).map((c) => (
-            <li key={c.id} className={`${chipCls} bg-tint text-primary`}>
+            <li key={c.id} className={`${chipCls} bg-primary-soft text-primary`}>
               {c.name} ({c.direction === 'income' ? t('ဝင်ငွေ') : t('ထွက်ငွေ')})
             </li>
           ))}

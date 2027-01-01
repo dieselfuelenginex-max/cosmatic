@@ -20,8 +20,8 @@ describe('dark theme (UI/UX audit + owner request)', () => {
   it('dark palette overrides tokens, light contrast is AA', () => {
     const css = read('../index.css');
     expect(css).toContain(':root[data-theme="dark"]');
-    expect(css).toContain('--color-muted: #7a4a5e');
-    expect(css).toContain('--color-warning: #7c4d0a');
+    expect(css).toContain('--color-muted: #5f554e');
+    expect(css).toContain('--color-warning: #7a4b00');
     expect(css).toContain(':focus-visible');
   });
   it('toggle is wired in header, sidebar, account and storefront', () => {

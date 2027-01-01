@@ -6,7 +6,7 @@ import { GLOVERA_LOGO } from '../lib/logo.js';
 export function BrandLogo({ size = 40, className = '' }) {
   return (
     <img src={GLOVERA_LOGO} alt="GLOVERA" width={size} height={size}
-      className={`shrink-0 rounded-[28%] object-cover shadow-pink ring-2 ring-primary-soft ${className}`}
+      className={`shrink-0 rounded-[28%] object-cover ${className}`}
       style={{ width: size, height: size }} />
   );
 }
@@ -17,8 +17,8 @@ export function BrandWordmark({ logoSize = 40, className = '' }) {
     <span className={`flex items-center gap-2.5 ${className}`}>
       <BrandLogo size={logoSize} />
       <span className="block leading-[1.1]">
-        <span className="block bg-gradient-to-r from-primary to-brand bg-clip-text text-[17px] font-extrabold tracking-[0.07em] text-transparent">GLOVERA</span>
-        <span className="mt-0.5 block text-[8.5px] font-bold uppercase tracking-[0.24em] text-faint">
+        <span className="block text-[17px] font-semibold tracking-[0.04em] text-ink">GLOVERA</span>
+        <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.24em] text-faint">
           Shop Management
         </span>
       </span>
@@ -46,9 +46,9 @@ export function Loading() {
   const { t } = useI18n();
   return (
     <div role="status" aria-label={t('ခဏစောင့်ပါ…')} className="space-y-3 py-4">
-      <div className="h-24 animate-pulse rounded-3xl bg-line/50 shadow-soft" />
-      <div className="h-16 animate-pulse rounded-3xl bg-line/40 shadow-soft" />
-      <div className="h-16 animate-pulse rounded-3xl bg-line/30 shadow-soft" />
+      <div className="h-24 animate-pulse rounded-card bg-surface-2" />
+      <div className="h-16 animate-pulse rounded-card bg-surface-2/70" />
+      <div className="h-16 animate-pulse rounded-card bg-surface-2/50" />
       <p className="pt-1 text-center text-sm text-muted">{t('ခဏစောင့်ပါ…')}</p>
     </div>
   );
@@ -57,11 +57,10 @@ export function Loading() {
 export function ErrorBox({ error, onRetry }) {
   const { t } = useI18n();
   return (
-    <div className="rounded-3xl border border-danger-soft bg-danger-soft/50 p-5 text-sm text-danger shadow-soft">
+    <div className="rounded-card border border-danger-soft bg-danger-soft/50 p-5 text-sm text-danger">
       <p>{error?.message || t('အမှားဖြစ်သွားတယ်')}</p>
       {onRetry && (
-        <button onClick={onRetry}
-          className="btn-gradient mt-3 inline-flex h-11 min-h-11 items-center rounded-full px-5 text-sm font-bold">
+        <button onClick={onRetry} className={`${btnGhostCls} mt-3`}>
           {t('ပြန်ကြိုးစားမယ်')}
         </button>
       )}
@@ -72,7 +71,7 @@ export function ErrorBox({ error, onRetry }) {
 export function PermissionBox({ text }) {
   const { t } = useI18n();
   return (
-    <div className="rounded-3xl border border-warning-soft bg-warning-soft/50 p-5 text-sm text-warning shadow-soft" role="alert">
+    <div className="rounded-card border border-warning-soft bg-warning-soft/50 p-5 text-sm text-warning" role="alert">
       <p className="font-medium">{t('ခွင့်ပြုချက် မရှိပါ')}</p>
       {text && <p className="mt-1">{text}</p>}
     </div>
@@ -81,8 +80,8 @@ export function PermissionBox({ text }) {
 
 export function Empty({ text, action }) {
   return (
-    <div className="rounded-3xl border-[1.5px] border-dashed border-line-strong bg-surface px-5 py-8 text-center shadow-soft">
-      <span className="icon-circle mx-auto h-14 w-14 ring-4 ring-primary-soft/60" aria-hidden="true">
+    <div className="rounded-card border-[1.5px] border-dashed border-line-strong bg-surface px-5 py-8 text-center">
+      <span className="icon-circle mx-auto h-14 w-14" aria-hidden="true">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
       </span>
       <p className="mt-3 text-sm leading-relaxed text-muted">{text}</p>
@@ -91,27 +90,30 @@ export function Empty({ text, action }) {
   );
 }
 
-/* Premium shared controls: pill inputs, pill gradient primary,
-   pill ghost, rounded-3xl soft-shadow cards. Height stays 44px+
-   (h-11) and input text stays text-base (no mobile auto-zoom);
-   textarea.input-pill is squared off in index.css. */
+/* KB shared controls (audit §5): flat emerald primary, neutral
+   secondary, 12px-radius inputs/buttons, flat hairline cards.
+   Height stays 44px (h-11, compact decision) and input text stays
+   text-base (no mobile auto-zoom); textarea.input-control keeps
+   the card radius in index.css. */
 export const inputCls =
-  'input-pill min-h-[48px] w-full border-[1.5px] border-line bg-surface px-5 text-base text-ink shadow-soft placeholder:text-muted disabled:bg-background disabled:shadow-none';
-export const labelCls = 'mb-2 block pl-2 text-[13px] font-bold text-ink';
+  'input-control min-h-[48px] w-full border-[1.5px] border-line-strong bg-surface px-4 text-base text-ink placeholder:text-muted disabled:bg-surface-2 disabled:text-muted';
+export const labelCls = 'mb-2 block text-[13px] font-semibold text-ink';
 export const btnCls =
-  'btn-gradient inline-flex h-11 min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-bold leading-[1.35] transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40';
+  'bg-primary text-on-primary hover:bg-primary-hover inline-flex h-11 min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control px-4 text-sm font-bold leading-[1.35] transition active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted';
 export const btnGhostCls =
-  'inline-flex h-11 min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] border-line-strong bg-surface px-4 text-sm font-bold leading-[1.35] text-primary shadow-soft transition hover:bg-primary-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none';
-export const cardCls = 'premium-card min-w-0 p-4 sm:p-5';
-/** Grouped settings/list rows inside one premium card. */
-export const groupCls = 'premium-card overflow-hidden px-4 py-1 sm:px-5';
+  'inline-flex h-11 min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control border-[1.5px] border-line-strong bg-surface px-4 text-sm font-bold leading-[1.35] text-ink transition hover:bg-surface-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:text-muted';
+export const cardCls = 'surface-card min-w-0 p-4 sm:p-5';
+/** Grouped settings/list rows inside one flat card. */
+export const groupCls = 'surface-card overflow-hidden px-4 py-1 sm:px-5';
 export const iconCircleCls = 'icon-circle h-11 w-11';
 
-export function Field({ label, children }) {
+export function Field({ label, hint, error, children }) {
   return (
     <label className="block">
       <span className={labelCls}>{label}</span>
       {children}
+      {hint && !error && <span className="mt-1.5 block text-meta text-muted">{hint}</span>}
+      {error && <span role="alert" className="mt-1.5 block text-sm text-danger">{error}</span>}
     </label>
   );
 }
@@ -140,24 +142,23 @@ export function useSubmit() {
 export function SubmitFeedback({ error, done }) {
   return (
     <>
-      {error && <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-2.5 text-sm text-danger">{error.message}</p>}
-      {done && <p role="status" className="rounded-2xl bg-success-soft px-4 py-2.5 text-sm text-success">{done}</p>}
+      {error && <p role="alert" className="rounded-card bg-danger-soft px-4 py-2.5 text-sm text-danger">{error.message}</p>}
+      {done && <p role="status" className="rounded-card bg-success-soft px-4 py-2.5 text-sm text-success">{done}</p>}
     </>
   );
 }
 
 /** Design-system helpers (Figma: GLOVERA — Shop Management Dashboard). */
-export const eyebrowCls = 'text-eyebrow font-extrabold uppercase tracking-[0.12em] text-brand';
-export const pageTitleCls = 'text-[23px] font-extrabold leading-snug tracking-tight text-ink sm:text-[28px]';
-export const sectionTitleCls = 'text-[17px] font-extrabold tracking-tight text-ink';
+export const eyebrowCls = 'text-eyebrow font-semibold uppercase tracking-[0.12em] text-gold';
+export const pageTitleCls = 'text-[23px] font-bold leading-snug tracking-tight text-ink sm:text-[28px]';
+export const sectionTitleCls = 'text-[17px] font-semibold tracking-tight text-ink';
 export const chipCls =
-  'inline-flex max-w-full items-center gap-1.5 truncate whitespace-nowrap rounded-full px-2.5 py-1 text-[11.5px] font-bold leading-[1.35]';
+  'inline-flex max-w-full items-center gap-1.5 truncate whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold leading-[1.35]';
 
 export function PageHeader({ title, subtitle, action }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0 flex-1">
-        <span className="section-bar mb-2.5" aria-hidden="true" />
         <h2 className={`${pageTitleCls} break-words`}>{title}</h2>
         {subtitle && <p className="mt-1 break-words text-sm text-muted">{subtitle}</p>}
       </div>
@@ -166,13 +167,13 @@ export function PageHeader({ title, subtitle, action }) {
   );
 }
 
-/** Premium section header: icon circle + title (+ optional action). */
+/** Section header: plain icon + title (+ optional action), no decorative circle. */
 export function SectionHeader({ icon, title, subtitle, action }) {
   const Icon = typeof icon === 'function' ? icon : null;
   return (
     <div className="mb-4 flex items-center gap-3">
       {icon && (
-        <span className="icon-circle h-11 w-11 ring-4 ring-primary-soft/60">
+        <span className="shrink-0 text-primary" aria-hidden="true">
           {Icon ? <Icon className="h-5 w-5" /> : isValidElement(icon) ? icon : null}
         </span>
       )}
@@ -200,40 +201,38 @@ export function KpiCard({ label, value, sub, icon }) {
   // as a component type crashes the whole page (blank screen).
   const Icon = typeof icon === 'function' ? icon : null;
   return (
-    <div className="premium-card flex h-full min-w-0 flex-col p-4 sm:p-5">
+    <div className="surface-card flex h-full min-w-0 flex-col p-4 sm:p-5">
       <div className="flex items-start justify-between gap-2">
-        <p className={`${eyebrowCls} min-w-0 break-words`}>{label}</p>
+        <p className="min-w-0 break-words text-xs font-semibold uppercase tracking-[0.08em] text-faint">{label}</p>
         {icon && (
-          <span className="icon-circle h-10 w-10 ring-4 ring-primary-soft/60">
+          <span className="shrink-0 text-faint" aria-hidden="true">
             {Icon ? <Icon className="h-4 w-4" /> : isValidElement(icon) ? icon : null}
           </span>
         )}
       </div>
-      <p className="mt-auto truncate pt-2 text-[22px] font-extrabold leading-tight tracking-tight text-ink sm:text-[26px]">{value}</p>
+      <p className="mt-auto truncate pt-2 text-[22px] font-bold leading-tight tracking-tight tabular-nums text-ink sm:text-[26px]">{value}</p>
       {sub && <p className="mt-1 truncate text-meta text-muted">{sub}</p>}
     </div>
   );
 }
 
 
-/** v3 summary panel: one panel, hero number + divided stats.
- *  Replaces generic KPI icon cards on the dashboard. */
+/** Summary panel: flat deep-emerald hero, hero number + divided
+ *  stats (audit §5.11). The one hero per screen. */
 export function SummaryPanel({ eyebrow, heroLabel, heroValue, heroSub, stats = [], alert }) {
   return (
-    <section className="panel-gradient relative overflow-hidden rounded-3xl p-5 text-[#fff0f5] shadow-pink sm:p-[22px]">
-      <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-14 h-44 w-44 rounded-full bg-white/15" />
-      <span aria-hidden="true" className="pointer-events-none absolute -bottom-16 right-16 h-32 w-32 rounded-full bg-white/10" />
-      {eyebrow && <p className="text-eyebrow font-semibold uppercase tracking-[0.08em] text-lime">{eyebrow}</p>}
-      <p className="mt-3 text-meta text-white/80">{heroLabel}</p>
-      <p className="mt-[7px] text-[30px] font-extrabold leading-[1.2] tracking-tight tabular-nums sm:text-[36px]">{heroValue}</p>
-      {heroSub && <p className="mt-1 text-sm text-white/80">{heroSub}</p>}
+    <section className="rounded-card bg-hero p-5 text-on-hero sm:p-5">
+      {eyebrow && <p className="text-eyebrow font-semibold uppercase tracking-[0.08em] text-hero-accent">{eyebrow}</p>}
+      <p className="mt-3 text-meta text-on-hero-muted">{heroLabel}</p>
+      <p className="mt-2 text-[30px] font-bold leading-[1.2] tracking-tight tabular-nums sm:text-[36px]">{heroValue}</p>
+      {heroSub && <p className="mt-1 text-sm text-on-hero-muted">{heroSub}</p>}
       {stats.length > 0 && (
-        <div className="mt-5 grid grid-cols-3 divide-x divide-white/20 border-t border-white/20 pt-4">
+        <div className="mt-5 grid grid-cols-3 divide-x divide-on-hero/20 border-t border-on-hero/20 pt-4">
           {stats.map((st) => (
             <div key={st.label} className="min-w-0 px-3 first:pl-0">
-              <p className="truncate text-[17px] font-extrabold leading-snug tabular-nums">{st.value}</p>
-              <p className="mt-0.5 truncate text-[11.5px] leading-[1.35] text-[#ffd9e7]">{st.label}</p>
-              {st.sub && <p className="truncate text-meta text-white/70">{st.sub}</p>}
+              <p className="truncate text-[17px] font-bold leading-snug tabular-nums">{st.value}</p>
+              <p className="mt-0.5 truncate text-[11.5px] leading-[1.35] text-on-hero-muted">{st.label}</p>
+              {st.sub && <p className="truncate text-meta text-on-hero-muted">{st.sub}</p>}
             </div>
           ))}
         </div>
@@ -249,13 +248,13 @@ export function ProfileCard({ name, email, phone, roleLabel, planLabel, action }
   return (
     <section className={cardCls}>
       <div className="flex items-center gap-4">
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-lime to-primary-soft text-xl font-extrabold text-primary-deep ring-4 ring-primary-soft" aria-hidden="true">{initial}</span>
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xl font-bold text-primary" aria-hidden="true">{initial}</span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-lg font-extrabold leading-snug text-ink">{name || email}</p>
+          <p className="truncate text-lg font-bold leading-snug text-ink">{name || email}</p>
           {email && name && <p className="truncate text-sm text-muted">{email}</p>}
           {phone && <p className="truncate text-sm text-muted">{phone}</p>}
           <p className="mt-2 flex flex-wrap gap-1.5">
-            {roleLabel && <span className={`${chipCls} bg-tint text-primary`}>★ {roleLabel}</span>}
+            {roleLabel && <span className={`${chipCls} bg-primary-soft text-primary`}>★ {roleLabel}</span>}
             {planLabel && <span className={`${chipCls} bg-success-soft text-success`}>{planLabel}</span>}
           </p>
         </div>
@@ -265,33 +264,31 @@ export function ProfileCard({ name, email, phone, roleLabel, planLabel, action }
   );
 }
 
-/** v3 Growth/plan card — dark green, usage bar, manage action. */
+/** Growth/plan card — flat surface card, gold eyebrow, usage bar. */
 export function PlanCard({ planName, priceLabel, statusLabel, usage, renewLabel, action, emptyLabel }) {
   return (
-    <section className="panel-gradient relative overflow-hidden rounded-3xl p-5 text-[#fff0f5] shadow-pink">
-      <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-14 h-44 w-44 rounded-full bg-white/15" />
-      <span aria-hidden="true" className="pointer-events-none absolute -bottom-16 right-16 h-32 w-32 rounded-full bg-white/10" />
-      <p className="text-eyebrow font-extrabold uppercase tracking-[0.14em] text-lime">Growth plan</p>
-      {planName && <p className="mt-1 text-[22px] font-extrabold leading-[1.25]">{planName}</p>}
+    <section className="surface-card p-5">
+      <p className="text-eyebrow font-semibold uppercase tracking-[0.14em] text-gold">Growth plan</p>
+      {planName && <p className="mt-1 text-[22px] font-bold leading-[1.25] text-ink">{planName}</p>}
       {planName ? (
         <>
-          <p className="mt-1 text-[15px] font-bold tabular-nums text-[#ffc2d8]">{priceLabel}</p>
-          {statusLabel && <p className="mt-1 text-sm text-white/80">{statusLabel}</p>}
+          <p className="mt-1 text-[15px] font-bold tabular-nums text-ink">{priceLabel}</p>
+          {statusLabel && <p className="mt-1 text-sm text-muted">{statusLabel}</p>}
           {usage && (
             <div className="mt-4">
-              <div className="flex justify-between text-meta text-white/80">
+              <div className="flex justify-between text-meta text-muted">
                 <span>{usage.label}</span><span>{usage.used} / {usage.limit ?? '∞'}</span>
               </div>
               {usage.limit != null && (
-                <div className="mt-2 h-2 rounded-full bg-white/20">
-                  <div className="h-2 rounded-full bg-gradient-to-r from-lime to-white" style={{ width: `${Math.min(100, (usage.used / Math.max(usage.limit,1)) * 100)}%` }} />
+                <div className="mt-2 h-2 rounded-full bg-surface-2">
+                  <div className="h-2 rounded-full bg-primary" style={{ width: `${Math.min(100, (usage.used / Math.max(usage.limit,1)) * 100)}%` }} />
                 </div>
               )}
             </div>
           )}
-          {renewLabel && <p className="mt-3 text-meta text-white/70">{renewLabel}</p>}
+          {renewLabel && <p className="mt-3 text-meta text-faint">{renewLabel}</p>}
         </>
-      ) : <p className="mt-2 text-sm text-white/80">{emptyLabel}</p>}
+      ) : <p className="mt-2 text-sm text-muted">{emptyLabel}</p>}
       {action && <div className="mt-4">{action}</div>}
     </section>
   );
@@ -310,12 +307,12 @@ export function BottomSheet({ open, title, onClose, children }) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 sm:items-center" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
-      <div className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[32px] bg-surface px-5 pb-[26px] pt-3 shadow-2xl pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-surface px-5 pt-3 shadow-float pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-card" onClick={(e) => e.stopPropagation()}>
         <div className="mx-auto mb-4 h-[5px] w-11 rounded-full bg-line-strong sm:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-3">
           <h3 className="min-w-0 text-lg font-semibold leading-snug text-ink">{title}</h3>
           <button type="button" onClick={onClose} aria-label={t('ပိတ်မယ်')}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted shadow-soft hover:bg-primary-soft">
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted hover:bg-primary-soft">
             <span aria-hidden="true" className="text-xl leading-none">×</span>
           </button>
         </div>
@@ -343,7 +340,7 @@ export class ErrorBoundary extends Component {
           {en ? 'Please reload the page.' : 'Page ကို ပြန် load လုပ်ပေးပါ။'}
         </p>
         <button
-          className="btn-gradient mt-4 inline-flex h-11 min-h-11 items-center rounded-full px-5 text-sm font-bold"
+          className="bg-primary text-on-primary hover:bg-primary-hover mt-4 inline-flex h-11 min-h-11 items-center rounded-control px-5 text-sm font-bold"
           onClick={() => window.location.reload()}
         >
           {en ? 'Reload' : 'ပြန် load မယ်'}
@@ -362,7 +359,7 @@ const BADGE_TONES = {
 };
 export function StatusBadge({ tone = 'neutral', children }) {
   return (
-    <span className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold leading-[1.35] ${BADGE_TONES[tone] || BADGE_TONES.neutral}`}>
+    <span className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold leading-[1.35] ${BADGE_TONES[tone] || BADGE_TONES.neutral}`}>
       <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
       <span className="truncate">{children}</span>
     </span>
@@ -390,8 +387,8 @@ export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, da
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={onCancel}>
       <div role="alertdialog" aria-modal="true" aria-label={title}
-        className="w-full max-w-md rounded-[24px] bg-surface p-5 shadow-soft" onClick={(e) => e.stopPropagation()}>
-        <h3 className="text-base font-extrabold text-ink">{title}</h3>
+        className="w-full max-w-md rounded-card bg-surface p-5 shadow-float" onClick={(e) => e.stopPropagation()}>
+        <h3 className="text-base font-bold text-ink">{title}</h3>
         {body && <p className="mt-2 text-sm leading-relaxed text-muted">{body}</p>}
         <div className="mt-5 grid grid-cols-2 gap-3">
           <button type="button" onClick={onCancel} disabled={busy} className={btnGhostCls}>
@@ -399,7 +396,7 @@ export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, da
           </button>
           <button type="button" onClick={onConfirm} disabled={busy}
             className={danger
-              ? 'inline-flex h-11 min-h-11 items-center justify-center rounded-full bg-danger px-4 text-sm font-bold text-white disabled:opacity-40'
+              ? 'inline-flex h-11 min-h-11 items-center justify-center rounded-control bg-danger px-4 text-sm font-bold text-on-danger disabled:opacity-40'
               : btnCls}>
             {confirmLabel || t('အတည်ပြုမယ်')}
           </button>

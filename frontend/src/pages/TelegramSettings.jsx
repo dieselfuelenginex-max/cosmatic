@@ -14,9 +14,9 @@ import {
 } from './ShopLayout.jsx';
 
 const freeBadgeCls =
-  'rounded-full bg-success-soft px-2.5 py-1 text-[11px] font-extrabold text-success';
+  'rounded-full bg-success-soft px-2.5 py-1 text-[11px] font-bold text-success';
 const planBadgeCls =
-  'rounded-full bg-warning-soft px-2.5 py-1 text-[11px] font-extrabold text-warning';
+  'rounded-full bg-warning-soft px-2.5 py-1 text-[11px] font-bold text-warning';
 
 /** One labelled switch row (same row pattern as Preferences). */
 function ToggleRow({ label, meta, badge, checked, disabled, onChange }) {
@@ -110,7 +110,7 @@ export function TelegramSettingsView({
                 {t('ပြန်ကြိုးစားမယ်')}
               </button>
             )}>
-              <b className="font-extrabold">{t('Telegram setting ဖတ်မရပါ')}</b>
+              <b className="font-bold">{t('Telegram setting ဖတ်မရပါ')}</b>
               {' — '}{loadError.message}
             </AmberAlert>
           </div>

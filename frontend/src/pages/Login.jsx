@@ -7,21 +7,21 @@ import { HeaderControls } from '../lib/theme.jsx';
 import { IconCheck, IconEye, IconEyeOff, IconMail } from '../components/icons.jsx';
 import { BrandLogo, Loading, SubmitFeedback, btnCls, btnGhostCls, inputCls, useSubmit } from '../components/ui.jsx';
 
-/* Pink premium auth: white rounded-3xl soft-shadow card (full
-   width on mobile), pill inputs, pill gradient 54px primary. */
+/* KB auth (audit §6): porcelain page, flat surface card (full
+   width on mobile), 12px-radius inputs, flat emerald primary. */
 function AuthShell({ title, subtitle, children }) {
   const { t } = useI18n();
   const host = typeof window !== 'undefined' ? window.location.host : '';
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-6 pt-[34px] sm:justify-center sm:py-10">
       <HeaderControls corner />
-      <div className="w-full rounded-card border border-line bg-surface p-5 shadow-soft sm:p-7">
+      <div className="w-full rounded-card border border-line bg-surface p-5 sm:p-7">
         <BrandLogo size={62} />
-        <h1 className="mt-[22px] text-[27px] font-extrabold leading-[1.25] tracking-[-0.025em] text-ink">
+        <h1 className="mt-6 text-[27px] font-bold leading-[1.25] tracking-[-0.025em] text-ink">
           {title}
         </h1>
         {subtitle && (
-          <p className="mt-[7px] max-w-[300px] text-sm leading-[1.6] text-muted">{subtitle}</p>
+          <p className="mt-2 max-w-[300px] text-sm leading-[1.6] text-muted">{subtitle}</p>
         )}
         {children}
       </div>
@@ -35,11 +35,11 @@ function AuthShell({ title, subtitle, children }) {
 
 const labelRowCls = 'mb-2 flex items-baseline justify-between gap-3 pl-2 text-[13px] font-bold leading-[1.5] text-ink';
 const hintCls = 'mt-2 pl-2 text-[12.5px] leading-[1.5] text-muted';
-const errorInputCls = 'border-[#b4482f] shadow-[0_0_0_4px_var(--color-danger-soft)] focus:border-[#b4482f]';
+const errorInputCls = 'border-danger focus:border-danger';
 
 function ErrorHint({ children }) {
   return (
-    <p role="alert" className="mt-2 flex items-start gap-[7px] text-[12.5px] font-[650] leading-[1.5] text-danger">
+    <p role="alert" className="mt-2 flex items-start gap-2 text-[12.5px] font-semibold leading-[1.5] text-danger">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="mt-0.5 shrink-0" aria-hidden="true">
         <circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5v.5" />
       </svg>
@@ -58,7 +58,7 @@ function EmailField({ value, onChange }) {
           onChange={onChange} autoComplete="email" inputMode="email" />
         {looksValid && (
           <span aria-hidden="true"
-            className="pointer-events-none absolute right-[15px] top-1/2 -translate-y-1/2 text-brand">
+            className="pointer-events-none absolute right-[15px] top-1/2 -translate-y-1/2 text-primary">
             <IconCheck className="h-[19px] w-[19px]" />
           </span>
         )}
@@ -96,8 +96,8 @@ function PasswordField({ label, value, onChange, autoComplete = 'current-passwor
 }
 
 const primaryBtnCls = `${btnCls} min-h-[54px] w-full px-6 text-base`;
-const altCls = 'mt-[22px] text-center text-[13.5px] leading-[1.6] text-muted';
-const altLinkCls = 'inline-flex min-h-11 items-center rounded-full px-3 font-extrabold text-brand transition hover:bg-primary-soft';
+const altCls = 'mt-6 text-center text-[13.5px] leading-[1.6] text-muted';
+const altLinkCls = 'inline-flex min-h-11 items-center rounded-full px-3 font-bold text-primary transition hover:bg-primary-soft';
 
 export default function Login() {
   const { user, ready, signIn } = useAuth();
@@ -132,12 +132,12 @@ export default function Login() {
             error={error?.message}
             action={(
               <Link to="/forgot-password"
-                className="-my-2 inline-flex min-h-11 items-center rounded-full px-2 text-[13px] font-bold text-brand transition hover:bg-primary-soft">
+                className="-my-2 inline-flex min-h-11 items-center rounded-full px-2 text-[13px] font-bold text-primary transition hover:bg-primary-soft">
                 {t('Password မေ့သွားလား?')}
               </Link>
             )} />
         </div>
-        <button className={`${primaryBtnCls} mt-[26px]`} disabled={busy}>
+        <button className={`${primaryBtnCls} mt-6`} disabled={busy}>
           {busy ? t('ခဏစောင့်ပါ…') : t('ဝင်မယ်')}
         </button>
         <p className={altCls}>
@@ -168,7 +168,7 @@ export function Register() {
       <AuthShell title={t('Email အတည်ပြုပါ')}>
         <div className="mt-5 space-y-5 text-sm leading-[1.6] text-ink">
           <p className="flex items-start gap-3">
-            <span className="icon-circle h-11 w-11 ring-4 ring-primary-soft/60">
+            <span className="icon-circle h-11 w-11">
               <IconMail className="h-5 w-5" />
             </span>
             <span>{t('အတည်ပြုလင့်ခ်ကို သင့် email သို့ ပို့ထားပါတယ်။ Inbox မှာ စစ်ပြီး လင့်ခ်ကို နှိပ်ပေးပါ။')}</span>
@@ -219,7 +219,7 @@ export function Register() {
             error={error?.message}
             onChange={(e) => setConfirm(e.target.value)} />
         </div>
-        <button className={`${primaryBtnCls} mt-[26px]`} disabled={busy}>
+        <button className={`${primaryBtnCls} mt-6`} disabled={busy}>
           {busy ? t('ခဏစောင့်ပါ…') : t('အကောင့်ဖွင့်မယ်')}
         </button>
         <p className={altCls}>
@@ -257,7 +257,7 @@ export function ForgotPassword() {
         >
           <EmailField value={email} onChange={(e) => setEmail(e.target.value)} />
           {error && <ErrorHint>{error.message}</ErrorHint>}
-          <button className={`${primaryBtnCls} mt-[26px]`} disabled={busy}>
+          <button className={`${primaryBtnCls} mt-6`} disabled={busy}>
             {busy ? t('ခဏစောင့်ပါ…') : t('လင့်ခ် ပို့မယ်')}
           </button>
           <p className={altCls}>
@@ -318,7 +318,7 @@ export function ResetPassword() {
               error={error?.message}
               onChange={(e) => setConfirm(e.target.value)} />
           </div>
-          <button className={`${primaryBtnCls} mt-[26px]`} disabled={busy}>
+          <button className={`${primaryBtnCls} mt-6`} disabled={busy}>
             {busy ? t('ခဏစောင့်ပါ…') : t('သိမ်းမယ်')}
           </button>
         </form>

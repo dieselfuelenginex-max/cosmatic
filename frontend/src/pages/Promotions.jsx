@@ -40,7 +40,7 @@ export default function Promotions() {
         {alerts.loading ? <Loading /> : alerts.error ? <ErrorBox error={alerts.error} />
           : !alerts.data?.alerts?.length ? <Empty text={t('သက်တမ်းသတိပေးချက် မရှိပါ')} />
           : <ul className="divide-y divide-line">{alerts.data.alerts.map((a) => (
-            <li key={a.variantId} className="-mx-2 flex items-center justify-between gap-3 rounded-2xl px-2 py-3 text-sm transition hover:bg-surface-2">
+            <li key={a.variantId} className="-mx-2 flex items-center justify-between gap-3 rounded-card px-2 py-3 text-sm transition hover:bg-surface-2">
               <span className="min-w-0"><b className="text-ink">{a.name}</b>
                 <span className="block text-muted">{a.expiryDate} · stock {a.stock}</span></span>
               <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${a.state === 'expired' ? 'bg-danger-soft text-danger' : 'bg-warning-soft text-warning'}`}>
@@ -72,7 +72,7 @@ export default function Promotions() {
         {loading ? <Loading /> : error ? <ErrorBox error={error} onRetry={reload} />
           : !data?.promoCodes?.length ? <Empty text={t('Promo code မရှိသေးပါ')} />
           : <ul className="divide-y divide-line">{data.promoCodes.map((p) => (
-            <li key={p.id} className="-mx-2 flex items-center justify-between gap-3 rounded-2xl px-2 py-3 text-sm transition hover:bg-surface-2">
+            <li key={p.id} className="-mx-2 flex items-center justify-between gap-3 rounded-card px-2 py-3 text-sm transition hover:bg-surface-2">
               <span className="min-w-0"><b className="rounded-full bg-primary-soft px-2.5 py-1 text-primary">{p.code}</b>
                 <span className="block text-muted">
                   {p.kind === 'percent' ? `${p.percent}%` : formatMinor(p.fixedMinor, 'MMK')}

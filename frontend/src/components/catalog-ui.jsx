@@ -21,7 +21,7 @@ export function Modal({ title, onClose, children }) {
     <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-5"
       role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" aria-label={t('ပိတ်မယ်')}
-        className="absolute inset-0 bg-ink/40" onClick={onClose} />
+        className="absolute inset-0 bg-black/40" onClick={onClose} />
       <section className="relative flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-card bg-surface shadow-xl sm:rounded-card">
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
           <h2 className={`${sectionTitleCls} min-w-0 truncate`}>{title}</h2>
@@ -46,7 +46,7 @@ export function ImageGallery({ images, name = '' }) {
   const current = list[Math.min(index, Math.max(0, list.length - 1))];
   if (!current) {
     return (
-      <span className="flex aspect-square w-full items-center justify-center rounded-card bg-tint text-primary sm:aspect-[4/3]">
+      <span className="flex aspect-square w-full items-center justify-center rounded-card bg-primary-soft text-primary sm:aspect-[4/3]">
         <IconImage className="h-12 w-12" />
       </span>
     );
@@ -63,7 +63,7 @@ export function ImageGallery({ images, name = '' }) {
               aria-pressed={i === index}
               onClick={() => setIndex(i)}
               className={`shrink-0 overflow-hidden rounded-control border-2 ${
-                i === index ? 'border-brand' : 'border-transparent opacity-70'}`}>
+                i === index ? 'border-primary' : 'border-transparent opacity-70'}`}>
               <img src={img.url} alt={img.altText || ''} loading="lazy"
                 className="h-16 w-16 object-cover" />
             </button>
@@ -90,7 +90,7 @@ export function BrandCategoryChips({ product, categoryLabel }) {
   if (!brand && !category) return null;
   return (
     <span className="flex flex-wrap items-center gap-2">
-      {brand && <span className={`${chipCls} bg-tint text-primary`}>{brand}</span>}
+      {brand && <span className={`${chipCls} bg-primary-soft text-primary`}>{brand}</span>}
       {category && <span className={`${chipCls} bg-background text-muted`}>{category}</span>}
     </span>
   );

@@ -14,7 +14,7 @@ import { asList, pick } from '../lib/shape.js';
 function SectionHeading({ icon, children }) {
   return (
     <h2 className={`mb-4 flex min-w-0 items-center gap-2.5 ${sectionTitleCls}`}>
-      <span className="icon-circle h-10 w-10 shrink-0 ring-4 ring-primary-soft/60">
+      <span className="icon-circle h-10 w-10 shrink-0">
         {icon}
       </span>
       <span className="min-w-0 break-words">{children}</span>
@@ -51,8 +51,8 @@ function CustomerAddresses({ shopId, customer, readOnly }) {
   }));
 
   return (
-    <div className="mt-3 rounded-3xl border border-line bg-surface-2/70 p-4 shadow-soft">
-      <h3 className="mb-3 flex items-center gap-2.5 text-sm font-extrabold text-ink">
+    <div className="mt-3 rounded-card border border-line bg-surface-2/70 p-4">
+      <h3 className="mb-3 flex items-center gap-2.5 text-sm font-bold text-ink">
         <span className="icon-circle h-9 w-9"><IconMapPin className="h-4 w-4" /></span>
         {t('လိပ်စာများ')}
       </h3>
@@ -156,7 +156,7 @@ function CustomerAddresses({ shopId, customer, readOnly }) {
             <input className={inputCls} maxLength={20} value={form.postalCode} disabled={readOnly} onChange={set('postalCode')} />
           </Field>
         </div>
-        <label className="flex min-h-12 items-center gap-2 break-words rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-soft">
+        <label className="flex min-h-12 items-center gap-2 break-words rounded-control border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink">
           <input type="checkbox" className="h-5 w-5 shrink-0" checked={form.isDefault} disabled={readOnly} onChange={set('isDefault')} />
           {t('ပုံသေ လိပ်စာ အဖြစ် သတ်မှတ်မယ်')}
         </label>
@@ -220,7 +220,7 @@ export default function Customers() {
           : t('ဆိုင်ဝယ်သူ စာရင်း')}
         action={(
           <a href="#add-customer" aria-label={t('ဝယ်သူ အသစ်')}
-            className="btn-gradient flex h-12 w-12 items-center justify-center rounded-full">
+            className="bg-primary text-on-primary hover:bg-primary-hover flex h-12 w-12 items-center justify-center rounded-full">
             <IconPlus className="h-5 w-5" />
           </a>
         )} />
@@ -244,8 +244,8 @@ export default function Customers() {
       {loading && <Loading />}
       {error && <ErrorBox error={error} onRetry={reload} />}
       {data && customers.length === 0 && (
-        <div className="premium-card px-5 py-8 text-center">
-          <span className="icon-circle mx-auto mb-3 h-14 w-14 ring-4 ring-primary-soft/60">
+        <div className="surface-card px-5 py-8 text-center">
+          <span className="icon-circle mx-auto mb-3 h-14 w-14">
             <IconUsers className="h-6 w-6" />
           </span>
           <p className="text-sm text-muted">{t('ဝယ်သူ မရှိသေးပါ')}</p>
@@ -255,22 +255,22 @@ export default function Customers() {
         <Empty text={t('ရှာတွေ့တဲ့ ဝယ်သူ မရှိပါ')} />
       )}
       {visible.length > 0 && (
-        <section className="premium-card px-4 py-1">
+        <section className="surface-card px-4 py-1">
           <ul className="divide-y divide-line">
             {visible.map((c) => (
               <li key={c.id} className="py-1">
-                <div className="flex min-h-[72px] items-center gap-[13px] py-3">
+                <div className="flex min-h-[72px] items-center gap-3 py-3">
                   <Avatar name={c.name || '?'} size={46} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold leading-[1.45] text-ink">
                       {c.name}
                     </span>
-                    <span className="mt-[3px] block truncate text-xs leading-[1.5] text-muted">
+                    <span className="mt-1 block truncate text-xs leading-[1.5] text-muted">
                       {[c.phone, c.email, c.loyalty_points ? `${t('Loyalty မှတ်')} ${c.loyalty_points}` : null].filter(Boolean).join(' · ') || '—'}
                     </span>
                     <span className="mt-1.5 flex flex-wrap gap-1.5">
                       {isNewThisMonth(c) ? (
-                        <span className={`${chipCls} bg-pending-soft text-ink`}>
+                        <span className={`${chipCls} bg-warning-soft text-warning`}>
                           {t('ဝယ်သူ အသစ်')}
                         </span>
                       ) : c.phone ? (
@@ -288,7 +288,7 @@ export default function Customers() {
                     <span className="block whitespace-nowrap text-xs font-semibold tabular-nums text-ink">
                       {joined(c)}
                     </span>
-                    <span className="mt-[3px] block text-xs text-muted">
+                    <span className="mt-1 block text-xs text-muted">
                       {t('စတင်ခဲ့သည့်ရက်')}
                     </span>
                   </span>
@@ -315,8 +315,8 @@ export default function Customers() {
         </section>
       )}
       {data && customers.length > 0 && (
-        <div className="flex items-center gap-3 rounded-3xl border border-primary-soft bg-primary-soft/50 shadow-soft p-3.5">
-          <span className="icon-circle h-11 w-11 ring-4 ring-primary-soft/60">
+        <div className="flex items-center gap-3 rounded-card border border-primary-soft bg-primary-soft/50 p-3.5">
+          <span className="icon-circle h-11 w-11">
             <IconUsers className="h-5 w-5" />
           </span>
           <p className="min-w-0 flex-1 break-words text-[13px] leading-[1.5] text-ink">

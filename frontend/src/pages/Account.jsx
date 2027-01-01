@@ -13,7 +13,7 @@ import {
 import { AmberAlert, StatusChip, groupCapCls } from './ShopLayout.jsx';
 
 const ghostSmCls =
-  'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border-[1.5px] border-line-strong bg-surface px-4 text-sm font-bold text-primary shadow-soft transition hover:bg-primary-soft';
+  'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control border-[1.5px] border-line-strong bg-surface px-4 text-sm font-bold text-primary transition hover:bg-primary-soft';
 
 export default function Account() {
   const { t, lang } = useI18n();
@@ -50,22 +50,22 @@ export default function Account() {
   const sessionList = asList(sessions.data, 'sessions');
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-5 pb-6 pt-3.5 md:px-[30px] md:py-[26px] lg:px-10">
+    <main className="mx-auto w-full max-w-2xl px-5 pb-6 pt-3.5 md:px-8 md:py-6 lg:px-10">
       <div className="flex flex-col gap-5">
         <header>
           <div className="flex min-h-12 items-center justify-between gap-3">
             <Link to="/shops"
-              className="-ml-1 inline-flex min-h-12 items-center gap-1 px-1 text-sm font-bold text-brand">
+              className="-ml-1 inline-flex min-h-12 items-center gap-1 px-1 text-sm font-bold text-primary">
               <IconChevronRight className="h-4 w-4 rotate-180" />
               {t('ဆိုင်များ')}
             </Link>
             <HeaderControls />
           </div>
           <span className="section-bar mt-2" aria-hidden="true" />
-          <h1 className="mt-3 text-[23px] font-extrabold leading-[1.25] tracking-[-0.02em] text-ink lg:text-[26px]">
+          <h1 className="mt-3 text-[23px] font-bold leading-[1.25] tracking-[-0.02em] text-ink lg:text-[26px]">
             {t('အကောင့်')}
           </h1>
-          <p className="mt-[5px] break-all text-[13px] leading-[1.55] text-muted">{user.email}</p>
+          <p className="mt-1 break-all text-[13px] leading-[1.55] text-muted">{user.email}</p>
         </header>
 
         <p className={groupCapCls}>{t('ကိုယ်ရေးအချက်အလက်')}</p>
@@ -80,7 +80,7 @@ export default function Account() {
               <IconStore className="h-[18px] w-[18px]" />{t('ဆိုင်ပြောင်းမယ်')}
             </Link>
             <button type="button"
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border-[1.5px] border-danger-soft bg-surface px-4 text-sm font-bold text-danger shadow-soft transition hover:bg-danger-soft/50"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control border-[1.5px] border-danger-soft bg-surface px-4 text-sm font-bold text-danger transition hover:bg-danger-soft/50"
               onClick={async () => { await signOut(); navigate('/login'); }}>
               <IconLogout className="h-[18px] w-[18px]" />{t('ထွက်')}
             </button>
@@ -89,15 +89,15 @@ export default function Account() {
 
         {isPlatformAdmin && (
           <Link to="/platform"
-            className="premium-card flex min-h-[72px] items-center gap-3.5 px-4 py-4 transition hover:bg-surface-2">
-            <span className="icon-circle h-11 w-11 ring-4 ring-primary-soft/60">
+            className="surface-card flex min-h-[72px] items-center gap-3.5 px-4 py-4 transition hover:bg-surface-2">
+            <span className="icon-circle h-11 w-11">
               <IconShield className="h-5 w-5" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-[650] leading-[1.45] text-ink">
+              <span className="block truncate text-sm font-semibold leading-[1.45] text-ink">
                 {t('Platform စီမံခန့်ခွဲမှု')}
               </span>
-              <span className="mt-[3px] block truncate text-xs leading-[1.5] text-muted">
+              <span className="mt-1 block truncate text-xs leading-[1.5] text-muted">
                 {t('ဆိုင်များ၊ catalog၊ plan နဲ့ invoice များ')}
               </span>
             </span>
@@ -108,7 +108,7 @@ export default function Account() {
         <p className={groupCapCls}>{t('ကိုယ်ရေးအချက်အလက် ပြင်မယ်')}</p>
         <section className={cardCls}>
           <dl>
-            <div className="flex items-center justify-between gap-[18px] rounded-2xl bg-surface-2 px-4 py-3.5 text-[13.5px] leading-[1.55]">
+            <div className="flex items-center justify-between gap-4 rounded-card bg-surface-2 px-4 py-3.5 text-[13.5px] leading-[1.55]">
               <dt className="shrink-0 text-muted">Email</dt>
               <dd className="flex min-w-0 items-center gap-2 text-right font-bold text-ink">
                 <span className="truncate">{user.email}</span>
@@ -122,14 +122,14 @@ export default function Account() {
             <div className="mt-4">
               <AmberAlert action={(
                 <button type="button" disabled={profile.busy}
-                  className="shrink-0 whitespace-nowrap px-1 py-3 text-[13px] font-extrabold text-primary disabled:opacity-40"
+                  className="shrink-0 whitespace-nowrap px-1 py-3 text-[13px] font-bold text-primary disabled:opacity-40"
                   onClick={() => profile.run(async () => {
                     await api.post('/auth/resend-verification', {});
                   }, t('အတည်ပြုလင့်ခ် ထပ်ပို့ပြီးပြီ'))}>
                   {t('အတည်ပြုလင့်ခ် ထပ်ပို့မယ်')}
                 </button>
               )}>
-                <b className="font-extrabold">{t('Email အတည်ပြုရန် လိုအပ်ပါတယ်')}</b>
+                <b className="font-bold">{t('Email အတည်ပြုရန် လိုအပ်ပါတယ်')}</b>
               </AmberAlert>
             </div>
           )}
@@ -154,7 +154,7 @@ export default function Account() {
                   placeholder="09xxxxxxxxx" />
               </Field>
             </div>
-            <button className={`${btnCls} mt-[26px] min-h-[54px] w-full text-base sm:w-auto`} disabled={profile.busy}>
+            <button className={`${btnCls} mt-6 min-h-[54px] w-full text-base sm:w-auto`} disabled={profile.busy}>
               {t('သိမ်းမယ်')}
             </button>
             <div className="mt-3">
@@ -200,7 +200,7 @@ export default function Account() {
                   onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
               </Field>
             </div>
-            <button className={`${btnCls} mt-[26px] min-h-[54px] w-full text-base sm:w-auto`} disabled={passwordForm.busy}>
+            <button className={`${btnCls} mt-6 min-h-[54px] w-full text-base sm:w-auto`} disabled={passwordForm.busy}>
               {t('ပြောင်းမယ်')}
             </button>
             <div className="mt-3">
@@ -221,17 +221,17 @@ export default function Account() {
               const isCurrent = s.current ?? s.isCurrent ?? s.is_current;
               return (
                 <li key={s.id} className="flex min-h-[72px] flex-wrap items-center gap-3.5 py-4">
-                  <span className="icon-circle h-11 w-11 ring-4 ring-primary-soft/60">
+                  <span className="icon-circle h-11 w-11">
                     <IconShield className="h-5 w-5" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-2 text-sm font-[650] leading-[1.45] text-ink">
+                    <span className="flex flex-wrap items-center gap-2 text-sm font-semibold leading-[1.45] text-ink">
                       <span className="min-w-0 truncate">
                         {pick(s, 'device', 'userAgent', 'user_agent') || t('စက်')}
                       </span>
                       {isCurrent && <StatusChip tone="green">{t('လက်ရှိစက်')}</StatusChip>}
                     </span>
-                    <span className="mt-[3px] block truncate text-xs leading-[1.5] text-muted">
+                    <span className="mt-1 block truncate text-xs leading-[1.5] text-muted">
                       {[pick(s, 'ip', 'ipAddress', 'ip_address'),
                         fmtDateTime(pick(s, 'lastSeenAt', 'last_seen_at', 'createdAt', 'created_at'), lang)]
                         .filter(Boolean).join(' · ')}

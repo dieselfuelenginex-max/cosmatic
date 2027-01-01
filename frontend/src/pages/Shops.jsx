@@ -28,7 +28,7 @@ export default function Shops() {
   const [currencyCode, setCurrencyCode] = useState('MMK');
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-5 pb-6 pt-3.5 md:px-[30px] md:py-[26px] lg:px-10">
+    <main className="mx-auto w-full max-w-2xl px-5 pb-6 pt-3.5 md:px-8 md:py-6 lg:px-10">
       <div className="flex flex-col gap-5">
         <header>
           <div className="flex min-h-12 items-center justify-between gap-3">
@@ -36,20 +36,20 @@ export default function Shops() {
             <HeaderControls />
           </div>
           <span className="section-bar mt-6" aria-hidden="true" />
-          <h1 className="mt-3 text-[23px] font-extrabold leading-[1.25] tracking-[-0.02em] text-ink lg:text-[26px]">
+          <h1 className="mt-3 text-[23px] font-bold leading-[1.25] tracking-[-0.02em] text-ink lg:text-[26px]">
             {t('ကျွန်တော့်ဆိုင်များ')}
           </h1>
           {user && (
-            <p className="mt-[5px] break-all text-[13px] leading-[1.55] text-muted">{user.email}</p>
+            <p className="mt-1 break-all text-[13px] leading-[1.55] text-muted">{user.email}</p>
           )}
         </header>
 
         {user && (
           <Link to="/account"
-            className="premium-card flex min-h-[76px] items-center gap-3.5 py-3 pl-3 pr-4 transition hover:bg-surface-2">
+            className="surface-card flex min-h-[76px] items-center gap-3.5 py-3 pl-3 pr-4 transition hover:bg-surface-2">
             <InitialAvatar name={user.displayName || user.email} size={52} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15px] font-extrabold leading-[1.35] text-ink">
+              <span className="block truncate text-[15px] font-bold leading-[1.35] text-ink">
                 {user.displayName || user.email}
               </span>
               <span className="block truncate text-[11.5px] leading-[1.4] text-muted">
@@ -63,11 +63,11 @@ export default function Shops() {
         {user && !user.emailVerified && (
           <AmberAlert action={(
             <Link to="/account"
-              className="-my-3 whitespace-nowrap px-1 py-3 text-[13px] font-extrabold text-primary">
+              className="-my-3 whitespace-nowrap px-1 py-3 text-[13px] font-bold text-primary">
               {t('အကောင့်')} →
             </Link>
           )}>
-            <b className="font-extrabold">{t('Email အတည်ပြုရန် လိုအပ်ပါတယ်')}</b>
+            <b className="font-bold">{t('Email အတည်ပြုရန် လိုအပ်ပါတယ်')}</b>
           </AmberAlert>
         )}
 
@@ -82,7 +82,7 @@ export default function Shops() {
             <div className={setGroupCls}>
               {data.shops.map((shop, i) => (
                 <Link key={shop.id} to={`/shops/${shop.id}`}
-                  className="-mx-2 flex min-h-[72px] items-center gap-3.5 rounded-2xl border-b border-line px-2 py-4 transition last:border-b-0 hover:bg-surface-2">
+                  className="-mx-2 flex min-h-[72px] items-center gap-3.5 rounded-card border-b border-line px-2 py-4 transition last:border-b-0 hover:bg-surface-2">
                   <ShopLogo shop={shop} size={46} index={i} />
                   <span className="min-w-0 flex-1">
                     <span className={`block ${rowNameCls}`}>{shop.name}</span>
@@ -139,7 +139,7 @@ export default function Shops() {
                 </select>
               </Field>
             </div>
-            <button className={`${btnCls} mt-[26px] min-h-[54px] w-full text-base sm:w-auto`} disabled={busy}>
+            <button className={`${btnCls} mt-6 min-h-[54px] w-full text-base sm:w-auto`} disabled={busy}>
               <IconPlus className="h-[18px] w-[18px]" />
               {t('ဆောက်မယ် (Trial ၁၄ ရက် အခမဲ့)')}
             </button>
@@ -152,13 +152,13 @@ export default function Shops() {
         <div className="flex flex-wrap gap-2.5">
           {isPlatformAdmin && (
             <Link to="/platform"
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border-[1.5px] border-line-strong bg-surface px-4 text-sm font-bold text-primary shadow-soft transition hover:bg-primary-soft">
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control border-[1.5px] border-line-strong bg-surface px-4 text-sm font-bold text-primary transition hover:bg-primary-soft">
               <IconShield className="h-[18px] w-[18px]" />
               {t('Platform စီမံခန့်ခွဲမှု')}
             </Link>
           )}
           <button type="button"
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border-[1.5px] border-danger-soft bg-surface px-4 text-sm font-bold text-danger shadow-soft transition hover:bg-danger-soft/50"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control border-[1.5px] border-danger-soft bg-surface px-4 text-sm font-bold text-danger transition hover:bg-danger-soft/50"
             onClick={async () => { await signOut(); navigate('/login'); }}>
             <IconLogout className="h-[18px] w-[18px]" />
             {t('ထွက်')}

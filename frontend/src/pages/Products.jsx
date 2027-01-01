@@ -54,7 +54,7 @@ function SearchInput({ value, onChange, placeholder, className = '' }) {
 function SectionHeading({ icon, children }) {
   return (
     <h2 className={`mb-4 flex min-w-0 items-center gap-2.5 ${sectionTitleCls}`}>
-      <span className="icon-circle h-10 w-10 shrink-0 ring-4 ring-primary-soft/60">
+      <span className="icon-circle h-10 w-10 shrink-0">
         {icon}
       </span>
       <span className="min-w-0 break-words">{children}</span>
@@ -70,7 +70,7 @@ function CheckGroup({ label, options, value, onChange, disabled }) {
       <div className="flex flex-wrap gap-2">
         {options.map(([v, text]) => (
           <label key={v}
-            className="flex min-h-12 max-w-full items-center gap-2 break-words rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold shadow-soft transition has-[:checked]:border-brand has-[:checked]:bg-tint has-[:checked]:text-primary">
+            className="flex min-h-12 max-w-full items-center gap-2 break-words rounded-control border border-line bg-surface px-4 py-2 text-sm font-semibold transition has-[:checked]:border-primary has-[:checked]:bg-primary-soft has-[:checked]:text-primary">
             <input type="checkbox" className="h-5 w-5 shrink-0" disabled={disabled} checked={value.includes(v)}
               onChange={(e) => onChange(e.target.checked
                 ? [...value, v] : value.filter((x) => x !== v))} />
@@ -224,10 +224,10 @@ export const chipsRowCls =
 export function FilterChip({ active, count, onClick, children }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
-      className={`flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-[13px] ${
+      className={`flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-control border px-4 text-[13px] ${
         active
-          ? 'btn-gradient border-transparent font-bold'
-          : 'border-line-strong bg-surface font-semibold text-muted shadow-soft transition hover:bg-primary-soft'}`}>
+          ? 'bg-primary text-on-primary hover:bg-primary-hover border-transparent font-bold'
+          : 'border-line-strong bg-surface font-semibold text-muted transition hover:bg-primary-soft'}`}>
       {children}
       {count !== undefined && (
         <span className="ml-[5px] font-semibold tabular-nums opacity-75">{count}</span>
@@ -240,20 +240,20 @@ export function FilterChip({ active, count, onClick, children }) {
 export function SegTabs({ tabs, value, onChange, label }) {
   return (
     <div role="tablist" aria-label={label}
-      className="flex gap-1 overflow-x-auto rounded-full bg-primary-soft/70 p-1 shadow-soft [mask-image:linear-gradient(90deg,#000_92%,transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      className="flex gap-1 overflow-x-auto rounded-control bg-surface-2 p-1 [mask-image:linear-gradient(90deg,#000_92%,transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {tabs.map((tab) => {
         const active = value === tab.value;
         return (
           <button key={tab.value || 'all'} type="button" role="tab" aria-selected={active}
             onClick={() => onChange(tab.value)}
-            className={`flex min-h-11 shrink-0 grow basis-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-center text-[13px] leading-[1.45] ${
+            className={`flex min-h-11 shrink-0 grow basis-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-control px-4 py-2 text-center text-[13px] leading-[1.45] ${
               active
-                ? 'bg-surface font-extrabold text-primary shadow-[0_4px_14px_rgba(216,17,95,0.20)]'
+                ? 'bg-surface font-bold text-primary'
                 : 'font-semibold text-muted'}`}>
             {tab.label}
             {tab.count !== undefined && tab.count > 0 && (
-              <span className={`shrink-0 rounded-full px-[7px] text-[11px] font-extrabold leading-[18px] tabular-nums ${
-                active ? 'bg-warning-soft text-warning' : 'bg-danger text-on-primary'}`}>
+              <span className={`shrink-0 rounded-full px-2 text-[11px] font-bold leading-[18px] tabular-nums ${
+                active ? 'bg-warning-soft text-warning' : 'bg-danger text-on-danger'}`}>
                 {tab.count}
               </span>
             )}
@@ -292,7 +292,7 @@ export function BarcodeScanButton({ onScan }) {
   return (
     <span className="flex flex-col">
       <button type="button" onClick={scan}
-        className="min-h-12 shrink-0 rounded-full border-[1.5px] border-line-strong bg-surface px-3 text-sm font-bold text-primary shadow-soft transition hover:bg-primary-soft min-[400px]:px-4">
+        className="min-h-12 shrink-0 rounded-control border-[1.5px] border-line-strong bg-surface px-3 text-sm font-bold text-primary transition hover:bg-primary-soft min-[400px]:px-4">
         {t('Barcode scan')}
       </button>
       {msg && <span className="mt-1 max-w-40 break-words text-xs text-muted">{msg}</span>}
@@ -346,7 +346,7 @@ export default function Products() {
         subtitle={`${all.length} ${t('ပစ္စည်း')}${lowCount ? ` · ${lowCount} ${t('ခု Stock နည်း')}` : ''}`}
         action={(
           <a href="#add-custom" aria-label={t('ပစ္စည်း ထည့်မယ်')}
-            className="btn-gradient flex h-12 w-12 items-center justify-center rounded-full">
+            className="bg-primary text-on-primary hover:bg-primary-hover flex h-12 w-12 items-center justify-center rounded-full">
             <IconPlus className="h-5 w-5" />
           </a>
         )} />
@@ -368,8 +368,8 @@ export default function Products() {
       {loading && <Loading />}
       {error && <ErrorBox error={error} onRetry={reload} />}
       {data && all.length === 0 && (
-        <div className="premium-card px-5 py-8 text-center">
-          <span className="icon-circle mx-auto mb-3 h-14 w-14 ring-4 ring-primary-soft/60">
+        <div className="surface-card px-5 py-8 text-center">
+          <span className="icon-circle mx-auto mb-3 h-14 w-14">
             <IconBox className="h-6 w-6" />
           </span>
           <p className="mb-3 text-sm text-muted">{t('ပစ္စည်း မရှိသေးပါ — နမူနာပစ္စည်းများဖြင့် စမ်းကြည့်ပါ')}</p>
@@ -380,7 +380,7 @@ export default function Products() {
         <Empty text={t('ရှာတွေ့တဲ့ ပစ္စည်း မရှိပါ')} />
       )}
       {visible.length > 0 && (
-        <section className="premium-card px-4 py-1">
+        <section className="surface-card px-4 py-1">
           <div className="divide-y divide-line">
             {visible.map((p) => (
               <ShopProductItem key={p.id} shopId={shopId} product={p}
@@ -430,18 +430,18 @@ function InventoryRow({ shopId, variant, readOnly, busy, onStep, onChanged }) {
   const stock = variant.quantityOnHand;
   const words = stockWords(stock, stock <= 0, t);
   const pct = stock <= 0 ? 2 : Math.min(100, Math.round((stock / (stock + 10)) * 100));
-  const meterCls = stock <= 0 ? 'bg-danger' : stock <= 5 ? 'bg-warning' : 'bg-gradient-to-r from-[#ec2c7d] to-primary';
+  const meterCls = stock <= 0 ? 'bg-danger' : stock <= 5 ? 'bg-warning' : 'bg-primary';
   const stepBtn = 'flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface '
-    + 'font-extrabold text-primary shadow-soft transition active:scale-95 '
+    + 'font-bold text-primary transition active:scale-95 '
     + 'disabled:cursor-not-allowed disabled:opacity-40';
   return (
     <li className="py-3.5">
       <div className="flex items-center gap-3">
         {variant.image ? (
           <img src={variant.image} alt="" loading="lazy"
-            className="h-[46px] w-[46px] shrink-0 rounded-2xl object-cover ring-1 ring-line" />
+            className="h-[46px] w-[46px] shrink-0 rounded-card object-cover ring-1 ring-line" />
         ) : (
-          <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-soft to-tint text-primary ring-1 ring-line">
+          <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-card bg-surface-2 text-primary ring-1 ring-line">
             <IconBox className="h-5 w-5" />
           </span>
         )}
@@ -449,11 +449,11 @@ function InventoryRow({ shopId, variant, readOnly, busy, onStep, onChanged }) {
           <span className="block truncate text-sm font-semibold leading-[1.45] text-ink">
             {variant.productLabel}
           </span>
-          <span className="mt-[3px] block truncate text-xs leading-[1.5] text-muted">
+          <span className="mt-1 block truncate text-xs leading-[1.5] text-muted">
             {[variant.sku, variant.variantLabel].filter(Boolean).join(' · ')}
           </span>
         </span>
-        <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-primary-soft p-1 shadow-soft">
+        <span className="flex shrink-0 items-center gap-0.5 rounded-control bg-surface-2 p-1">
           <button type="button" className={stepBtn} aria-label={`${t('လက်ကျန်')} −1`}
             disabled={readOnly || busy || stock <= 0} onClick={() => onStep(variant, -1)}>
             <IconMinus className="h-4 w-4" />
@@ -469,7 +469,7 @@ function InventoryRow({ shopId, variant, readOnly, busy, onStep, onChanged }) {
         role="img" aria-label={words.text}>
         <i className={`block h-full rounded-full ${meterCls}`} style={{ width: `${pct}%` }} />
       </div>
-      <p className={`mt-[7px] text-xs font-semibold ${words.cls}`}>
+      <p className={`mt-2 text-xs font-semibold ${words.cls}`}>
         {stock <= 0
           ? `${words.text} — ${t('ဝယ်သူတွေ “ကုန်သွားပြီ” လို့ မြင်ရမယ်။')}`
           : stock <= 5
@@ -546,8 +546,8 @@ export function Inventory() {
         { value: 'movement', label: t('အဝင်/အထွက်') },
       ]} />
       {outPublished && tab !== 'movement' && (
-        <div className="flex items-center gap-3 rounded-3xl border border-warning-soft bg-warning-soft/50 shadow-soft p-3.5">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning ring-4 ring-warning-soft/50">
+        <div className="flex items-center gap-3 rounded-card border border-warning-soft bg-warning-soft/50 p-3.5">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning">
             <IconAlert className="h-5 w-5" />
           </span>
           <p className="min-w-0 flex-1 break-words text-[13px] leading-[1.5] text-ink">
@@ -555,13 +555,13 @@ export function Inventory() {
             {t('Stock ကုန်နေပြီး ဆိုင်မျက်နှာမှာ ပြထားဆဲ ဖြစ်တယ်။')}
           </p>
           <button type="button" onClick={() => setTab('movement')}
-            className="inline-flex min-h-11 shrink-0 items-center px-2 text-[13px] font-extrabold text-primary">
+            className="inline-flex min-h-11 shrink-0 items-center px-2 text-[13px] font-bold text-primary">
             {t('ပြင်မယ်')} →
           </button>
         </div>
       )}
       {tab !== 'movement' && (
-        <section className="premium-card px-4 py-1">
+        <section className="surface-card px-4 py-1">
           {loading && <Loading />}
           {error && <ErrorBox error={error} onRetry={reload} />}
           {data && variants.length === 0 && (

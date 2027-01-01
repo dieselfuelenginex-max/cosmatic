@@ -55,24 +55,24 @@ const RAIL = [
 export const groupCapCls =
   'mx-1 -mb-2 text-[11px] font-bold uppercase leading-[1.5] tracking-[0.13em] text-faint';
 export const setGroupCls =
-  'rounded-[22px] border border-line bg-surface px-4 py-[2px] shadow-[0_10px_30px_rgba(190,40,100,0.08)]';
-/* Pink premium (mockup hifi-mockup-pink-full): gradient pill CTA,
-   soft-shadow panel. Local to this file; ui.jsx tokens untouched. */
+  'rounded-card border border-line bg-surface px-4 py-0.5';
+/* KB theme (audit §4-6): flat emerald CTA, flat hairline panel.
+   Local to this file; shared tokens live in ui.jsx/index.css. */
 export const pillBtnCls =
-  'inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full '
-  + 'bg-[linear-gradient(90deg,#ec2c7d,#d8115f)] px-5 text-sm font-bold leading-[1.35] text-white '
-  + 'shadow-[0_8px_20px_rgba(216,17,95,0.28)] transition hover:brightness-105 active:scale-[0.99] '
+  'inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-control '
+  + 'bg-primary px-5 text-sm font-bold leading-[1.35] text-on-primary '
+  + ' transition hover:bg-primary-hover active:scale-[0.99] '
   + 'disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none';
 export const panelCls =
-  'min-w-0 rounded-[24px] border border-line bg-surface p-4 '
-  + 'shadow-[0_12px_34px_rgba(190,40,100,0.10)] sm:p-5';
+  'min-w-0 rounded-card border border-line bg-surface p-4 '
+  + ' sm:p-5';
 export const setRowCls =
   'flex min-h-[72px] items-center gap-3.5 border-b border-line py-4 last:border-b-0';
 export const setIconCls =
-  'flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-2xl '
-  + 'bg-[linear-gradient(135deg,var(--color-primary-soft),var(--color-surface-2))] text-brand';
-export const rowNameCls = 'truncate text-sm font-[650] leading-[1.45] text-ink';
-export const rowMetaCls = 'mt-[3px] truncate text-xs leading-[1.5] text-muted';
+  'flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-card '
+  + 'bg-surface-2 text-primary';
+export const rowNameCls = 'truncate text-sm font-semibold leading-[1.45] text-ink';
+export const rowMetaCls = 'mt-1 truncate text-xs leading-[1.5] text-muted';
 
 export function hostOf() {
   return typeof window !== 'undefined' ? window.location.host : '';
@@ -80,12 +80,12 @@ export function hostOf() {
 export function amountText(minor, currency) {
   return formatMinor(minor, currency).replace(` ${currency}`, '');
 }
-const AVATAR_BG = ['bg-[#ffd9e7]', 'bg-[#ffe3ee]', 'bg-[#f3e8ff]', 'bg-[#ffe9f1]', 'bg-[#ffd9e7]'];
+const AVATAR_BG = ['bg-accent-soft', 'bg-primary-soft', 'bg-warning-soft', 'bg-info-soft', 'bg-surface-2'];
 export function InitialAvatar({ name, size = 42, index = 0, ring = false }) {
   const initial = (name || 'C').trim().charAt(0).toUpperCase();
   return (
     <span aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center rounded-full font-extrabold text-primary-deep ${AVATAR_BG[index % AVATAR_BG.length]} ${ring ? 'shadow-[0_0_0_5px_var(--color-primary-soft)]' : ''}`}
+      className={`flex shrink-0 items-center justify-center rounded-full font-bold text-primary ${AVATAR_BG[index % AVATAR_BG.length]} ${ring ? 'ring-2 ring-line' : ''}`}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }}>
       {initial}
     </span>
@@ -108,9 +108,9 @@ export function StatusChip({ tone = 'grey', children }) {
     green: 'bg-success-soft text-success',
     amber: 'bg-warning-soft text-warning',
     rose: 'bg-danger-soft text-danger',
-    blue: 'bg-pending-soft text-ink',
+    blue: 'bg-info-soft text-info',
     grey: 'bg-surface-2 text-muted',
-    dark: 'bg-primary-deep text-white',
+    dark: 'bg-primary-soft text-primary',
   };
   return (
     <span className={`${chipCls} ${tones[tone] || tones.grey}`}>
@@ -122,7 +122,7 @@ export function StatusChip({ tone = 'grey', children }) {
 function Badge({ count, className = '' }) {
   if (!count) return null;
   return (
-    <span className={`flex h-[19px] min-w-[19px] items-center justify-center rounded-full border-2 border-surface bg-[#e91e7a] px-[5px] text-[10.5px] font-extrabold leading-none text-white ${className}`}>
+    <span className={`flex h-[19px] min-w-[19px] items-center justify-center rounded-full border-2 border-surface bg-accent px-1.5 text-[10.5px] font-bold leading-none text-on-accent ${className}`}>
       {count > 99 ? '99+' : count}
     </span>
   );
@@ -134,7 +134,7 @@ export function Switch({ checked, onChange, label, disabled = false }) {
       onClick={onChange}
       className="flex min-h-11 w-[52px] shrink-0 items-center disabled:cursor-not-allowed disabled:opacity-40">
       <span aria-hidden="true"
-        className={`relative block h-8 w-full rounded-full transition-colors ${checked ? 'bg-[linear-gradient(90deg,#ec2c7d,#d8115f)]' : 'bg-line-strong'}`}>
+        className={`relative block h-8 w-full rounded-full transition-colors ${checked ? 'bg-primary' : 'bg-line-strong'}`}>
         <span className={`absolute top-[3px] h-[26px] w-[26px] rounded-full bg-white shadow transition-all ${checked ? 'right-[3px]' : 'left-[3px]'}`} />
       </span>
     </button>
@@ -142,8 +142,8 @@ export function Switch({ checked, onChange, label, disabled = false }) {
 }
 export function AmberAlert({ children, action }) {
   return (
-    <div className="flex items-center gap-3 rounded-[20px] border border-warning-soft bg-warning-soft/40 px-4 py-3.5 shadow-[0_10px_26px_rgba(190,40,100,0.07)]">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-warning-soft text-warning">
+    <div className="flex items-center gap-3 rounded-card border border-warning-soft bg-warning-soft/40 px-4 py-3.5">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-card bg-warning-soft text-warning">
         <IconAlert className="h-5 w-5" />
       </span>
       <p className="min-w-0 flex-1 text-[13px] leading-[1.5] text-ink">{children}</p>
@@ -194,15 +194,15 @@ export default function ShopLayout() {
       to={path ? `/shops/${shopId}/${path}` : `/shops/${shopId}`}
       end={path === ''}
       className={({ isActive }) =>
-        `flex min-h-[46px] items-center gap-3 rounded-[14px] px-3 text-sm leading-[1.5] transition ${
+        `flex min-h-[46px] items-center gap-3 rounded-control px-3 text-sm leading-[1.5] transition ${
           isActive
-            ? 'bg-[linear-gradient(90deg,#ec2c7d,#d8115f)] font-extrabold text-white shadow-[0_8px_20px_rgba(216,17,95,0.30)]'
-            : 'font-[550] text-muted hover:bg-surface-2 hover:text-primary'}`}
+            ? 'bg-primary-soft font-semibold text-primary'
+            : 'font-medium text-muted hover:bg-surface-2 hover:text-primary'}`}
     >
       <Icon className="h-[19px] w-[19px] shrink-0" />
       <span className="min-w-0 flex-1 truncate">{t(label)}</span>
       {path === 'orders' && pendingCount > 0 && (
-        <span className="ml-auto rounded-full bg-white px-2 text-[11px] font-extrabold leading-[18px] text-[#d8115f] ring-1 ring-[#f6c9da]">
+        <span className="ml-auto rounded-full bg-surface px-2 text-[11px] font-bold leading-[18px] text-primary ring-1 ring-line">
           {pendingCount > 99 ? '99+' : pendingCount}
         </span>
       )}
@@ -212,9 +212,9 @@ export default function ShopLayout() {
   return (
     <div className="min-h-dvh md:flex">
       {/* Tablet rail — 76px */}
-      <aside className="sticky top-0 hidden h-dvh w-[76px] shrink-0 flex-col items-center gap-1.5 border-r border-line bg-[linear-gradient(180deg,var(--color-surface),var(--color-surface-2))] px-2.5 py-5 md:flex lg:hidden">
+      <aside className="sticky top-0 hidden h-dvh w-[76px] shrink-0 flex-col items-center gap-1.5 border-r border-line bg-surface px-2.5 py-5 md:flex lg:hidden">
         <Link to="/shops" aria-label={t('ဆိုင်များ')}
-          className="mb-4 flex h-[46px] w-[46px] items-center justify-center rounded-[16px] bg-[linear-gradient(135deg,#ec2c7d,#8e1245)] text-[19px] font-extrabold text-white shadow-[0_10px_24px_rgba(216,17,95,0.32)]">
+          className="mb-4 flex h-[46px] w-[46px] items-center justify-center rounded-card bg-primary text-[19px] font-bold text-on-primary">
           C
         </Link>
         {RAIL.map(([path, label, Icon]) => (
@@ -223,10 +223,10 @@ export default function ShopLayout() {
             end={path === ''}
             className={({ isActive }) => {
               const active = isActive || (path === 'more' && inMore);
-              return `relative flex min-h-14 w-14 flex-col items-center justify-center gap-[3px] rounded-[16px] text-[9.5px] leading-[1.35] transition ${
+              return `relative flex min-h-14 w-14 flex-col items-center justify-center gap-1 rounded-card text-[9.5px] leading-[1.35] transition ${
                 active
-                  ? 'bg-[linear-gradient(160deg,#ec2c7d,#d8115f)] font-extrabold text-white shadow-[0_10px_22px_rgba(216,17,95,0.32)]'
-                  : 'font-[650] text-faint hover:bg-surface-2 hover:text-primary'}`;
+                  ? 'bg-primary-soft font-semibold text-primary'
+                  : 'font-semibold text-faint hover:bg-surface-2 hover:text-primary'}`;
             }}>
             <Icon className="h-[21px] w-[21px]" />
             <span className="max-w-full truncate px-0.5">{t(label)}</span>
@@ -239,70 +239,66 @@ export default function ShopLayout() {
       </aside>
 
       {/* Desktop sidebar — 248px */}
-      <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col overflow-y-auto border-r border-line bg-[linear-gradient(180deg,var(--color-surface),var(--color-surface-2))] px-4 py-6 lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col overflow-y-auto border-r border-line bg-surface px-4 py-6 lg:flex">
         <Link to="/shops" className="px-2" aria-label={t('ဆိုင်များ')}>
           <Wordmark />
         </Link>
         <Link to="/shops"
-          className="mt-[22px] flex items-center gap-[11px] rounded-[18px] border border-line bg-surface p-3 shadow-[0_8px_22px_rgba(190,40,100,0.08)] transition hover:border-line-strong">
+          className="mt-6 flex items-center gap-3 rounded-card border border-line bg-surface p-3 transition hover:border-line-strong">
           <ShopLogo shop={shop} size={40} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13.5px] font-[650] leading-[1.45] text-ink">{shop.name}</span>
-            <span className="mt-[3px] block truncate text-xs leading-[1.5] text-muted">{shopLink}</span>
+            <span className="block truncate text-[13.5px] font-semibold leading-[1.45] text-ink">{shop.name}</span>
+            <span className="mt-1 block truncate text-xs leading-[1.5] text-muted">{shopLink}</span>
           </span>
           <span className="flex shrink-0 flex-col text-faint" aria-hidden="true">
             <IconChevronUp className="h-[13px] w-[13px]" />
             <IconChevronDown className="-mt-1 h-[13px] w-[13px]" />
           </span>
         </Link>
-        <nav className="mt-[26px] flex flex-col gap-0.5">
+        <nav className="mt-6 flex flex-col gap-0.5">
           {SIDE_GROUPS.map(([cap, links], gi) => (
             <div key={cap} className="flex flex-col gap-0.5">
-              <p className={`mx-3 mb-2 text-[10.5px] font-extrabold uppercase leading-[1.5] tracking-[0.14em] text-faint ${gi === 0 ? 'mt-0' : 'mt-5'}`}>
+              <p className={`mx-3 mb-2 text-[10.5px] font-bold uppercase leading-[1.5] tracking-[0.14em] text-faint ${gi === 0 ? 'mt-0' : 'mt-5'}`}>
                 {t(cap)}
               </p>
               {links.map(sideLink)}
             </div>
           ))}
-          <p className="mx-3 mb-2 mt-5 text-[10.5px] font-extrabold uppercase leading-[1.5] tracking-[0.14em] text-faint">
+          <p className="mx-3 mb-2 mt-5 text-[10.5px] font-bold uppercase leading-[1.5] tracking-[0.14em] text-faint">
             {t('အကောင့်')}
           </p>
           <NavLink to="/account"
             className={({ isActive }) =>
-              `flex min-h-[46px] items-center gap-3 rounded-[14px] px-3 text-sm leading-[1.5] transition ${
+              `flex min-h-[46px] items-center gap-3 rounded-control px-3 text-sm leading-[1.5] transition ${
                 isActive
-                  ? 'bg-[linear-gradient(90deg,#ec2c7d,#d8115f)] font-extrabold text-white shadow-[0_8px_20px_rgba(216,17,95,0.30)]'
-                  : 'font-[550] text-muted hover:bg-surface-2 hover:text-primary'}`}>
+                  ? 'bg-primary-soft font-semibold text-primary'
+                  : 'font-medium text-muted hover:bg-surface-2 hover:text-primary'}`}>
             <IconUser className="h-[19px] w-[19px] shrink-0" />
             <span className="truncate">{t('အကောင့်')}</span>
           </NavLink>
           {isPlatformAdmin && (
             <NavLink to="/platform"
               className={({ isActive }) =>
-                `flex min-h-[46px] items-center gap-3 rounded-[11px] px-3 text-sm leading-[1.5] ${
-                  isActive ? 'bg-tint font-extrabold text-primary' : 'font-[550] text-muted hover:bg-background'}`}>
+                `flex min-h-[46px] items-center gap-3 rounded-control px-3 text-sm leading-[1.5] ${
+                  isActive ? 'bg-primary-soft font-bold text-primary' : 'font-medium text-muted hover:bg-background'}`}>
               <IconShield className="h-[19px] w-[19px] shrink-0" />
               <span className="truncate">{t('Platform စီမံခန့်ခွဲမှု')}</span>
             </NavLink>
           )}
         </nav>
-        <div className="relative mt-auto overflow-hidden rounded-[22px] bg-[linear-gradient(135deg,#ec2c7d,#8e1245)] p-[18px] text-[#fff0f5] shadow-[0_16px_36px_rgba(216,17,95,0.32)]">
-          <span aria-hidden="true"
-            className="pointer-events-none absolute -right-[60px] -top-[80px] h-[190px] w-[190px] rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.28),transparent_68%)]" />
-          <span aria-hidden="true"
-            className="pointer-events-none absolute -bottom-[70px] -left-[40px] h-[150px] w-[150px] rounded-full bg-[radial-gradient(circle,rgba(255,185,210,0.35),transparent_68%)]" />
+        <div className="relative mt-auto overflow-hidden rounded-card border border-line bg-background p-4">
           <div className="relative">
-            <p className="text-[10.5px] font-extrabold uppercase leading-[1.5] tracking-[0.14em] text-[#ffd9e7]">
+            <p className="text-[10.5px] font-bold uppercase leading-[1.5] tracking-[0.14em] text-gold">
               {(planName || 'Trial')} plan
             </p>
-            <p className="mt-1.5 text-sm font-[650] leading-[1.5]">{t('သင့်ဆိုင် တိုးတက်လာနေပါတယ်။')}</p>
+            <p className="mt-1.5 text-sm font-semibold leading-[1.5] text-ink">{t('သင့်ဆိုင် တိုးတက်လာနေပါတယ်။')}</p>
             {ordersCheck && (
               <>
-                <div className="mt-[13px] h-[7px] overflow-hidden rounded-full bg-white/20">
-                  <div className="h-full rounded-full bg-white"
+                <div className="mt-3 h-[7px] overflow-hidden rounded-full bg-surface-2">
+                  <div className="h-full rounded-full bg-primary"
                     style={{ width: `${ordersCheck.limit ? Math.min(100, (ordersCheck.used / ordersCheck.limit) * 100) : 100}%` }} />
                 </div>
-                <small className="mt-[7px] block text-[11.5px] leading-[1.5] text-[#ffd9e7]">
+                <small className="mt-2 block text-[11.5px] leading-[1.5] text-muted">
                   {ordersCheck.limit != null
                     ? `${ordersCheck.used} of ${ordersCheck.limit} ${t('ဒီလ အော်ဒါ အသုံးပြုထားတယ်')}`
                     : `${ordersCheck.used} ${t('ဒီလ အော်ဒါ အသုံးပြုထားတယ်')}`}
@@ -310,14 +306,14 @@ export default function ShopLayout() {
               </>
             )}
             <Link to={`/shops/${shopId}/subscription`}
-              className="mt-2 inline-flex min-h-11 items-center gap-1 text-[13px] font-extrabold text-white underline decoration-white/50 underline-offset-4">
+              className="mt-2 inline-flex min-h-11 items-center gap-1 text-[13px] font-bold text-primary underline decoration-primary/50 underline-offset-4">
               {t('Plan စီမံမယ်')} →
             </Link>
           </div>
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3.5 min-[414px]:px-5 md:px-[30px] md:pb-10 md:pt-[26px] lg:px-[38px] lg:pb-[38px] lg:pt-[30px]">
+      <div className="min-w-0 flex-1 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3.5 min-[414px]:px-5 md:px-8 md:pb-10 md:pt-[26px] lg:px-10 lg:pb-[38px] lg:pt-[30px]">
         <header className="mb-5 flex flex-col gap-5">
           <div className="flex min-h-12 items-center justify-between gap-3">
             <Link to="/shops" className="md:hidden" aria-label={t('ဆိုင်များ')}>
@@ -333,13 +329,13 @@ export default function ShopLayout() {
               <span className="hidden lg:inline-flex"><HeaderControls /></span>
               <Link to={`/shops/${shopId}/orders`}
                 aria-label={t('အသိပေးချက်များ')}
-                className="relative flex h-12 w-12 items-center justify-center rounded-full border border-line bg-surface text-brand shadow-[0_8px_20px_rgba(190,40,100,0.12)] transition hover:bg-surface-2">
+                className="relative flex h-12 w-12 items-center justify-center rounded-full border border-line bg-surface text-primary transition hover:bg-surface-2">
                 <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9Z" /><path d="M10 20a2.2 2.2 0 0 0 4 0" />
                 </svg>
                 {pendingCount > 0 && (
                   <span aria-hidden="true"
-                    className="absolute right-[11px] top-2.5 h-[9px] w-[9px] rounded-full border-2 border-surface bg-[#e91e7a]" />
+                    className="absolute right-[11px] top-2.5 h-[9px] w-[9px] rounded-full border-2 border-surface bg-accent" />
                 )}
               </Link>
               <div className="hidden md:block">
@@ -359,7 +355,7 @@ export default function ShopLayout() {
         {readOnly && (
           <div className="mb-5">
             <AmberAlert>
-              <b className="font-extrabold">{t('Subscription က read-only ဖြစ်နေတယ်')}</b>{' '}
+              <b className="font-bold">{t('Subscription က read-only ဖြစ်နေတယ်')}</b>{' '}
               ({subscription.effectiveStatus}) —{' '}
               {t('ကြည့်လို့ပဲရမယ်၊ ပြင်လို့မရပါ။ Subscription စာမျက်နှာမှာ အသေးစိတ် ကြည့်ပါ။')}
             </AmberAlert>
@@ -370,7 +366,7 @@ export default function ShopLayout() {
       </div>
 
       {/* Mobile bottom nav — pill indicator + orders badge */}
-      <nav className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-10 grid grid-cols-5 rounded-[26px] border border-line bg-surface/95 px-2 py-2 shadow-[0_18px_42px_rgba(190,40,100,0.20)] backdrop-blur md:hidden">
+      <nav className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-10 grid grid-cols-5 rounded-card border border-line bg-surface/95 px-2 py-2 shadow-float backdrop-blur md:hidden">
         {NAV.map(([path, label, Icon]) => (
           <NavLink
             key={path || 'home'}
@@ -378,8 +374,8 @@ export default function ShopLayout() {
             end={path === ''}
             className={({ isActive }) => {
               const active = isActive || (path === 'more' && inMore);
-              return `relative flex min-h-[52px] min-w-0 flex-col items-center gap-[3px] px-0.5 pb-0.5 pt-1 text-[11px] leading-[1.35] ${
-                active ? 'font-extrabold text-primary' : 'font-[550] text-faint'}`;
+              return `relative flex min-h-[52px] min-w-0 flex-col items-center gap-1 px-0.5 pb-0.5 pt-1 text-[11px] leading-[1.35] ${
+                active ? 'font-bold text-primary' : 'font-medium text-faint'}`;
             }}
           >
             {({ isActive }) => {
@@ -391,7 +387,7 @@ export default function ShopLayout() {
                   )}
                   <span className={`flex h-[32px] w-[54px] items-center justify-center rounded-full transition ${
                     active
-                      ? 'bg-[linear-gradient(90deg,#ec2c7d,#d8115f)] text-white shadow-[0_8px_18px_rgba(216,17,95,0.34)]'
+                      ? 'bg-primary-soft text-primary'
                       : ''}`}>
                     <Icon className="h-[22px] w-[22px] shrink-0" />
                   </span>
@@ -455,10 +451,10 @@ function AvatarMenu({ shop, roleLabel, planName, subscription, variant }) {
       {variant === 'pill' ? (
         <button type="button" onClick={toggle} aria-haspopup="menu" aria-expanded={open}
           aria-label={t('အကောင့်')}
-          className="flex min-h-[54px] w-full items-center gap-[11px] rounded-full border border-line bg-surface py-[5px] pl-[5px] pr-4 text-left shadow-[0_10px_26px_rgba(190,40,100,0.10)]">
+          className="flex min-h-[54px] w-full items-center gap-3 rounded-full border border-line bg-surface py-1 pl-[5px] pr-4 text-left">
           <InitialAvatar name={displayName} size={44} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13.5px] font-extrabold leading-[1.35] text-ink">{displayName}</span>
+            <span className="block truncate text-[13.5px] font-bold leading-[1.35] text-ink">{displayName}</span>
             <span className="block truncate text-[11.5px] leading-[1.4] text-muted">
               {roleLabel}{planName ? ` · ${planName} plan` : ''}
             </span>
@@ -483,8 +479,8 @@ function AvatarMenu({ shop, roleLabel, planName, subscription, variant }) {
         <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center"
           role="dialog" aria-modal="true" aria-label={t('ကိုယ်ရေးအချက်အလက်')}>
           <button type="button" aria-label={t('ပိတ်မယ်')} onClick={() => setOpen(false)}
-            className="absolute inset-0 bg-[rgba(61,10,32,0.45)]" />
-          <div className="relative max-h-[86dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-surface px-5 pb-[calc(26px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-18px_44px_rgba(190,40,100,0.28)] sm:rounded-[28px] sm:pb-[26px]">
+            className="absolute inset-0 bg-black/45" />
+          <div className="relative max-h-[86dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-surface px-5 pb-[calc(26px+env(safe-area-inset-bottom))] pt-3 shadow-float sm:rounded-card sm:pb-6">
             <div aria-hidden="true" className="mx-auto mb-4 h-[5px] w-11 rounded-full bg-line-strong sm:hidden" />
             <button type="button" onClick={() => setOpen(false)} aria-label={t('ပိတ်မယ်')}
               className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-surface-2 text-primary">
@@ -494,16 +490,16 @@ function AvatarMenu({ shop, roleLabel, planName, subscription, variant }) {
               <div className="flex justify-center">
                 <InitialAvatar name={displayName} size={76} ring />
               </div>
-              <h3 className="mt-3.5 truncate text-xl font-extrabold leading-[1.3] tracking-[-0.01em] text-ink">
+              <h3 className="mt-3.5 truncate text-xl font-bold leading-[1.3] tracking-[-0.01em] text-ink">
                 {displayName}
               </h3>
               {user && (
-                <p className="mt-[3px] break-words text-[13px] leading-[1.6] text-muted">
+                <p className="mt-1 break-words text-[13px] leading-[1.6] text-muted">
                   {user.email}{user.phone ? ` · ${user.phone}` : ''}
                 </p>
               )}
-              <p className="mt-3 flex flex-wrap justify-center gap-[7px]">
-                <span className={`${chipCls} bg-[linear-gradient(90deg,#ec2c7d,#d8115f)] px-3 py-1.5 text-xs text-white shadow-[0_6px_16px_rgba(216,17,95,0.30)]`}>★ {roleLabel}</span>
+              <p className="mt-3 flex flex-wrap justify-center gap-2">
+                <span className={`${chipCls} bg-primary-soft px-3 py-1.5 text-xs text-primary`}>★ {roleLabel}</span>
                 {planName && <StatusChip tone="green">{planName} plan</StatusChip>}
                 <StatusChip tone="grey">{shop.name}</StatusChip>
               </p>
@@ -536,7 +532,7 @@ function AvatarMenu({ shop, roleLabel, planName, subscription, variant }) {
               </div>
             </div>
             <button type="button"
-              className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-danger-soft bg-surface px-[18px] text-[15px] font-bold text-danger shadow-sm"
+              className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-danger-soft bg-surface px-4 text-[15px] font-bold text-danger shadow-sm"
               onClick={async () => { setOpen(false); await signOut(); navigate('/login'); }}>
               <IconLogout className="h-[18px] w-[18px]" /> {t('ထွက်')}
             </button>
@@ -602,10 +598,10 @@ export function MorePage() {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h2 className="text-[23px] font-extrabold leading-[1.25] tracking-[-0.02em] text-ink lg:text-[26px]">
+        <h2 className="text-[23px] font-bold leading-[1.25] tracking-[-0.02em] text-ink lg:text-[26px]">
           {t('နောက်ထပ်')}
         </h2>
-        <p className="mt-[5px] text-[13px] leading-[1.55] text-muted">
+        <p className="mt-1 text-[13px] leading-[1.55] text-muted">
           {t('ကျန်တာအားလုံး အလုပ်အလိုက် စုထားပါတယ်')}
         </p>
       </div>
@@ -619,11 +615,11 @@ export function MorePage() {
         planLabel={plan ? `${plan.planName} plan` : null}
         action={<>
           <Link to="/account"
-            className="inline-flex min-h-11 min-w-0 flex-1 basis-0 items-center justify-center whitespace-nowrap rounded-full border border-line-strong bg-surface px-2 py-2.5 text-center text-sm font-bold leading-[1.45] text-primary shadow-sm transition hover:bg-surface-2">
+            className="inline-flex min-h-11 min-w-0 flex-1 basis-0 items-center justify-center whitespace-nowrap rounded-control border border-line-strong bg-surface px-2 py-2.5 text-center text-sm font-bold leading-[1.45] text-ink transition hover:bg-surface-2">
             {t('ကိုယ်ရေးပြင်မယ်')}
           </Link>
           <Link to="/shops"
-            className="inline-flex min-h-11 min-w-0 flex-1 basis-0 items-center justify-center whitespace-nowrap rounded-full border border-line-strong bg-surface px-2 py-2.5 text-center text-sm font-bold leading-[1.45] text-primary shadow-sm transition hover:bg-surface-2">
+            className="inline-flex min-h-11 min-w-0 flex-1 basis-0 items-center justify-center whitespace-nowrap rounded-control border border-line-strong bg-surface px-2 py-2.5 text-center text-sm font-bold leading-[1.45] text-ink transition hover:bg-surface-2">
             {t('ဆိုင်ပြောင်းမယ်')}
           </Link>
         </>}
@@ -638,7 +634,7 @@ export function MorePage() {
         renewLabel={plan ? `${t('သက်တမ်း ကုန်ဆုံးမည့်ရက်')} ${new Date(plan.currentPeriodEnd).toLocaleDateString()}` : null}
         emptyLabel={t('Subscription မရှိပါ')}
         action={<Link to={`/shops/${shopId}/subscription`}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-white px-[18px] text-[15px] font-extrabold text-[#b30f57] shadow-[0_10px_24px_rgba(0,0,0,0.18)] transition hover:brightness-95">
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-primary px-4 text-[15px] font-bold text-on-primary transition hover:bg-primary-hover">
           {t('Plan စီမံမယ်')}</Link>}
       />
 
@@ -723,12 +719,12 @@ function SalesChart({ orders, days }) {
       ))}
       <defs>
         <linearGradient id="dash-sales-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#ec2c7d" stopOpacity="0.34" />
-          <stop offset="100%" stopColor="#ec2c7d" stopOpacity="0.03" />
+          <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0.34" />
+          <stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0.03" />
         </linearGradient>
         <linearGradient id="dash-sales-line" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#f48fb8" />
-          <stop offset="100%" stopColor="#d8115f" />
+          <stop offset="0%" stopColor="var(--color-primary)" />
+          <stop offset="100%" stopColor="var(--color-primary)" />
         </linearGradient>
       </defs>
       <polygon points={area} fill="url(#dash-sales-fill)" />
@@ -736,10 +732,10 @@ function SalesChart({ orders, days }) {
         strokeLinecap="round" strokeLinejoin="round" />
       {pts.map(([x, y], i) => (
         <circle key={i} cx={x} cy={y} r="3" fill="var(--color-surface)"
-          stroke="#e91e7a" strokeWidth="2" />
+          stroke="var(--color-primary)" strokeWidth="2" />
       ))}
       {last && (
-        <circle cx={last[0]} cy={last[1]} r="5.5" fill="#d8115f"
+        <circle cx={last[0]} cy={last[1]} r="5.5" fill="var(--color-primary)"
           stroke="var(--color-surface)" strokeWidth="2.5" />
       )}
     </svg>
@@ -794,9 +790,9 @@ export function Dashboard() {
     .filter((o) => new Date(o.created_at) >= rangeFrom)
     .reduce((sum, o) => sum + o.total_minor, 0);
   const statusRows = [
-    ['pending_verification', '#e8a13a'], ['delivering', '#8b5cf6'],
-    ['completed', '#e91e7a'], ['cancelled', '#e0655a'],
-    ['confirmed', '#f48fb8'], ['draft', 'var(--color-line-strong)'],
+    ['pending_verification', 'var(--color-warning)'], ['delivering', 'var(--color-info)'],
+    ['completed', 'var(--color-success)'], ['cancelled', 'var(--color-danger)'],
+    ['confirmed', 'var(--color-primary)'], ['draft', 'var(--color-line-strong)'],
   ].map(([st, color]) => [st, color, orders.filter((o) => o.status === st).length]);
   const hour = new Date().getHours();
   const greeting = t(hour < 12 ? 'မင်္ဂလာနံနက်ခင်းပါ' : hour < 17 ? 'မင်္ဂလာနေ့လယ်ခင်းပါ' : 'မင်္ဂလာညနေခင်းပါ');
@@ -814,34 +810,34 @@ export function Dashboard() {
     <div className="flex flex-col gap-5">
       <div className="order-1 flex items-center gap-4">
         <span className="min-w-0 flex-1">
-          <h2 className="text-[25px] font-extrabold leading-[1.25] tracking-[-0.02em] text-ink lg:text-[30px]">
+          <h2 className="text-[25px] font-bold leading-[1.25] tracking-[-0.02em] text-ink lg:text-[30px]">
             {greeting}, {firstName}
           </h2>
-          <p className="mt-[5px] flex flex-wrap items-center gap-2 text-[13px] leading-[1.55] text-muted">
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-[13px] leading-[1.55] text-muted">
             <span className="truncate font-semibold text-ink">{shop.name}</span>
             <span className="inline-flex items-center rounded-full bg-primary-soft px-2.5 py-1 text-[11.5px] font-bold leading-[1.35] text-primary">
               {dateLine}
             </span>
           </p>
         </span>
-        <span className="shrink-0 shadow-[0_12px_28px_rgba(190,40,100,0.18)] [&>img]:rounded-[18px] [&>span]:!rounded-[18px]">
-          <ShopLogo shop={shop} size={54} rounded="rounded-[18px]" />
+        <span className="shrink-0 [&>img]:rounded-card [&>span]:!rounded-card">
+          <ShopLogo shop={shop} size={54} rounded="rounded-card" />
         </span>
       </div>
 
       <div className="order-2 flex flex-col gap-3.5">
-        <div className="overflow-hidden rounded-[24px] shadow-[0_18px_40px_rgba(216,17,95,0.30)]">
+        <div className="overflow-hidden rounded-card">
         <SummaryPanel
           eyebrow={shop.name}
           heroLabel={t('ယနေ့ အရောင်း')}
           heroValue={<>
             {amountText(salesToday, cur)}{' '}
-            <small className="text-sm font-[650] tracking-[0.04em] text-[#ffd9e7]">{cur}</small>
+            <small className="text-sm font-semibold tracking-[0.04em] text-on-hero-muted">{cur}</small>
           </>}
           heroSub={deltaPct != null ? (
-            <span className="mt-2.5 inline-flex items-center gap-[5px] rounded-full bg-white/20 px-2.5 py-1 text-xs font-bold leading-[1.5] text-white">
+            <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-on-hero/15 px-2.5 py-1 text-xs font-bold leading-[1.5] text-on-hero">
               {deltaPct >= 0 ? '▲' : '▼'} {Math.abs(deltaPct).toFixed(1)}%{' '}
-              <span className="font-[550] text-[#ffd9e7]">
+              <span className="font-medium text-on-hero-muted">
                 {t('မနေ့ကနဲ့ ယှဉ်ရင်')} ({amountText(salesYesterday, cur)})
               </span>
             </span>
@@ -871,19 +867,14 @@ export function Dashboard() {
             },
           ].map(({ label, value, Icon, sub, hero }) => (
             <div key={label}
-              className={hero
-                ? 'relative min-w-0 overflow-hidden rounded-[22px] bg-[linear-gradient(140deg,#ec2c7d,#b30f57)] p-4 text-white shadow-[0_16px_34px_rgba(216,17,95,0.32)]'
-                : 'min-w-0 rounded-[22px] border border-line bg-[linear-gradient(165deg,var(--color-surface),var(--color-surface-2))] p-4 shadow-[0_12px_30px_rgba(190,40,100,0.10)]'}>
-              <span className={`flex h-10 w-10 items-center justify-center rounded-full ${
-                hero ? 'bg-white/20 text-white' : 'bg-primary-soft text-brand'}`}>
+              className="min-w-0 rounded-card border border-line bg-surface p-4">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-surface-2 text-primary">
                 <Icon className="h-5 w-5" />
               </span>
-              <p className={`mt-3 truncate text-[12px] font-semibold leading-[1.45] ${
-                hero ? 'text-[#ffd9e7]' : 'text-muted'}`}>{label}</p>
-              <p className={`truncate text-[24px] font-extrabold leading-[1.2] tabular-nums ${
-                hero ? 'text-white' : 'text-ink'}`}>{value}</p>
-              <p className={`mt-0.5 truncate text-[11.5px] leading-[1.45] ${
-                hero ? 'text-[#ffd9e7]' : 'text-faint'}`}>{sub}</p>
+              <p className="mt-3 truncate text-[12px] font-semibold leading-[1.45] text-faint">{label}</p>
+              <p className={`truncate text-[24px] font-bold leading-[1.2] tabular-nums ${
+                hero ? 'text-primary' : 'text-ink'}`}>{value}</p>
+              <p className="mt-0.5 truncate text-[11.5px] leading-[1.45] text-faint">{sub}</p>
             </div>
           ))}
         </div>
@@ -893,11 +884,11 @@ export function Dashboard() {
         <div className="order-3">
           <AmberAlert action={(
             <Link to={`/shops/${shopId}/orders`}
-              className="-my-3 whitespace-nowrap px-1 py-3 text-[13px] font-extrabold text-primary">
+              className="-my-3 whitespace-nowrap px-1 py-3 text-[13px] font-bold text-primary">
               {t('စစ်ဆေးမယ်')} →
             </Link>
           )}>
-            <b className="font-extrabold">
+            <b className="font-bold">
               {pending.length} {t('ငွေလွှဲ စစ်ဆေးရန် ရှိတယ်')}။
             </b>
             {pendingMethods.length > 0 && (
@@ -910,8 +901,8 @@ export function Dashboard() {
       <div className="order-4 grid grid-cols-4 gap-2.5">
         {quick.map(([to, label, Icon]) => (
           <Link key={label} to={to}
-            className="flex min-h-[86px] flex-col items-center justify-center gap-[8px] rounded-[20px] border border-line bg-surface px-1 pb-[12px] pt-3.5 text-center text-[11.5px] font-[650] leading-[1.4] text-ink shadow-[0_10px_26px_rgba(190,40,100,0.09)] transition hover:border-line-strong hover:bg-surface-2">
-            <span className="flex h-[42px] w-[42px] items-center justify-center rounded-full bg-[linear-gradient(140deg,#f48fb8,#e91e7a)] text-white shadow-[0_8px_18px_rgba(216,17,95,0.30)]">
+            className="flex min-h-[86px] flex-col items-center justify-center gap-2 rounded-card border border-line bg-surface px-1 pb-[12px] pt-3.5 text-center text-[11.5px] font-semibold leading-[1.4] text-ink transition hover:border-line-strong hover:bg-surface-2">
+            <span className="flex h-[42px] w-[42px] items-center justify-center rounded-full bg-surface-2 text-primary">
               <Icon className="h-5 w-5" />
             </span>
             {t(label)}
@@ -931,22 +922,22 @@ export function Dashboard() {
 
       {/* Desktop: chart + order status; mobile keeps them below recent orders. */}
       <div className="order-7 grid items-start gap-5 lg:order-6 lg:grid-cols-[1.9fr_1fr]">
-        <section className={`${panelCls} bg-[linear-gradient(180deg,var(--color-surface),var(--color-surface-2))]`}>
+        <section className={`${panelCls} bg-surface`}>
           <div className="flex flex-wrap items-center justify-between gap-3.5">
             <div>
-              <h3 className="text-base font-extrabold leading-[1.25] text-ink">{t('အရောင်း အကျဉ်း')}</h3>
-              <p className="mt-[3px] text-[13px] leading-[1.55] text-muted">
+              <h3 className="text-base font-bold leading-[1.25] text-ink">{t('အရောင်း အကျဉ်း')}</h3>
+              <p className="mt-1 text-[13px] leading-[1.55] text-muted">
                 <b className="font-bold text-ink">{formatMinor(rangeTotal, cur)}</b> · {range}
               </p>
             </div>
-            <div className="flex gap-1 rounded-full border border-line bg-surface p-1 shadow-sm">
+            <div className="flex gap-1 rounded-control border border-line bg-surface p-1">
               {RANGES.map(([label]) => (
                 <button key={label} type="button" onClick={() => setRange(label)}
                   aria-pressed={range === label}
-                  className={`flex min-h-11 items-center rounded-full px-4 py-2 text-[12.5px] leading-[1.4] transition ${
+                  className={`flex min-h-11 items-center rounded-control px-4 py-2 text-[12.5px] leading-[1.4] transition ${
                     range === label
-                      ? 'bg-[linear-gradient(90deg,#ec2c7d,#d8115f)] font-extrabold text-white shadow-[0_8px_18px_rgba(216,17,95,0.30)]'
-                      : 'font-[650] text-muted hover:bg-surface-2 hover:text-primary'}`}>
+                      ? 'bg-primary-soft font-semibold text-primary'
+                      : 'font-semibold text-muted hover:bg-surface-2 hover:text-primary'}`}>
                   {label}
                 </button>
               ))}
@@ -956,21 +947,20 @@ export function Dashboard() {
         </section>
 
         <section className={panelCls}>
-          <h3 className="text-base font-extrabold leading-[1.25] text-ink">{t('အော်ဒါ အခြေအနေ')}</h3>
+          <h3 className="text-base font-bold leading-[1.25] text-ink">{t('အော်ဒါ အခြေအနေ')}</h3>
           {statusRows.map(([st, color, count]) => (
-            <div key={st} className="mt-[15px]">
+            <div key={st} className="mt-4">
               <div className="flex items-baseline justify-between gap-3 text-[13px] leading-[1.55]">
                 <span className="text-muted">
                   {st === 'pending_verification' ? t('slip စစ်မယ်') : t(ORDER_STATUS_MY[st])}
                 </span>
                 <b className="font-bold tabular-nums text-ink">{count}</b>
               </div>
-              <div className="mt-[7px] h-2.5 overflow-hidden rounded-full bg-surface-2">
+              <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-surface-2">
                 <div className="h-full rounded-full transition-all"
                   style={{
                     width: `${orders.length ? (count / orders.length) * 100 : 0}%`,
-                    background: `linear-gradient(90deg, ${color}, ${color})`,
-                    boxShadow: '0 3px 8px rgba(190,40,100,0.18)',
+                    background: color,
                   }} />
               </div>
             </div>
@@ -979,11 +969,11 @@ export function Dashboard() {
             <div className="mt-5">
               <AmberAlert action={(
                 <Link to={`/shops/${shopId}/inventory`}
-                  className="-my-3 whitespace-nowrap px-1 py-3 text-[13px] font-extrabold text-primary">
+                  className="-my-3 whitespace-nowrap px-1 py-3 text-[13px] font-bold text-primary">
                   {t('ပြန်ဖြည့်မယ်')} →
                 </Link>
               )}>
-                <b className="font-extrabold">{t('လက်ကျန် နည်းတဲ့ ပစ္စည်း')}:</b>{' '}
+                <b className="font-bold">{t('လက်ကျန် နည်းတဲ့ ပစ္စည်း')}:</b>{' '}
                 {lowStockItems.length === 1
                   ? `${lowStockItems[0].display_name_override || lowStockItems[0].custom_name || lowStockItems[0].central_name || ''} — ${lowStockItems[0].stockQuantity ?? 0} ${t('ခု ကျန်တယ်')}.`
                   : `${lowStockItems.length} ${t('ပစ္စည်း အရေအတွက် (items)')}`}
@@ -995,11 +985,11 @@ export function Dashboard() {
 
       <div className="order-6 flex flex-col gap-5 lg:order-7">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-base font-extrabold leading-[1.25] tracking-[-0.01em] text-ink">
+          <h3 className="text-base font-bold leading-[1.25] tracking-[-0.01em] text-ink">
             {t('နောက်ဆုံး အော်ဒါများ')}
           </h3>
           <Link to={`/shops/${shopId}/orders`}
-            className="-my-3 inline-flex min-h-11 items-center rounded-full bg-primary-soft px-3.5 py-3 text-[13px] font-extrabold text-primary">
+            className="-my-3 inline-flex min-h-11 items-center rounded-control bg-primary-soft px-3.5 py-3 text-[13px] font-bold text-primary">
             {t('အားလုံး ကြည့်မယ်')} →
           </Link>
         </div>
@@ -1010,7 +1000,7 @@ export function Dashboard() {
             <div className="flex flex-col gap-3 lg:hidden">
               {orders.slice(0, 3).map((o, i) => (
                 <Link key={o.id} to={`/shops/${shopId}/orders/${o.id}`}
-                  className="flex min-h-[76px] items-center gap-[13px] rounded-[20px] border border-line bg-surface px-4 py-3.5 shadow-[0_10px_26px_rgba(190,40,100,0.09)] transition hover:border-line-strong">
+                  className="flex min-h-[76px] items-center gap-3 rounded-card border border-line bg-surface px-4 py-3.5 transition hover:border-line-strong">
                   <InitialAvatar name={o.customer_name || o.order_number} index={i} />
                   <span className="min-w-0 flex-1">
                     <span className={`block ${rowNameCls}`}>{o.customer_name || t('ဝယ်သူ မရွေးထား')}</span>
@@ -1021,27 +1011,27 @@ export function Dashboard() {
                     </span>
                   </span>
                   <span className="shrink-0 text-right">
-                    <span className="block text-[15px] font-extrabold tabular-nums text-primary">
+                    <span className="block text-[15px] font-bold tabular-nums text-primary">
                       {amountText(o.total_minor, o.currency_code || cur)}
                     </span>
-                    <span className="mt-[5px] block">
+                    <span className="mt-1 block">
                       <StatusChip tone={statusTone(o.status)}>{statusLabel(t, o)}</StatusChip>
                     </span>
                   </span>
                 </Link>
               ))}
             </div>
-            <div className="hidden overflow-hidden rounded-[24px] border border-line bg-surface shadow-[0_12px_34px_rgba(190,40,100,0.10)] lg:block">
+            <div className="hidden overflow-hidden rounded-card border border-line bg-surface lg:block">
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse">
                   <thead>
                     <tr className="bg-surface-2">
                       {[t('အော်ဒါ'), t('ဝယ်သူ'), t('ငွေပေးချေမှု'), t('အခြေအနေ')].map((h) => (
-                        <th key={h} className="whitespace-nowrap px-5 pb-2.5 pt-[15px] text-left text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint">
+                        <th key={h} className="whitespace-nowrap px-5 pb-2.5 pt-4 text-left text-[10.5px] font-bold uppercase tracking-[0.12em] text-faint">
                           {h}
                         </th>
                       ))}
-                      <th className="whitespace-nowrap px-5 pb-2.5 pt-[15px] text-right text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint">
+                      <th className="whitespace-nowrap px-5 pb-2.5 pt-4 text-right text-[10.5px] font-bold uppercase tracking-[0.12em] text-faint">
                         {t('စုစုပေါင်း')} ({cur})
                       </th>
                       <th aria-hidden="true" />
@@ -1051,7 +1041,7 @@ export function Dashboard() {
                     {orders.slice(0, 4).map((o) => (
                       <tr key={o.id} className="border-t border-line transition hover:bg-surface-2/70">
                         <td className="px-5 py-3.5 align-middle text-[13.5px] tabular-nums">
-                          <Link to={`/shops/${shopId}/orders/${o.id}`} className="font-[650] text-ink">
+                          <Link to={`/shops/${shopId}/orders/${o.id}`} className="font-semibold text-ink">
                             {o.order_number}
                           </Link>
                           <span className={`block ${rowMetaCls}`}>
@@ -1073,7 +1063,7 @@ export function Dashboard() {
                         <td className="px-5 py-3.5 align-middle">
                           <StatusChip tone={statusTone(o.status)}>{statusLabel(t, o)}</StatusChip>
                         </td>
-                        <td className="px-5 py-3.5 text-right align-middle text-[13.5px] font-extrabold tabular-nums text-primary">
+                        <td className="px-5 py-3.5 text-right align-middle text-[13.5px] font-bold tabular-nums text-primary">
                           {amountText(o.total_minor, o.currency_code || cur)}
                         </td>
                         <td className="py-3.5 pr-5 align-middle">
@@ -1088,7 +1078,7 @@ export function Dashboard() {
                 <span>
                   {t('ပြထားတဲ့ အော်ဒါများ')} 1–{Math.min(4, orders.length)} {t('စုစုပေါင်း အော်ဒါ ထဲက')} {orderTotal} {t('အော်ဒါ ပြထားတယ်')}
                 </span>
-                <Link to={`/shops/${shopId}/orders`} className="font-bold text-brand">
+                <Link to={`/shops/${shopId}/orders`} className="font-bold text-primary">
                   {t('အားလုံး ကြည့်မယ် (အော်ဒါ)')} →
                 </Link>
               </div>
@@ -1107,7 +1097,7 @@ function SubscriptionInvoices({ shopId }) {
   const invoices = asList(data, 'invoices');
   return (
     <section className={cardCls}>
-      <h2 className="mb-1 text-base font-extrabold leading-[1.25] text-ink">{t('Invoice များ')}</h2>
+      <h2 className="mb-1 text-base font-bold leading-[1.25] text-ink">{t('Invoice များ')}</h2>
       {loading && <Loading />}
       {error && <ErrorBox error={error} onRetry={reload} />}
       {data && invoices.length === 0 && <Empty text={t('Invoice မရှိသေးပါ')} />}
@@ -1127,7 +1117,7 @@ function SubscriptionInvoices({ shopId }) {
                     {fmtDate(pick(inv, 'dueAt', 'due_at', 'createdAt', 'created_at'), lang)}
                   </span>
                 </span>
-                <span className="text-sm font-extrabold tabular-nums text-ink">
+                <span className="text-sm font-bold tabular-nums text-ink">
                   {amountMinor != null ? formatMinor(amountMinor, currency) : '—'}
                 </span>
                 <StatusChip tone={inv.status === 'paid' ? 'green' : 'amber'}>
@@ -1173,16 +1163,16 @@ export function SubscriptionPage() {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h2 className="text-[23px] font-extrabold leading-[1.25] tracking-[-0.02em] text-ink lg:text-[26px]">
+        <h2 className="text-[23px] font-bold leading-[1.25] tracking-[-0.02em] text-ink lg:text-[26px]">
           Subscription
         </h2>
-        <p className="mt-[5px] text-[13px] leading-[1.55] text-muted">
+        <p className="mt-1 text-[13px] leading-[1.55] text-muted">
           {shop?.name}{shop?.slug ? ` · ${hostOf()}/s/${shop.slug}` : ''}
         </p>
       </div>
       {sub.readOnly && (
         <AmberAlert>
-          <b className="font-extrabold">{t('Read-only အခြေအနေ')}</b> ({sub.effectiveStatus}) —{' '}
+          <b className="font-bold">{t('Read-only အခြေအနေ')}</b> ({sub.effectiveStatus}) —{' '}
           {t('ငွေပေးချေမှု အတည်ပြုပြီးမှ ပြန်ပြင်လို့ရမယ်။')}
         </AmberAlert>
       )}
@@ -1211,7 +1201,7 @@ export function SubscriptionPage() {
             {check?.limit != null && (
               <div className="mt-2 h-[7px] overflow-hidden rounded-full bg-surface-2">
                 <div
-                  className={`h-full rounded-full ${check.exceeded ? 'bg-[#e0655a]' : 'bg-[linear-gradient(90deg,#f48fb8,#d8115f)]'}`}
+                  className={`h-full rounded-full ${check.exceeded ? 'bg-danger' : 'bg-primary'}`}
                   style={{ width: `${Math.min(100, (check.used / check.limit) * 100)}%` }}
                 />
               </div>
