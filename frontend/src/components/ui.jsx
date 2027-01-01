@@ -193,7 +193,7 @@ export function KpiCard({ label, value, sub, icon }) {
  *  Replaces generic KPI icon cards on the dashboard. */
 export function SummaryPanel({ eyebrow, heroLabel, heroValue, heroSub, stats = [], alert }) {
   return (
-    <section className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-[#1f382e] to-[#14261e] p-4 text-[#eef4e6] sm:p-[22px]">
+    <section className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-[#d8115f] to-[#8e1245] p-4 text-[#fff0f5] sm:p-[22px]">
       {eyebrow && <p className="text-eyebrow font-semibold uppercase tracking-[0.08em] text-lime">{eyebrow}</p>}
       <p className="mt-3 text-meta text-white/80">{heroLabel}</p>
       <p className="mt-[7px] text-[30px] font-extrabold leading-[1.2] tracking-tight tabular-nums sm:text-[36px]">{heroValue}</p>
@@ -203,7 +203,7 @@ export function SummaryPanel({ eyebrow, heroLabel, heroValue, heroSub, stats = [
           {stats.map((st) => (
             <div key={st.label} className="min-w-0 px-3 first:pl-0">
               <p className="truncate text-[17px] font-extrabold leading-snug tabular-nums">{st.value}</p>
-              <p className="mt-0.5 truncate text-[11.5px] leading-[1.35] text-[#bcd2b0]">{st.label}</p>
+              <p className="mt-0.5 truncate text-[11.5px] leading-[1.35] text-[#ffd9e7]">{st.label}</p>
               {st.sub && <p className="truncate text-meta text-white/70">{st.sub}</p>}
             </div>
           ))}
@@ -239,12 +239,12 @@ export function ProfileCard({ name, email, phone, roleLabel, planLabel, action }
 /** v3 Growth/plan card — dark green, usage bar, manage action. */
 export function PlanCard({ planName, priceLabel, statusLabel, usage, renewLabel, action, emptyLabel }) {
   return (
-    <section className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-[#1f382e] to-[#14261e] p-5 text-[#eef4e6]">
+    <section className="relative overflow-hidden rounded-[20px] bg-gradient-to-br from-[#d8115f] to-[#8e1245] p-5 text-[#fff0f5]">
       <p className="text-eyebrow font-extrabold uppercase tracking-[0.14em] text-lime">Growth plan</p>
       {planName && <p className="mt-1 text-[22px] font-extrabold leading-[1.25]">{planName}</p>}
       {planName ? (
         <>
-          <p className="mt-1 text-[15px] font-bold tabular-nums text-[#cfe0c4]">{priceLabel}</p>
+          <p className="mt-1 text-[15px] font-bold tabular-nums text-[#ffc2d8]">{priceLabel}</p>
           {statusLabel && <p className="mt-1 text-sm text-white/80">{statusLabel}</p>}
           {usage && (
             <div className="mt-4">

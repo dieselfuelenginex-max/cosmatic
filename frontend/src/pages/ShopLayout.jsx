@@ -264,7 +264,7 @@ export default function ShopLayout() {
             </NavLink>
           )}
         </nav>
-        <div className="relative mt-auto overflow-hidden rounded-card bg-gradient-to-br from-[#1f382e] to-[#14261e] p-[18px] text-[#eef4e6]">
+        <div className="relative mt-auto overflow-hidden rounded-card bg-gradient-to-br from-[#d8115f] to-[#8e1245] p-[18px] text-[#fff0f5]">
           <span aria-hidden="true"
             className="pointer-events-none absolute -right-[60px] -top-[80px] h-[190px] w-[190px] rounded-full bg-[radial-gradient(circle,rgba(199,224,140,0.22),transparent_68%)]" />
           <div className="relative">
@@ -278,7 +278,7 @@ export default function ShopLayout() {
                   <div className="h-full rounded-full bg-lime"
                     style={{ width: `${ordersCheck.limit ? Math.min(100, (ordersCheck.used / ordersCheck.limit) * 100) : 100}%` }} />
                 </div>
-                <small className="mt-[7px] block text-[11.5px] leading-[1.5] text-[#bcd2b0]">
+                <small className="mt-[7px] block text-[11.5px] leading-[1.5] text-[#ffd9e7]">
                   {ordersCheck.limit != null
                     ? `${ordersCheck.used} of ${ordersCheck.limit} ${t('ဒီလ အော်ဒါ အသုံးပြုထားတယ်')}`
                     : `${ordersCheck.used} ${t('ဒီလ အော်ဒါ အသုံးပြုထားတယ်')}`}
@@ -786,12 +786,12 @@ export function Dashboard() {
           heroLabel={t('ယနေ့ အရောင်း')}
           heroValue={<>
             {amountText(salesToday, cur)}{' '}
-            <small className="text-sm font-[650] tracking-[0.04em] text-[#bcd2b0]">{cur}</small>
+            <small className="text-sm font-[650] tracking-[0.04em] text-[#ffd9e7]">{cur}</small>
           </>}
           heroSub={deltaPct != null ? (
             <span className="mt-2.5 inline-flex items-center gap-[5px] rounded-full bg-[rgba(199,224,140,0.16)] px-2.5 py-1 text-xs font-bold leading-[1.5] text-lime">
               {deltaPct >= 0 ? '▲' : '▼'} {Math.abs(deltaPct).toFixed(1)}%{' '}
-              <span className="font-[550] text-[#cfe0c4]">
+              <span className="font-[550] text-[#ffc2d8]">
                 {t('မနေ့ကနဲ့ ယှဉ်ရင်')} ({amountText(salesYesterday, cur)})
               </span>
             </span>

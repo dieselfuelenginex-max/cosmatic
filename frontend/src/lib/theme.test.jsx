@@ -20,7 +20,7 @@ describe('dark theme (UI/UX audit + owner request)', () => {
   it('dark palette overrides tokens, light contrast is AA', () => {
     const css = read('../index.css');
     expect(css).toContain(':root[data-theme="dark"]');
-    expect(css).toContain('--color-muted: #4f5e54');
+    expect(css).toContain('--color-muted: #7a4a5e');
     expect(css).toContain('--color-warning: #7c4d0a');
     expect(css).toContain(':focus-visible');
   });

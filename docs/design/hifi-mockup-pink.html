@@ -1,0 +1,179 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GLOVERA — Pink Premium Mockup (Example)</title>
+<style>
+*{box-sizing:border-box;margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+body{background:linear-gradient(160deg,#fff0f5,#ffe4ee 55%,#fff7fa);color:#3d1226;padding:40px 28px 56px}
+h1{font-size:34px;letter-spacing:.14em;color:#8e1245}.sub{color:#8a5a6d;margin:8px 0 6px;font-size:15px}
+.note{max-width:900px;background:#fff;border:1px solid #f6c9da;border-radius:14px;padding:14px 18px;font-size:13.5px;line-height:1.65;color:#6d3a4e;margin:16px 0 30px}
+.note b{color:#8e1245}
+.grid{display:flex;flex-wrap:wrap;gap:34px 28px}
+figure{width:390px}.cap{text-align:center;margin-top:14px;font-weight:700;color:#8e1245;font-size:15px}
+.cap small{display:block;font-weight:500;color:#a06a7e;margin-top:3px;font-size:12.5px}
+.phone{width:390px;height:800px;background:#fff;border-radius:44px;border:1px solid #f3c3d5;box-shadow:0 24px 50px rgba(190,40,100,.16);overflow:hidden;display:flex;flex-direction:column;position:relative}
+.status{display:flex;justify-content:space-between;padding:14px 26px 4px;font-size:13px;font-weight:600}
+.body{flex:1;overflow:hidden;padding:10px 20px 16px;display:flex;flex-direction:column;gap:14px}
+.logo{color:#c2185b;font-weight:800;letter-spacing:.16em;font-size:19px;display:flex;align-items:center;gap:8px}
+.lotus{width:26px;height:26px;color:#e91e7a}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.icon{width:44px;height:44px;border-radius:50%;border:1px solid #f6d3df;background:#fff;display:grid;place-items:center;font-size:18px;color:#8e1245;position:relative;flex:none}
+.badge{position:absolute;top:-3px;right:-3px;background:#e91e7a;color:#fff;font-size:10px;font-weight:700;border-radius:99px;padding:2px 6px}
+.search{background:#fff5f8;border:1px solid #f6d3df;border-radius:99px;padding:13px 18px;color:#b07d90;font-size:14px}
+.hero{background:linear-gradient(120deg,#ffd9e7,#ffb9d2);border-radius:24px;padding:22px;display:flex;gap:12px;align-items:center;overflow:hidden}
+.hero h2{font-size:27px;line-height:1.2;color:#6d0d36}.hero p{font-size:13px;color:#8a4262;margin:8px 0 14px;line-height:1.5}
+.btn{background:linear-gradient(90deg,#ec2c7d,#d8115f);color:#fff;border:0;border-radius:99px;padding:15px 22px;font-weight:700;font-size:15px;text-align:center;cursor:pointer;min-height:50px}
+.btn.ghost{background:#fff;color:#c2185b;border:1.5px solid #f2a9c4}
+.btn.sm{padding:10px 18px;min-height:44px;font-size:13.5px}
+.face{width:118px;height:150px;border-radius:20px;background:radial-gradient(circle at 50% 32%,#ffe3d3 0 26%,transparent 27%),linear-gradient(160deg,#f7a8c4,#e5639a);flex:none;position:relative}
+.face:after{content:"✿";position:absolute;bottom:10px;right:12px;color:#fff;font-size:26px}
+.cats{display:flex;justify-content:space-between;text-align:center;font-size:12px;color:#7a4059}
+.cat i{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:#fff0f5;border:1px solid #f6d3df;font-style:normal;font-size:22px;margin-bottom:6px}
+.sec{font-size:17px;font-weight:800}.link{color:#d8115f;font-size:13px;font-weight:700}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{border:1px solid #f6d3df;border-radius:20px;padding:12px;background:#fff}
+.prod{height:118px;border-radius:14px;display:grid;place-items:center;font-size:44px;margin-bottom:10px}
+.p1{background:linear-gradient(150deg,#ffe0ec,#ffc2d8)}.p2{background:linear-gradient(150deg,#fff1e2,#ffd9bd)}
+.p3{background:linear-gradient(150deg,#e8f6ee,#cdeedd)}.p4{background:linear-gradient(150deg,#eee9ff,#d9d0ff)}
+.card h4{font-size:14px;line-height:1.35}.muted{color:#a06a7e;font-size:12.5px;line-height:1.55}
+.price{color:#d8115f;font-weight:800;font-size:16px;margin-top:5px}
+.chip{display:inline-block;background:#e7f6ec;color:#177245;border-radius:99px;padding:3px 9px;font-size:11px;font-weight:700}
+.chip.warn{background:#fff3df;color:#96600a}.chip.pink{background:#ffe3ee;color:#b30f57}.chip.blue{background:#e6f0ff;color:#2456a6}.chip.grey{background:#f1eef0;color:#6d5a63}
+.nav{display:flex;justify-content:space-around;border-top:1px solid #f6d3df;padding:10px 6px 16px;background:#fff}
+.nav div{text-align:center;font-size:11px;color:#a06a7e;width:64px}.nav b{display:block;font-size:20px;margin-bottom:2px;font-weight:400}
+.nav .on{color:#d8115f;font-weight:700}
+.bigimg{height:330px;border-radius:26px;background:radial-gradient(circle at 78% 78%,#ffb9d2 0 18%,transparent 19%),linear-gradient(155deg,#ffe3ee,#ffb9d2);display:grid;place-items:center;font-size:130px;position:relative}
+.dots{text-align:center;color:#f2a9c4;letter-spacing:6px;font-size:12px}.dots b{color:#d8115f}
+h2.title{font-size:26px}.qty{display:inline-flex;align-items:center;gap:18px;border:1px solid #f0c9d8;border-radius:99px;padding:10px 18px;font-weight:700}
+.kv{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px dashed #f3d3df;font-size:14.5px}
+.kv.total{font-size:18px;font-weight:800;border:0}.kv.total span:last-child{color:#d8115f}
+.item{display:flex;gap:14px;border:1px solid #f6d3df;border-radius:20px;padding:14px;align-items:center}
+.item .prod{width:74px;height:88px;margin:0;flex:none;font-size:34px}
+.pay{border:1.5px solid #f0c9d8;border-radius:16px;padding:14px 16px;display:flex;gap:12px;align-items:center;font-size:14px}
+.pay.sel{border-color:#e91e7a;background:#fff5f9}.radio{width:20px;height:20px;border-radius:50%;border:2px solid #e8a9c2;flex:none}
+.pay.sel .radio{border-color:#d8115f;background:radial-gradient(circle,#d8115f 0 45%,#fff 46%)}
+.check{width:96px;height:96px;border-radius:50%;background:#22b573;color:#fff;display:grid;place-items:center;font-size:52px;margin:26px auto 6px;box-shadow:0 14px 30px rgba(34,181,115,.35)}
+.center{text-align:center}.info{background:#fff0f5;border-radius:18px;padding:18px;text-align:center;line-height:1.6}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.kpi{border:1px solid #f6d3df;border-radius:20px;padding:16px;background:linear-gradient(160deg,#fff,#fff5f9)}
+.kpi small{color:#a06a7e;font-size:12px}.kpi b{display:block;font-size:24px;margin:5px 0}.up{color:#177245;font-size:12.5px;font-weight:700}
+.panel{border:1px solid #f6d3df;border-radius:20px;padding:16px}
+.tabs{display:flex;gap:8px;overflow:hidden}.tab{padding:10px 16px;border-radius:99px;background:#fff0f5;color:#8a4262;font-size:13.5px;font-weight:600;white-space:nowrap;min-height:44px;display:flex;align-items:center}
+.tab.on{background:#e91e7a;color:#fff}
+.order{display:flex;justify-content:space-between;gap:10px;border:1px solid #f6d3df;border-radius:18px;padding:15px}
+.bubble{max-width:82%;padding:13px 16px;border-radius:20px;font-size:14px;line-height:1.6}
+.ai{background:#fff0f5;border-bottom-left-radius:6px;align-self:flex-start}
+.me{background:linear-gradient(90deg,#ec2c7d,#d8115f);color:#fff;border-bottom-right-radius:6px;align-self:flex-end}
+.input{border:1px solid #f0c9d8;border-radius:99px;padding:14px 18px;color:#b07d90;font-size:14px;flex:1}
+.send{width:50px;height:50px;border-radius:50%;background:#e91e7a;color:#fff;display:grid;place-items:center;font-size:20px;flex:none}
+.purple{background:linear-gradient(130deg,#8b3dff,#6d28d9);color:#fff;border-radius:22px;padding:20px}
+.purple b{font-size:34px;display:block;margin:4px 0}
+.bars{display:flex;align-items:flex-end;gap:9px;height:110px;padding-top:10px}
+.bars i{flex:1;background:linear-gradient(#f48fb8,#e91e7a);border-radius:6px 6px 0 0}
+.alert{background:#fff7e8;border:1px solid #f3ddae;border-radius:16px;padding:13px 16px;font-size:13.5px;line-height:1.55;color:#7a5510}
+</style></head><body>
+<svg width="0" height="0"><symbol id="lotus" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2c2 3 2 6.5 0 9-2-2.5-2-6 0-9Zm-8.5 4C7 6.5 9.5 9 10 12c-3.2-.3-5.8-2.4-6.5-6Zm17 0c-.7 3.6-3.3 5.7-6.5 6 .5-3 3-5.5 6.5-6ZM4 13.5c3.8 3.4 12.2 3.4 16 0-1.2 4.4-4.4 7-8 7s-6.8-2.6-8-7Z"/></symbol></svg>
+<h1>GLOVERA</h1><p class="sub">Premium Beauty + Modern SaaS · Pink / White · Mobile-first 390px · Example mockup</p>
+<div class="note"><b>Example only — not implemented.</b> Names, prices and counts are sample data. Only real GLOVERA features are shown: storefront, cart, COD / KBZPay / WavePay with slip, stock, expiry alerts, promo &amp; loyalty, rule-based assistant, Telegram notifications, platform admin. No ratings, discounts, shipping fees or delivery promises — GLOVERA does not have those yet. Design follows your UI/UX knowledge base: one clear action per screen, familiar patterns, tap targets ≥44px, scannable hierarchy.</div>
+<div class="grid" id="grid"></div>
+<script>
+const S=(t)=>`<div class="status"><span>9:41</span><span>▂▄▆ ⌁ ▰</span></div>`;
+const logo=`<div class="logo"><svg class="lotus"><use href="#lotus"/></svg>GLOVERA</div>`;
+const nav=(a,items)=>`<div class="nav">${items.map(([i,l])=>`<div class="${l===a?'on':''}"><b>${i}</b>${l}</div>`).join('')}</div>`;
+const shopNav=a=>nav(a,[['⌂','Home'],['▦','Categories'],['🛒','Cart'],['◉','Profile']]);
+const ownerNav=a=>nav(a,[['⌂','Home'],['▤','Orders'],['▦','Products'],['✦','AI'],['···','More']]);
+const screens=[
+["1 · Customer Storefront","Shop page customers see — no login needed",`
+ ${S()}<div class="body">
+ <div class="row">${logo}<div class="row"><span class="icon">♡</span><span class="icon">🛒<span class="badge">2</span></span></div></div>
+ <div class="search">⌕&nbsp; Search products…</div>
+ <div class="hero"><div><h2>Glow More<br>Be More You</h2><p>Premium beauty,<br>from Moon shop.</p><button class="btn sm">Shop Now →</button></div><div class="face"></div></div>
+ <div class="cats">${[['🧴','Skincare'],['💄','Makeup'],['✿','Fragrance'],['♡','Hair Care']].map(c=>`<div class="cat"><i>${c[0]}</i>${c[1]}</div>`).join('')}</div>
+ <div class="row"><span class="sec">Popular Products</span><span class="link">See All →</span></div>
+ <div class="cards">
+  <div class="card"><div class="prod p1">🧴</div><h4>Glow Serum (30ml)</h4><p class="muted">Serum · In stock 24</p><p class="price">99,000 Ks</p></div>
+  <div class="card"><div class="prod p2">🫙</div><h4>Beauty Cream (50g)</h4><p class="muted">Moisturizer · In stock 10</p><p class="price">89,000 Ks</p></div>
+ </div>
+ <p class="muted">✓ Cash on delivery (COD) available · 99 products</p>
+ </div>${shopNav('Home')}`],
+["2 · Product Details","Real stock and expiry — no fake ratings or discounts",`
+ ${S()}<div class="body">
+ <div class="row"><span class="icon">←</span><div class="row"><span class="icon">♡</span><span class="icon">↗</span></div></div>
+ <div class="bigimg">🧴</div><div class="dots"><b>●</b> ○ ○</div>
+ <h2 class="title">Glow Serum</h2>
+ <p class="muted">Serum · 30ml · For dry and combination skin</p>
+ <div class="row"><span class="price" style="font-size:24px">99,000 Ks</span><span class="chip">In stock · 24</span></div>
+ <p class="muted">Achieve radiant, youthful skin. Key ingredients and how-to-use are shown from the shop's product data. Patch test first.</p>
+ <div class="row"><span class="qty">−&nbsp; 1 &nbsp;+</span><span class="chip pink">Expiry checked ✓</span></div>
+ <button class="btn">🛒&nbsp; Add to Cart</button>
+ <button class="btn ghost">Buy Now</button>
+ </div>`],
+["3 · Cart & Checkout","Full payment only · COD free · slip for transfers",`
+ ${S()}<div class="body">
+ <div class="row"><span class="icon">←</span><h2 class="title" style="font-size:22px">Your Cart</h2><span class="icon">🗑</span></div>
+ <div class="item"><div class="prod p1">🧴</div><div style="flex:1"><h4>Glow Serum (30ml)</h4><p class="price">99,000 Ks</p></div><span class="qty">− 1 +</span></div>
+ <div class="item"><div class="prod p2">🫙</div><div style="flex:1"><h4>Beauty Cream (50g)</h4><p class="price">89,000 Ks</p></div><span class="qty">− 1 +</span></div>
+ <div><div class="kv"><span>Subtotal</span><span>188,000 Ks</span></div>
+ <div class="kv"><span>Promo / loyalty points</span><span class="link">Add code</span></div>
+ <div class="kv total"><span>Total to pay in full</span><span>188,000 Ks</span></div></div>
+ <span class="sec">Payment method</span>
+ <div class="pay sel"><span class="radio"></span><div><b>Cash on Delivery</b> <span class="chip">FREE</span><p class="muted">Pay when your order arrives</p></div></div>
+ <div class="pay"><span class="radio"></span><div><b>KBZPay / WavePay</b><p class="muted">Transfer, then upload your slip</p></div></div>
+ <button class="btn">Place Order →</button>
+ </div>`],
+["4 · Order Success","Pending verification for transfers — no delivery promise",`
+ ${S()}<div class="body">
+ <div class="check">✓</div>
+ <h2 class="title center">Order Placed<br>Successfully!</h2>
+ <p class="muted center">Your order <b>#ORD-20270101-001</b><br>has been received by Moon shop.</p>
+ <div class="info"><span class="muted">Payment</span><br><b>Cash on Delivery · 188,000 Ks</b><br><span class="muted">Please prepare the full amount.<br>The shop will confirm your order.</span></div>
+ <button class="btn">View Order Details</button>
+ <p class="center link" style="padding:8px">Continue Shopping</p>
+ <div class="center" style="font-size:74px;margin-top:8px">🛍️</div>
+ </div>`],
+["5 · Shop Owner Dashboard","Real sales, orders and low-stock from the shop",`
+ ${S()}<div class="body">
+ <div class="row">${logo}<div class="row"><span class="icon">🔔<span class="badge">3</span></span><span class="icon" style="background:#ffe3ee;font-weight:800">M</span></div></div>
+ <p class="muted">Good morning, Shop Owner 👋</p><h2 class="title">Dashboard</h2>
+ <div class="kpis">
+  <div class="kpi"><small>Total Sales</small><b>1.25M Ks</b><span class="up">↑ +12.5%</span></div>
+  <div class="kpi"><small>Orders</small><b>128</b><span class="up">↑ +8.2%</span></div>
+ </div>
+ <div class="alert">⚠ <b>2 slips waiting</b> for payment verification · 1 product expires within 30 days</div>
+ <div class="panel"><div class="row"><span class="sec">Sales Overview</span><span class="tabs"><span class="tab on">7D</span><span class="tab">30D</span></span></div>
+ <svg viewBox="0 0 320 90" style="width:100%;margin-top:10px"><polyline points="0,70 45,55 90,62 135,38 180,46 225,24 270,32 320,12" fill="none" stroke="#e91e7a" stroke-width="3" stroke-linecap="round"/><polygon points="0,70 45,55 90,62 135,38 180,46 225,24 270,32 320,12 320,90 0,90" fill="#ffe3ee"/></svg>
+ <div class="row muted"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div></div>
+ <div class="row"><span class="sec">Recent Orders</span><span class="link">See All →</span></div>
+ <div class="order"><div><b>#ORD-001</b><p class="muted">Today · 10:24 AM</p></div><div style="text-align:right"><span class="chip warn">Pending</span><p class="price">99,000 Ks</p></div></div>
+ </div>${ownerNav('Home')}`],
+["6 · Order Management","Verify slips, collect COD, copy order ID",`
+ ${S()}<div class="body">
+ <div class="row"><h2 class="title">Orders</h2><span class="icon">⌕</span></div>
+ <div class="search">⌕&nbsp; Order number / customer / phone</div>
+ <div class="tabs"><span class="tab on">All · 128</span><span class="tab">To verify · 2</span><span class="tab">Delivering</span><span class="tab">Completed</span></div>
+ ${[['#ORD-001','Jan 1, 2027 · 10:24 AM','Pending','warn','99,000 Ks'],['#ORD-002','Jan 1, 2027 · 09:15 AM','Delivering','blue','159,000 Ks'],['#ORD-003','Dec 31, 2026 · 06:20 PM','Completed','','89,000 Ks'],['#ORD-004','Dec 31, 2026 · 04:30 PM','Completed','','129,000 Ks']]
+ .map(o=>`<div class="order"><div><b>${o[0]}</b> <span class="muted">⧉ copy</span><p class="muted">${o[1]}</p></div><div style="text-align:right"><span class="chip ${o[3]}">${o[2]}</span><p class="price">${o[4]}</p></div></div>`).join('')}
+ <div class="alert">💬 New orders also arrive on <b>Telegram</b> — @glovera_app_bot</div>
+ </div>${ownerNav('Orders')}`],
+["7 · AI Sales Assistant","Rule-based, grounded in shop products only",`
+ ${S()}<div class="body">
+ <div class="row"><span class="icon">←</span><h2 class="title" style="font-size:21px">✦ AI Sales Assistant</h2><span></span></div>
+ <div class="bubble ai">Hello! 👋<br>How can I help you today?<br>• Answer product questions<br>• Recommend by skin type &amp; budget<br>• Connect you to the shop owner</div>
+ <div class="bubble me">What's good for dry skin under 50,000 Ks?</div>
+ <div class="bubble ai">From this shop's products, this matches your skin type and budget:</div>
+ <div class="item"><div class="prod p3">🧴</div><div style="flex:1"><h4>Hydra Moisturizer</h4><p class="muted">In stock · 14</p><p class="price">35,000 Ks</p></div><button class="btn sm">View</button></div>
+ <p class="muted center">Answers use shop data only · “Talk to a person” for handoff</p>
+ <div style="flex:1"></div>
+ <div class="row"><div class="input">Type a message…</div><span class="send">➤</span></div>
+ </div>`],
+["8 · Platform Admin","Shops, subscriptions and catalog oversight",`
+ ${S()}<div class="body">
+ <div class="row"><span class="sec">👑 Platform Admin</span><span class="icon" style="background:#ffe3ee;font-weight:800">B</span></div>
+ <div class="purple"><small>Total Shops</small><b>248</b><span>↑ +12.5% this month</span></div>
+ <div class="kpi"><small>Active Subscriptions</small><b>198</b><span class="up">↑ +8.1%</span><p class="muted">Trial · Basic 15,000 · Pro 30,000 Ks/mo</p></div>
+ <div class="panel"><div class="row"><span class="sec">Platform Analytics</span><span class="link">See All →</span></div>
+ <div class="bars">${[35,50,42,65,55,78,70,95,84,100].map(h=>`<i style="height:${h}%"></i>`).join('')}</div></div>
+ <div class="order"><div><b>Moon</b><p class="muted">99 products · Pro plan</p></div><span class="chip">Active</span></div>
+ <div class="order"><div><b>Central Catalog</b><p class="muted">100 products · 29 brands</p></div><span class="link">Manage →</span></div>
+ </div>${nav('Dashboard',[['▦','Dashboard'],['⌂','Shops'],['◉','Users'],['⚙','Settings']])}`],
+];
+document.getElementById('grid').innerHTML=screens.map(s=>`<figure><div class="phone">${s[2]}</div><figcaption class="cap">${s[0]}<small>${s[1]}</small></figcaption></figure>`).join('');
+</script></body></html>
