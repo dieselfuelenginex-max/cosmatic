@@ -33,7 +33,8 @@ Backup: `~/workspace/backups/cosmatic-ui-2027-01-01-pre-mobile-redesign/` (58 fi
   nav order/AI placement, tokens/safe-area/dark/MM, reusable primitives,
   no fixed wide containers) + existing responsive/myanmar/payment tests.
 - Build: `vite build` pass.
-- Backend: see final summary (run before deploy).
+- Backend: 342/342 (28 files). Push commit cd400ff; prod+staging deploy live;
+  glovera.app, /s/shwe, api health, staging /s/pilot-a all 200.
 
 ## Not tested / limitations
 - No browser visual screenshots at 360/375/390/414/430/768/1024/1280 in this
