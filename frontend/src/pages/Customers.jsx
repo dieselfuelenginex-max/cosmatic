@@ -13,11 +13,11 @@ import { asList, pick } from '../lib/shape.js';
 
 function SectionHeading({ icon, children }) {
   return (
-    <h2 className={`mb-4 flex items-center gap-2.5 ${sectionTitleCls}`}>
-      <span className="icon-circle h-10 w-10 ring-4 ring-primary-soft/60">
+    <h2 className={`mb-4 flex min-w-0 items-center gap-2.5 ${sectionTitleCls}`}>
+      <span className="icon-circle h-10 w-10 shrink-0 ring-4 ring-primary-soft/60">
         {icon}
       </span>
-      {children}
+      <span className="min-w-0 break-words">{children}</span>
     </h2>
   );
 }
@@ -62,8 +62,8 @@ function CustomerAddresses({ shopId, customer, readOnly }) {
       <ul className="divide-y divide-line text-sm">
         {addresses.map((a) => (
           <li key={a.id} className="flex flex-wrap items-center gap-3 py-2.5">
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium text-ink">
+            <span className="min-w-0 flex-1 basis-44">
+              <span className="block break-words font-medium text-ink">
                 {pick(a, 'label') || pick(a, 'recipientName', 'recipient_name', 'name') || t('လိပ်စာ')}
                 {(a.isDefault ?? a.is_default) && (
                   <span className={`${chipCls} ml-2 bg-success-soft text-success`}>
@@ -71,7 +71,7 @@ function CustomerAddresses({ shopId, customer, readOnly }) {
                   </span>
                 )}
               </span>
-              <span className="block truncate text-muted">
+              <span className="block break-words text-muted">
                 {[addressText(a), a.phone].filter(Boolean).join(' · ') || '—'}
               </span>
             </span>
@@ -156,16 +156,16 @@ function CustomerAddresses({ shopId, customer, readOnly }) {
             <input className={inputCls} maxLength={20} value={form.postalCode} disabled={readOnly} onChange={set('postalCode')} />
           </Field>
         </div>
-        <label className="flex min-h-12 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-semibold text-ink shadow-soft">
-          <input type="checkbox" checked={form.isDefault} disabled={readOnly} onChange={set('isDefault')} />
+        <label className="flex min-h-12 items-center gap-2 break-words rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-soft">
+          <input type="checkbox" className="h-5 w-5 shrink-0" checked={form.isDefault} disabled={readOnly} onChange={set('isDefault')} />
           {t('ပုံသေ လိပ်စာ အဖြစ် သတ်မှတ်မယ်')}
         </label>
-        <div className="flex flex-wrap gap-2">
-          <button className={btnCls} disabled={busy || readOnly}>
+        <div className="flex flex-col gap-2 min-[480px]:flex-row min-[480px]:flex-wrap">
+          <button className={`${btnCls} w-full min-[480px]:w-auto`} disabled={busy || readOnly}>
             {editingId ? t('သိမ်းမယ်') : t('လိပ်စာ ထည့်မယ်')}
           </button>
           {editingId && (
-            <button type="button" className={btnGhostCls} disabled={busy}
+            <button type="button" className={`${btnGhostCls} w-full min-[480px]:w-auto`} disabled={busy}
               onClick={() => { setEditingId(null); setForm(EMPTY_ADDRESS); }}>
               {t('မပြင်တော့ပါ')}
             </button>
@@ -212,7 +212,7 @@ export default function Customers() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <PageHeader
         title={t('ဝယ်သူများ')}
         subtitle={data
@@ -295,7 +295,7 @@ export default function Customers() {
                 </div>
                 <div className="pb-3 pl-[59px]">
                   <button
-                    className={`${btnGhostCls} min-h-11 gap-2 text-sm`}
+                    className={`${btnGhostCls} min-h-11 w-full gap-2 text-sm sm:w-auto`}
                     aria-expanded={openCustomerId === c.id}
                     onClick={() => setOpenCustomerId(openCustomerId === c.id ? null : c.id)}
                   >
@@ -303,10 +303,12 @@ export default function Customers() {
                     {t('လိပ်စာများ')}
                     <IconChevronRight className={`h-4 w-4 transition-transform ${openCustomerId === c.id ? 'rotate-90' : ''}`} />
                   </button>
-                  {openCustomerId === c.id && (
-                    <CustomerAddresses shopId={shopId} customer={c} readOnly={readOnly} />
-                  )}
                 </div>
+                {openCustomerId === c.id && (
+                  <div className="pb-3 sm:pl-[59px]">
+                    <CustomerAddresses shopId={shopId} customer={c} readOnly={readOnly} />
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -317,7 +319,7 @@ export default function Customers() {
           <span className="icon-circle h-11 w-11 ring-4 ring-primary-soft/60">
             <IconUsers className="h-5 w-5" />
           </span>
-          <p className="min-w-0 flex-1 text-[13px] leading-[1.5] text-ink">
+          <p className="min-w-0 flex-1 break-words text-[13px] leading-[1.5] text-ink">
             <b>{phoneCount} / {customers.length}</b>{' '}
             {t('ဝယ်သူမှာ ဖုန်းနံပါတ် ရှိတယ် — ဖုန်းနံပါတ်က ဝယ်သူကို မှတ်မိစေတဲ့ အဓိက အချက်ပါ။')}
           </p>
@@ -355,7 +357,7 @@ export default function Customers() {
           <Field label={t('မှတ်ချက်')}>
             <input className={inputCls} maxLength={2000} value={form.notes} disabled={readOnly} onChange={set('notes')} />
           </Field>
-          <button className={`${btnCls} gap-2`} disabled={busy || readOnly}>
+          <button className={`${btnCls} w-full gap-2 sm:w-auto`} disabled={busy || readOnly}>
             <IconPlus className="h-4 w-4" />
             {t('ထည့်မယ်')}
           </button>

@@ -20,14 +20,16 @@ import {
 /* Mockup v3 (docs/design/hifi-mockup-v3.html) shared pieces.
    Mobile <768: wordmark + bell, profile pill, 5-tab bottom nav.
    Tablet 768-1023: 76px rail. Desktop >=1024: 248px sidebar. */
+/* Mobile-first nav (2027-01-01 redesign): Home/Orders/Products/
+   Finance/More. AI Assistant lives in More + dashboard quick action. */
 const NAV = [
   ['', 'ပင်မ', IconHome],
-  ['products', 'ပစ္စည်း', IconBox],
   ['orders', 'အော်ဒါ', IconBag],
-  ['assistant', 'AI အကူ', IconSparkles],
+  ['products', 'ပစ္စည်း', IconBox],
+  ['finance', 'ငွေစာရင်း', IconChart],
   ['more', 'နောက်ထပ်', IconMore],
 ];
-const MORE_PATHS = ['more', 'inventory', 'customers', 'finance', 'subscription', 'storefront-settings', 'members', 'promotions'];
+const MORE_PATHS = ['more', 'inventory', 'customers', 'assistant', 'subscription', 'storefront-settings', 'members', 'promotions'];
 const SIDE_GROUPS = [
   ['နေ့စဉ်အလုပ်', [
     ['', 'ပင်မ', IconHome], ['orders', 'အော်ဒါ', IconBag],
@@ -315,7 +317,7 @@ export default function ShopLayout() {
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1 px-5 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-3.5 md:px-[30px] md:pb-10 md:pt-[26px] lg:px-[38px] lg:pb-[38px] lg:pt-[30px]">
+      <div className="min-w-0 flex-1 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3.5 min-[414px]:px-5 md:px-[30px] md:pb-10 md:pt-[26px] lg:px-[38px] lg:pb-[38px] lg:pt-[30px]">
         <header className="mb-5 flex flex-col gap-5">
           <div className="flex min-h-12 items-center justify-between gap-3">
             <Link to="/shops" className="md:hidden" aria-label={t('ဆိုင်များ')}>
@@ -580,6 +582,7 @@ export function MorePage() {
       [`/shops/${shopId}/inventory`, 'လက်ကျန်', 'ပစ္စည်း လက်ကျန် နဲ့ အဝင်/အထွက်', IconLayers, null],
       [`/shops/${shopId}/customers`, 'ဝယ်သူများ', 'ဝယ်သူ စာရင်း ကြည့်ရန် / ထည့်ရန်', IconUsers, null],
       [`/shops/${shopId}/finance`, 'ငွေစာရင်း', 'ဝင်ငွေ / ထွက်ငွေ မှတ်တမ်း', IconChart, null],
+      [`/shops/${shopId}/assistant`, 'AI အကူ', 'ပစ္စည်း အကြံပေးချက် နဲ့ ဝယ်သူ မေးခွန်းများ', IconSparkles, null],
       [`/shops/${shopId}/promotions`, 'Promotion နဲ့ Loyalty', 'Promo code၊ loyalty မှတ်၊ သက်တမ်းသတိပေးချက်', IconSparkles, null],
     ]],
     ['ဆိုင် နဲ့ အကောင့်', [
@@ -804,7 +807,7 @@ export function Dashboard() {
     [`/shops/${shopId}/products`, 'ပစ္စည်း ထည့်မယ်', IconPlus],
     [`/shops/${shopId}/orders`, 'Order အသစ်', IconBag],
     [`/shops/${shopId}/inventory`, 'ပြန်ဖြည့်မယ်', IconLayers],
-    [`/shops/${shopId}/finance`, 'အစီရင်ခံစာ', IconChart],
+    [`/shops/${shopId}/assistant`, 'AI အကူ', IconSparkles],
   ];
 
   return (

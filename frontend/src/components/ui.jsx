@@ -352,3 +352,63 @@ export class ErrorBoundary extends Component {
     );
   }
 }
+
+/* Mobile-first redesign 2027-01-01: reusable primitives so pages
+   stop duplicating badge/search/confirm markup. */
+const BADGE_TONES = {
+  success: 'bg-success-soft text-success', warning: 'bg-warning-soft text-warning',
+  danger: 'bg-danger-soft text-danger', info: 'bg-info-soft text-info',
+  neutral: 'bg-surface-2 text-muted', brand: 'bg-primary-soft text-primary',
+};
+export function StatusBadge({ tone = 'neutral', children }) {
+  return (
+    <span className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold leading-[1.35] ${BADGE_TONES[tone] || BADGE_TONES.neutral}`}>
+      <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+      <span className="truncate">{children}</span>
+    </span>
+  );
+}
+export function SearchInput({ value, onChange, placeholder, label }) {
+  return (
+    <label className="relative block min-w-0">
+      <span className="sr-only">{label || placeholder}</span>
+      <svg aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-faint" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      <input type="search" value={value} onChange={onChange} placeholder={placeholder}
+        className={`${inputCls} pl-11`} />
+    </label>
+  );
+}
+export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, danger = false, busy = false, onConfirm, onCancel }) {
+  const { t } = useI18n();
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') onCancel?.(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, onCancel]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={onCancel}>
+      <div role="alertdialog" aria-modal="true" aria-label={title}
+        className="w-full max-w-md rounded-[24px] bg-surface p-5 shadow-soft" onClick={(e) => e.stopPropagation()}>
+        <h3 className="text-base font-extrabold text-ink">{title}</h3>
+        {body && <p className="mt-2 text-sm leading-relaxed text-muted">{body}</p>}
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <button type="button" onClick={onCancel} disabled={busy} className={btnGhostCls}>
+            {cancelLabel || t('မလုပ်တော့ဘူး')}
+          </button>
+          <button type="button" onClick={onConfirm} disabled={busy}
+            className={danger
+              ? 'inline-flex h-11 min-h-11 items-center justify-center rounded-full bg-danger px-4 text-sm font-bold text-white disabled:opacity-40'
+              : btnCls}>
+            {confirmLabel || t('အတည်ပြုမယ်')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+export const MetricCard = KpiCard;
+export const LoadingState = Loading;
+export const EmptyState = Empty;
+export const ErrorState = ErrorBox;

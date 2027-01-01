@@ -34,6 +34,12 @@
   --color-danger: #a02c1d;
   --color-danger-soft: #fbe7e2;
   --color-pending-soft: #ffe9f1;
+  --color-info: #175cd3;
+  --color-info-soft: #e6effc;
+  --color-secondary: #8e1245;
+  --spacing-page: 1rem;
+  --breakpoint-xs: 22.5rem;   /* 360px */
+  --breakpoint-sm2: 26.875rem; /* 430px */
   --text-eyebrow: 0.6875rem;
   --text-meta: 0.8125rem;
   --radius-card: 1.5rem;           /* 24px = rounded-3xl premium cards */
@@ -65,6 +71,9 @@
   --color-danger: #f0a294;
   --color-danger-soft: #3d2420;
   --color-pending-soft: #3a2233;
+  --color-info: #9ec5ff;
+  --color-info-soft: #22314d;
+  --color-secondary: #ff9ec2;
   --color-faint: #c08ca0;
   --color-surface-2: #351c29;
   --color-line-strong: #5a3247;
@@ -224,3 +233,18 @@ input, select, textarea { min-width: 0; max-width: 100%; }
    intentional nowrap/scroll tabs (specificity beat Tailwind). */
 :root[lang="my"] .whitespace-nowrap { white-space: nowrap; overflow-wrap: normal; }
 :root[lang="my"] .shrink-0 { flex-shrink: 0; }
+
+/* Mobile-first redesign 2027-01-01: safe-area + motion + targets */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --tap-min: 44px;
+}
+body { padding-left: var(--safe-left); padding-right: var(--safe-right); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+/* Tables never force page scroll: contain in their own scroller. */
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }

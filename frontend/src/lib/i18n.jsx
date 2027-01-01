@@ -33,6 +33,8 @@ export const EN = {
   // Nav / layout
   'ပင်မ': 'Overview', 'ပစ္စည်း': 'Products', 'အော်ဒါ': 'Orders',
   'AI အကူ': 'AI Assistant', 'နောက်ထပ်': 'More', 'ဝယ်သူ': 'Customers',
+  'ပစ္စည်း အကြံပေးချက် နဲ့ ဝယ်သူ မေးခွန်းများ': 'Product advice and customer questions',
+  'မလုပ်တော့ဘူး': 'Cancel',
   'ငွေစာရင်း': 'Finance', 'ဆိုင် setting': 'Shop settings',
   'ထွက်': 'Sign out', 'ဆိုင်များ': 'Shops', 'ဆိုင်ပြောင်းမယ်': 'Switch shop',
   'အမှောင် theme': 'Dark theme', 'အလင်း theme': 'Light theme',

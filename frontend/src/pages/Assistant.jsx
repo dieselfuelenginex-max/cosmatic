@@ -51,7 +51,7 @@ function OfflineBanner() {
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-warning-soft text-warning">
         <IconAlert className="h-5 w-5" />
       </span>
-      <p className="min-w-0 text-sm leading-relaxed text-ink">
+      <p className="min-w-0 break-words text-sm leading-relaxed text-ink">
         <b className="font-extrabold">{t('အင်တာနက် ပြတ်နေပါတယ်')}</b>
         {' — '}{t('ပြန်ချိတ်မိရင် ဆက်လုပ်နိုင်ပါတယ်')}
       </p>
@@ -66,7 +66,7 @@ function Toast({ text }) {
       <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-white text-[#b30f57]">
         <IconCheck className="h-3.5 w-3.5" />
       </span>
-      {text}
+      <span className="min-w-0 break-words">{text}</span>
     </p>
   );
 }
@@ -96,7 +96,7 @@ function AiSettings({ shopId, readOnly }) {
 
   return (
     <section className={cardCls}>
-      <h3 className={`mb-3 flex flex-wrap items-center gap-2.5 ${sectionTitleCls}`}>
+      <h3 className={`mb-3 flex min-w-0 flex-wrap items-center gap-2.5 break-words ${sectionTitleCls}`}>
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(140deg,#ec2c7d,#8e1245)] text-white shadow-[0_10px_22px_rgba(216,17,95,0.30)]">
           <IconSparkles className="h-5 w-5" />
         </span>
@@ -126,14 +126,14 @@ function AiSettings({ shopId, readOnly }) {
       {data && providerConfigured && (
         <dl className="divide-y divide-line text-sm">
           <div className="flex min-h-[52px] items-center justify-between gap-4 py-3">
-            <dt className="text-muted">Provider</dt>
-            <dd className="text-right font-bold tabular-nums text-ink">
+            <dt className="shrink-0 text-muted">Provider</dt>
+            <dd className="min-w-0 break-words text-right font-bold tabular-nums text-ink">
               {provider}{pick(settings, 'model') ? ` · ${pick(settings, 'model')}` : ''}
             </dd>
           </div>
           <div className="flex min-h-[52px] items-center justify-between gap-4 py-3">
             <dt className="text-muted">{t('ဒီလ အသုံးပြုမှု')}</dt>
-            <dd className="text-right font-bold tabular-nums text-ink">
+            <dd className="min-w-0 break-words text-right font-bold tabular-nums text-ink">
               {used != null ? `${used}${limit != null ? ` / ${limit}` : ''}` : '—'}
             </dd>
           </div>
@@ -212,11 +212,11 @@ export default function Assistant() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <OfflineBanner />
       <PageHeader
         title={(
-          <span className="inline-flex items-center gap-3">
+          <span className="inline-flex max-w-full min-w-0 items-center gap-3 break-words">
             <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(140deg,#ec2c7d,#8e1245)] text-white shadow-[0_12px_26px_rgba(216,17,95,0.32)]">
               <IconSparkles className="h-5 w-5" />
             </span>
@@ -232,17 +232,17 @@ export default function Assistant() {
         <div className="mt-3 flex flex-wrap gap-2">
           {QUICK_PROMPTS.map((q) => (
             <button key={q} type="button" disabled={busy}
-              className="flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface-2 px-4 py-2.5 text-left text-meta font-semibold text-ink shadow-sm transition hover:border-line-strong hover:bg-primary-soft hover:text-primary disabled:opacity-60"
+              className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-line bg-surface-2 px-4 py-2.5 text-left text-meta font-semibold text-ink shadow-sm transition hover:border-line-strong hover:bg-primary-soft hover:text-primary disabled:opacity-60"
               onClick={() => send(q)}>
               <IconSparkles className="h-4 w-4 shrink-0 text-brand" />
-              <span>{t(q)}</span>
+              <span className="min-w-0 break-words">{t(q)}</span>
               <IconChevronRight className="h-4 w-4 shrink-0 text-faint" />
             </button>
           ))}
         </div>
       </section>
 
-      <section className="space-y-3.5 rounded-[24px] border border-line bg-[linear-gradient(180deg,var(--color-surface-2),var(--color-surface))] p-4 shadow-[0_14px_36px_rgba(190,40,100,0.11)] sm:p-5">
+      <section className="min-w-0 space-y-3.5 rounded-[24px] border border-line bg-[linear-gradient(180deg,var(--color-surface-2),var(--color-surface))] p-4 shadow-[0_14px_36px_rgba(190,40,100,0.11)] sm:p-5">
         <h3 className={`flex items-center gap-2.5 ${sectionTitleCls}`}>
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(140deg,#ec2c7d,#8e1245)] text-white shadow-[0_10px_22px_rgba(216,17,95,0.30)]">
             <IconSparkles className="h-5 w-5" />
@@ -258,11 +258,11 @@ export default function Assistant() {
                 <IconSparkles className="h-4 w-4" />
               </span>
             )}
-            <div className={`max-w-[86%] px-4 py-3.5 text-sm leading-relaxed sm:max-w-[76%] ${
+            <div className={`min-w-0 max-w-[86%] break-words px-4 py-3.5 text-sm leading-relaxed sm:max-w-[76%] ${
               m.role === 'user'
                 ? 'rounded-[22px] rounded-br-md bg-[linear-gradient(135deg,#ec2c7d,#d8115f)] text-white shadow-[0_12px_26px_rgba(216,17,95,0.30)]'
                 : 'rounded-[22px] rounded-bl-md border border-line bg-surface text-ink shadow-[0_8px_22px_rgba(190,40,100,0.08)]'}`}>
-              <p className="whitespace-pre-line leading-relaxed">{displayContent(m, i)}</p>
+              <p className="whitespace-pre-line break-words leading-relaxed">{displayContent(m, i)}</p>
               {m.products?.length > 0 && (
                 <div className="mt-3 space-y-2">
                   {m.products.map((p) => (
@@ -276,8 +276,8 @@ export default function Assistant() {
                           <IconSparkles className="h-6 w-6" />
                         </span>
                       )}
-                      <div className="min-w-0">
-                        <p className="font-semibold leading-relaxed text-ink">{p.name}</p>
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words font-semibold leading-relaxed text-ink">{p.name}</p>
                         <p className="mt-1 flex flex-wrap items-center gap-2">
                           <span className="text-[15px] font-extrabold tabular-nums text-primary">
                             {formatMinor(p.priceMinor, shop.currency_code)}
@@ -295,17 +295,17 @@ export default function Assistant() {
           </div>
         ))}
         {busy && (
-          <p role="status" className="flex w-fit items-center gap-2.5 rounded-[20px] rounded-bl-md border border-line bg-surface px-4 py-3 text-sm text-muted shadow-sm">
+          <p role="status" className="flex w-fit max-w-full items-center gap-2.5 break-words rounded-[20px] rounded-bl-md border border-line bg-surface px-4 py-3 text-sm text-muted shadow-sm">
             <span aria-hidden="true" className="h-[18px] w-[18px] shrink-0 rounded-full border-[2.5px] border-line border-t-brand motion-safe:animate-spin" />
             {t('ရှာနေပါတယ်…')}
           </p>
         )}
         <SubmitFeedback error={error} />
-        <div ref={bottomRef} />
+        <div ref={bottomRef} className="scroll-mb-[calc(11rem+env(safe-area-inset-bottom))] md:scroll-mb-28" />
       </section>
 
       <form
-        className="flex items-center gap-2 rounded-full border border-line bg-surface p-1.5 shadow-[0_14px_34px_rgba(190,40,100,0.14)] transition focus-within:border-line-strong"
+        className="sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-10 flex items-center gap-2 rounded-full border border-line bg-surface p-1.5 shadow-[0_14px_34px_rgba(190,40,100,0.14)] transition focus-within:border-line-strong md:bottom-4"
         onSubmit={(e) => { e.preventDefault(); send(input); }}
       >
         <span aria-hidden="true" className="ml-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-brand">

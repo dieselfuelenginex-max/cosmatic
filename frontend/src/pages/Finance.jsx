@@ -17,11 +17,11 @@ import { asList, pick, pickMinor } from '../lib/shape.js';
 
 function SectionHeading({ icon, children }) {
   return (
-    <h2 className={`mb-4 flex items-center gap-2.5 ${sectionTitleCls}`}>
-      <span className="icon-circle h-10 w-10 ring-4 ring-primary-soft/60">
+    <h2 className={`mb-4 flex min-w-0 items-center gap-2.5 ${sectionTitleCls}`}>
+      <span className="icon-circle h-10 w-10 shrink-0 ring-4 ring-primary-soft/60">
         {icon}
       </span>
-      {children}
+      <span className="min-w-0 break-words">{children}</span>
     </h2>
   );
 }
@@ -135,7 +135,7 @@ function FinanceReport({ shopId, currency }) {
                         {income ? t('ဝင်ငွေ') : row.direction === 'expense' ? t('ထွက်ငွေ') : ''}
                       </span>
                     </span>
-                    <span className={`shrink-0 whitespace-nowrap text-sm font-extrabold tabular-nums ${
+                    <span className={`shrink-0 whitespace-nowrap text-right text-sm font-extrabold tabular-nums ${
                       income ? 'text-success' : 'text-danger'}`}>
                       {total != null
                         ? `${income ? '+' : '−'}${formatMinor(Math.abs(total), currency)}`
@@ -158,18 +158,22 @@ function FinanceReport({ shopId, currency }) {
           {t('ငွေစာရင်း အစီရင်ခံစာ')}
         </SectionHeading>
         <form
-          className="flex flex-wrap items-end gap-2"
+          className="grid grid-cols-1 items-end gap-3 min-[480px]:grid-cols-[1fr_1fr_auto]"
           onSubmit={(e) => { e.preventDefault(); setPreset(''); setApplied(range); }}
         >
-          <Field label={t('စတင်ရက်')}>
-            <input className={inputCls} type="date" required value={range.from}
-              onChange={(e) => setRange({ ...range, from: e.target.value })} />
-          </Field>
-          <Field label={t('ပြီးဆုံးရက်')}>
-            <input className={inputCls} type="date" required value={range.to}
-              onChange={(e) => setRange({ ...range, to: e.target.value })} />
-          </Field>
-          <button className={btnGhostCls}>{t('ကြည့်မယ်')}</button>
+          <div className="min-w-0">
+            <Field label={t('စတင်ရက်')}>
+              <input className={inputCls} type="date" required value={range.from}
+                onChange={(e) => setRange({ ...range, from: e.target.value })} />
+            </Field>
+          </div>
+          <div className="min-w-0">
+            <Field label={t('ပြီးဆုံးရက်')}>
+              <input className={inputCls} type="date" required value={range.to}
+                onChange={(e) => setRange({ ...range, to: e.target.value })} />
+            </Field>
+          </div>
+          <button className={`${btnGhostCls} w-full min-[480px]:w-auto`}>{t('ကြည့်မယ်')}</button>
         </form>
         <p className="mt-3 text-xs leading-[1.6] text-muted">
           {t('ကိုယ်တိုင် မှတ်ထားတဲ့ ဝင်ငွေ/ထွက်ငွေသာ ဖြစ်ပြီး အော်ဒါ ငွေပေးချေမှုနဲ့ မရောပါ။')}
@@ -197,21 +201,21 @@ function WeeklyIncome({ transactions, currency }) {
   return (
     <section className="premium-card p-5">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-[15px] font-extrabold text-ink">{t('အပတ်အလိုက် ဝင်ငွေ')}</h3>
-        <span className={`${chipCls} bg-success-soft text-success`}>
+        <h3 className="min-w-0 break-words text-[15px] font-extrabold text-ink">{t('အပတ်အလိုက် ဝင်ငွေ')}</h3>
+        <span className={`${chipCls} shrink-0 bg-success-soft text-success`}>
           {t('အကောင်းဆုံး')}: W{best + 1}
         </span>
       </div>
       <div className="mt-4 grid grid-cols-4 items-end gap-3" role="img"
         aria-label={weeks.map((w, i) => `W${i + 1} ${formatMinor(w, currency)}`).join(', ')}>
         {weeks.map((amount, i) => (
-          <div key={i} className="flex flex-col items-center gap-2">
+          <div key={i} className="flex min-w-0 flex-col items-center gap-2">
             <div className="flex h-24 w-full items-end">
               <i aria-hidden="true"
                 className={`block w-full rounded-t-full ${i === best ? 'bg-gradient-to-t from-primary to-[#ec2c7d] shadow-pink' : shades[i]}`}
                 style={{ height: `${Math.max(4, Math.round((amount / max) * 100))}%` }} />
             </div>
-            <span className="text-center text-[10.5px] leading-[1.4] text-faint">
+            <span className="max-w-full break-words text-center text-[10.5px] leading-[1.4] text-faint">
               W{i + 1} · {formatMinor(amount, currency).replace(` ${currency}`, '')}
             </span>
           </div>
@@ -243,17 +247,17 @@ export default function Finance() {
   const categoryName = (id) => (data?.categories || []).find((c) => c.id === id)?.name;
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <PageHeader title={t('ငွေစာရင်း')} subtitle={monthLabel} />
       <FinanceReport shopId={shopId} currency={cur} />
       {data && <WeeklyIncome transactions={data.transactions} currency={cur} />}
       <div className="flex items-center justify-between gap-3">
-        <h3 className="flex items-center gap-2.5 text-[17px] font-extrabold tracking-tight text-ink">
-          <span className="icon-circle h-10 w-10 ring-4 ring-primary-soft/60"><IconReceipt className="h-[18px] w-[18px]" /></span>
-          {t('မကြာသေးမီ လှုပ်ရှားမှု')}
+        <h3 className="flex min-w-0 items-center gap-2.5 text-[17px] font-extrabold tracking-tight text-ink">
+          <span className="icon-circle h-10 w-10 shrink-0 ring-4 ring-primary-soft/60"><IconReceipt className="h-[18px] w-[18px]" /></span>
+          <span className="min-w-0 break-words">{t('မကြာသေးမီ လှုပ်ရှားမှု')}</span>
         </h3>
         <a href="#record-transaction"
-          className="inline-flex min-h-11 items-center rounded-full px-3 text-[13px] font-bold text-brand transition hover:bg-primary-soft">
+          className="inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-[13px] font-bold text-brand transition hover:bg-primary-soft">
           {t('မှတ်တမ်းများ')}
         </a>
       </div>
@@ -287,7 +291,7 @@ export default function Finance() {
                       {' · '}{item.direction === 'income' ? t('ဝင်ငွေ') : t('ထွက်ငွေ')}
                     </span>
                   </span>
-                  <span className={`shrink-0 whitespace-nowrap text-sm font-extrabold tabular-nums ${
+                  <span className={`shrink-0 whitespace-nowrap text-right text-sm font-extrabold tabular-nums ${
                     item.direction === 'income' ? 'text-success' : 'text-danger'}`}>
                     {item.direction === 'income' ? '+' : '−'}{formatMinor(item.amount_minor, cur)}
                   </span>
@@ -347,7 +351,7 @@ export default function Finance() {
             <input className={inputCls} maxLength={2000} value={tx.description} disabled={readOnly}
               onChange={(e) => setTx({ ...tx, description: e.target.value })} />
           </Field>
-          <button className={`${btnCls} gap-2`} disabled={busy || readOnly}>
+          <button className={`${btnCls} w-full gap-2 sm:w-auto`} disabled={busy || readOnly}>
             <IconPlus className="h-4 w-4" />
             {t('မှတ်မယ်')}
           </button>
@@ -382,7 +386,7 @@ export default function Finance() {
               <option value="expense">{t('ထွက်ငွေ')}</option>
             </select>
           </Field>
-          <button className={`${btnGhostCls} gap-2`} disabled={busy || readOnly}>
+          <button className={`${btnGhostCls} w-full gap-2 sm:w-auto`} disabled={busy || readOnly}>
             <IconPlus className="h-4 w-4" />
             {t('Category ထည့်မယ်')}
           </button>

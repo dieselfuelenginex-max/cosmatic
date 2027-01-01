@@ -21,25 +21,25 @@ import {
 /* Pink premium (mockup hifi-mockup-pink-full screen 19): purple/pink
    gradient stat hero, pink bar chart, rounded shadow rows. */
 const btnCls =
-  'inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full '
+  'inline-flex min-h-11 max-w-full shrink-0 items-center justify-center gap-1.5 rounded-full text-center '
   + 'bg-[linear-gradient(90deg,#8b3dff,#d8115f)] px-5 text-sm font-bold leading-[1.35] text-white '
   + 'shadow-[0_8px_20px_rgba(139,61,255,0.30)] transition hover:brightness-105 active:scale-[0.99] '
   + 'disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none';
 const btnGhostCls =
-  'inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full '
+  'inline-flex min-h-11 max-w-full shrink-0 items-center justify-center gap-1.5 rounded-full text-center '
   + 'border border-line-strong bg-surface px-5 text-sm font-bold leading-[1.35] text-primary '
   + 'shadow-sm transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40';
 const cardCls =
   'min-w-0 rounded-[22px] border border-line bg-surface p-4 '
   + 'shadow-[0_12px_32px_rgba(190,40,100,0.09)] sm:p-5';
 const inputCls =
-  'min-h-[50px] w-full rounded-[16px] border-[1.5px] border-line bg-surface px-4 text-base '
+  'min-h-[50px] w-full min-w-0 rounded-[16px] border-[1.5px] border-line bg-surface px-4 text-base '
   + 'text-ink shadow-sm placeholder:text-muted focus:border-brand disabled:bg-background';
 const searchCls =
-  'min-h-[52px] w-full rounded-full border-[1.5px] border-line bg-surface px-5 text-base '
+  'min-h-[52px] w-full min-w-0 rounded-full border-[1.5px] border-line bg-surface px-5 text-base '
   + 'text-ink shadow-[0_10px_26px_rgba(190,40,100,0.08)] placeholder:text-muted focus:border-brand';
 const rowCls =
-  'flex flex-wrap items-center gap-3 rounded-[18px] border border-line '
+  'flex min-w-0 flex-wrap items-center gap-3 rounded-[18px] border border-line '
   + 'bg-[linear-gradient(165deg,var(--color-surface),var(--color-surface-2))] px-4 py-3.5 '
   + 'shadow-[0_8px_22px_rgba(190,40,100,0.07)] transition hover:border-line-strong';
 function RowAvatar({ name }) {
@@ -104,10 +104,10 @@ function MfaChallengeModal() {
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-4 sm:items-center"
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center"
       role="dialog" aria-modal="true" aria-label={t('MFA အတည်ပြုရန် လိုအပ်ပါတယ်')}>
       <form
-        className="w-full max-w-sm space-y-3 rounded-[24px] border border-line bg-surface p-5 shadow-[0_24px_54px_rgba(139,61,255,0.28)]"
+        className="max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-sm space-y-3 overflow-y-auto overscroll-contain rounded-[24px] border border-line bg-surface p-5 shadow-[0_24px_54px_rgba(139,61,255,0.28)]"
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
@@ -121,13 +121,13 @@ function MfaChallengeModal() {
           }
         }}
       >
-        <h2 className="flex items-center gap-3 text-base font-extrabold text-ink">
+        <h2 className="flex min-w-0 items-center gap-3 break-words text-base font-extrabold text-ink">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(140deg,#8b3dff,#d8115f)] text-white shadow-[0_10px_22px_rgba(139,61,255,0.32)]">
             <IconKey className="h-5 w-5" />
           </span>
           {t('MFA အတည်ပြုရန် လိုအပ်ပါတယ်')}
         </h2>
-        <p className="text-sm text-muted">
+        <p className="break-words text-sm text-muted">
           {t('Authenticator app က ကုဒ် ၆ လုံး (သို့) recovery code ထည့်ပါ — ပြီးရင် လုပ်ဆောင်ချက်ကို ဆက်လုပ်ပေးပါမယ်')}
         </p>
         <Field label={t('ကုဒ် ၆ လုံး / recovery code')}>
@@ -135,7 +135,7 @@ function MfaChallengeModal() {
             autoComplete="one-time-code" maxLength={32}
             value={code} onChange={(e) => setCode(e.target.value)} />
         </Field>
-        {error && <p className="text-sm text-danger">{error.message}</p>}
+        {error && <p className="break-words text-sm text-danger">{error.message}</p>}
         <div className="flex flex-wrap gap-2">
           <button className={btnCls} disabled={busy}>
             {busy ? t('ခဏစောင့်ပါ…') : t('အတည်ပြုမယ်')}
@@ -155,10 +155,10 @@ export default function PlatformLayout() {
   const { loading, data, error, reload } = useLoad(() => api.get('/platform/overview'));
 
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-6xl px-4 pb-16 sm:px-5 pt-5 lg:px-10 lg:pt-8">
+    <div className="mx-auto min-h-dvh w-full min-w-0 max-w-6xl px-4 pb-[calc(4rem+env(safe-area-inset-bottom))] pt-5 sm:px-5 lg:px-10 lg:pt-8">
       <MfaChallengeModal />
       <header className="mb-5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Link to="/shops" className="inline-flex min-h-11 items-center gap-1 rounded-full border border-line bg-surface px-4 text-sm font-bold text-brand shadow-sm transition hover:bg-surface-2">
             <IconChevronRight className="h-4 w-4 rotate-180" />
             {t('ဆိုင်များ')}
@@ -169,7 +169,7 @@ export default function PlatformLayout() {
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] bg-[linear-gradient(140deg,#8b3dff,#d8115f)] text-white shadow-[0_14px_30px_rgba(139,61,255,0.34)]">
             <IconShield className="h-6 w-6" />
           </span>
-          {t('Platform စီမံခန့်ခွဲမှု')}
+          <span className="min-w-0 break-words">{t('Platform စီမံခန့်ခွဲမှု')}</span>
         </h1>
       </header>
 
@@ -182,7 +182,7 @@ export default function PlatformLayout() {
       )}
       {data && (
         <>
-          <nav className="-mx-1 mb-5 flex snap-x gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible" aria-label={t('Platform စီမံခန့်ခွဲမှု')}>
+          <nav className="-mx-1 mb-5 flex snap-x gap-2 overflow-x-auto overscroll-x-contain px-1 pb-1 sm:flex-wrap sm:overflow-visible" aria-label={t('Platform စီမံခန့်ခွဲမှု')}>
             {TABS.map(([path, label, Icon]) => (
               <NavLink
                 key={path || 'overview'}
@@ -248,7 +248,7 @@ export function PlatformOverview() {
                 {overview[hero[0]]}
               </p>
               {heroSub && (
-                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1.5 text-[12.5px] font-bold leading-[1.4]">
+                <p className="mt-2 inline-flex max-w-full items-center gap-1.5 break-words rounded-full bg-white/20 px-3 py-1.5 text-[12.5px] font-bold leading-[1.4]">
                   {heroSub[1]} · {overview[heroSub[0]]}
                 </p>
               )}
@@ -312,7 +312,7 @@ export function PlatformOverview() {
             {rest.map(([key, value]) => (
               <div key={key} className={rowCls}>
                 <dt className="min-w-0 flex-1 truncate text-muted">{key}</dt>
-                <dd className="shrink-0 font-extrabold tabular-nums text-ink">{String(value)}</dd>
+                <dd className="min-w-0 max-w-[55%] truncate text-right font-extrabold tabular-nums text-ink">{String(value)}</dd>
               </div>
             ))}
           </dl>
@@ -361,7 +361,7 @@ export function PlatformShops() {
                 </span>
                 <select
                   aria-label={t('အခြေအနေ')}
-                  className="min-h-11 w-auto rounded-full border-[1.5px] border-line bg-surface px-3.5 text-base text-ink shadow-sm focus:border-brand disabled:bg-background"
+                  className="min-h-11 w-auto max-w-full rounded-full border-[1.5px] border-line bg-surface px-3.5 text-base text-ink shadow-sm focus:border-brand disabled:bg-background"
                   value={shop.status || 'active'}
                   disabled={busy}
                   onChange={(e) => {
@@ -575,7 +575,7 @@ function CatalogKind({ kind }) {
                     {t('Variant နာမည် ဗလာထားရင် ပစ္စည်းနာမည်ကိုပဲ သုံးပေးပါမယ်')}
                   </p>
                   {form.variants.map((variant, index) => (
-                    <div key={index} className="grid gap-2 sm:grid-cols-3">
+                    <div key={index} className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                       <Field label={`${t('Variant နာမည်')} ${index + 1}`}>
                         <input className={inputCls} maxLength={200} value={variant.name}
                           placeholder={t('ဥပမာ 50ml')} onChange={setVariant(index, 'name')} />
@@ -650,8 +650,8 @@ export function PlatformCatalog() {
         {CATALOG_KINDS.map(([value, label]) => (
           <button key={value} type="button" onClick={() => setKind(value)}
             className={kind === value
-              ? 'min-h-12 whitespace-nowrap rounded-full bg-[linear-gradient(90deg,#8b3dff,#d8115f)] px-4 py-2 text-meta font-extrabold text-white shadow-[0_10px_24px_rgba(139,61,255,0.34)]'
-              : 'min-h-12 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-meta font-semibold text-muted shadow-sm transition hover:border-line-strong hover:text-primary'}>
+              ? 'min-h-12 max-w-full break-words rounded-full bg-[linear-gradient(90deg,#8b3dff,#d8115f)] px-4 py-2 text-meta font-extrabold text-white shadow-[0_10px_24px_rgba(139,61,255,0.34)]'
+              : 'min-h-12 max-w-full break-words rounded-full border border-line bg-surface px-4 py-2 text-meta font-semibold text-muted shadow-sm transition hover:border-line-strong hover:text-primary'}>
             {t(label)}
           </button>
         ))}
@@ -781,7 +781,7 @@ export function PlatformPlans() {
               <p className="text-meta text-muted">
                 {t('ဗလာထားရင် အကန့်အသတ်မရှိ ဖြစ်ပါမယ်')}
               </p>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {PLAN_LIMIT_KEYS.map((key) => (
                   <Field key={key} label={t(PLAN_LIMIT_LABELS[key])}>
                     <input className={inputCls} inputMode="numeric" value={form.limits[key]}
@@ -922,7 +922,7 @@ export function PlatformInvoices() {
                         .filter((v) => v && v !== '—').join(' · ')}
                     </span>
                   </span>
-                  <span className="font-extrabold tabular-nums text-primary">
+                  <span className="min-w-0 break-words font-extrabold tabular-nums text-primary">
                     {amountMinor != null ? formatMinor(amountMinor, currency) : '—'}
                   </span>
                   <span className={`${chipCls} ${inv.status === 'paid'
@@ -937,7 +937,7 @@ export function PlatformInvoices() {
                 {payments.length > 0 && (
                   <ul className="mt-2 space-y-1 pl-3 text-meta text-muted">
                     {payments.map((p) => (
-                      <li key={p.id}>
+                      <li key={p.id} className="min-w-0 break-words">
                         {pick(p, 'method', 'paymentMethod', 'payment_method') || '—'} ·{' '}
                         {pickMinor(p, 'amountMinor', 'amount_minor') != null
                           ? formatMinor(pickMinor(p, 'amountMinor', 'amount_minor'), currency) : '—'} ·{' '}
@@ -1059,10 +1059,10 @@ export function PlatformAudit() {
               className={`${rowCls} flex-col items-stretch gap-1`}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`${chipCls} bg-tint text-primary`}>{log.action || '—'}</span>
-                <span className="truncate font-medium text-ink">
+                <span className="min-w-0 flex-1 truncate font-medium text-ink">
                   {pick(log, 'actorEmail', 'actor_email', 'actorId', 'actor_id') || '—'}
                 </span>
-                <span className="ml-auto shrink-0 text-muted">
+                <span className="ml-auto shrink-0 text-right text-muted">
                   {fmtDateTime(pick(log, 'createdAt', 'created_at'), lang)}
                 </span>
               </div>
@@ -1114,9 +1114,9 @@ export function PlatformMfa() {
         <p className="text-muted">
           {t('Recovery code တွေကို လုံခြုံတဲ့နေရာမှာ သိမ်းထားပါ — တစ်ခါပဲ ပြပါမယ်')}
         </p>
-        <ul className="mt-1 grid gap-1 rounded-[16px] border border-line bg-surface-2 px-3.5 py-2.5 font-mono text-meta text-ink sm:grid-cols-2">
+        <ul className="mt-1 grid grid-cols-1 gap-1 rounded-[16px] border border-line bg-surface-2 px-3.5 py-2.5 font-mono text-meta text-ink sm:grid-cols-2">
           {codes.map((recovery) => (
-            <li key={String(recovery)}>{String(recovery)}</li>
+            <li key={String(recovery)} className="min-w-0 break-all">{String(recovery)}</li>
           ))}
         </ul>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -1150,7 +1150,7 @@ export function PlatformMfa() {
     <div className="space-y-5">
       <PageHeader title="MFA" subtitle={t('Authenticator app ဖြင့် နှစ်ဆင့် အတည်ပြုမှု')} />
       <section className={cardCls}>
-        <h2 className={`mb-3 flex items-center gap-2 ${sectionTitleCls}`}>
+        <h2 className={`mb-3 flex min-w-0 items-center gap-2 break-words ${sectionTitleCls}`}>
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(140deg,#8b3dff,#d8115f)] text-white shadow-[0_10px_22px_rgba(139,61,255,0.32)]">
             <IconKey className="h-5 w-5" />
           </span>
@@ -1256,7 +1256,7 @@ export function PlatformMfa() {
             )}
             {otpauthUrl && (
               <p className="break-all text-meta">
-                <a className="font-medium text-brand underline" href={otpauthUrl}>
+                <a className="inline-flex min-h-11 max-w-full items-center break-words font-medium text-brand underline" href={otpauthUrl}>
                   {t('Authenticator app မှာ ဖွင့်မယ်')}
                 </a>
                 <span className="mt-1 block text-muted">{otpauthUrl}</span>

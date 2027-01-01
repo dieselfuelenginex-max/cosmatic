@@ -53,11 +53,11 @@ function SearchInput({ value, onChange, placeholder, className = '' }) {
 
 function SectionHeading({ icon, children }) {
   return (
-    <h2 className={`mb-4 flex items-center gap-2.5 ${sectionTitleCls}`}>
-      <span className="icon-circle h-10 w-10 ring-4 ring-primary-soft/60">
+    <h2 className={`mb-4 flex min-w-0 items-center gap-2.5 ${sectionTitleCls}`}>
+      <span className="icon-circle h-10 w-10 shrink-0 ring-4 ring-primary-soft/60">
         {icon}
       </span>
-      {children}
+      <span className="min-w-0 break-words">{children}</span>
     </h2>
   );
 }
@@ -70,8 +70,8 @@ function CheckGroup({ label, options, value, onChange, disabled }) {
       <div className="flex flex-wrap gap-2">
         {options.map(([v, text]) => (
           <label key={v}
-            className="flex min-h-12 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold shadow-soft transition has-[:checked]:border-brand has-[:checked]:bg-tint has-[:checked]:text-primary">
-            <input type="checkbox" disabled={disabled} checked={value.includes(v)}
+            className="flex min-h-12 max-w-full items-center gap-2 break-words rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold shadow-soft transition has-[:checked]:border-brand has-[:checked]:bg-tint has-[:checked]:text-primary">
+            <input type="checkbox" className="h-5 w-5 shrink-0" disabled={disabled} checked={value.includes(v)}
               onChange={(e) => onChange(e.target.checked
                 ? [...value, v] : value.filter((x) => x !== v))} />
             {t(text)}
@@ -206,7 +206,7 @@ function AddCustom({ shopId, currency, readOnly, onAdded }) {
             onChange={set('barcode')} placeholder="885…" />
         </Field>
       </div>
-      <button className={`${btnCls} gap-2`} disabled={busy || readOnly}>
+      <button className={`${btnCls} w-full gap-2 sm:w-auto`} disabled={busy || readOnly}>
         <IconPlus className="h-4 w-4" />
         {t('ပစ္စည်း ထည့်မယ်')}
       </button>
@@ -217,9 +217,9 @@ function AddCustom({ shopId, currency, readOnly, onAdded }) {
 
 /** Mockup .chips: scroll row with a fade edge so "more" is visible. */
 export const chipsRowCls =
-  '-mx-4 flex gap-2 overflow-x-auto px-4 pb-1.5 pt-0.5 [scrollbar-width:none] '
+  '-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 pt-1 [scrollbar-width:none] '
   + '[mask-image:linear-gradient(90deg,#000_88%,transparent)] '
-  + 'sm:-mx-5 sm:px-5 [&::-webkit-scrollbar]:hidden';
+  + 'min-[414px]:-mx-5 min-[414px]:px-5 [&::-webkit-scrollbar]:hidden';
 
 export function FilterChip({ active, count, onClick, children }) {
   return (
@@ -292,10 +292,10 @@ export function BarcodeScanButton({ onScan }) {
   return (
     <span className="flex flex-col">
       <button type="button" onClick={scan}
-        className="min-h-12 shrink-0 rounded-full border-[1.5px] border-line-strong bg-surface px-4 text-sm font-bold text-primary shadow-soft transition hover:bg-primary-soft">
+        className="min-h-12 shrink-0 rounded-full border-[1.5px] border-line-strong bg-surface px-3 text-sm font-bold text-primary shadow-soft transition hover:bg-primary-soft min-[400px]:px-4">
         {t('Barcode scan')}
       </button>
-      {msg && <span className="mt-1 max-w-40 text-xs text-muted">{msg}</span>}
+      {msg && <span className="mt-1 max-w-40 break-words text-xs text-muted">{msg}</span>}
     </span>
   );
 }
@@ -340,7 +340,7 @@ export default function Products() {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <PageHeader
         title={t('ပစ္စည်းများ')}
         subtitle={`${all.length} ${t('ပစ္စည်း')}${lowCount ? ` · ${lowCount} ${t('ခု Stock နည်း')}` : ''}`}
@@ -351,7 +351,7 @@ export default function Products() {
           </a>
         )} />
       <div className="flex gap-2">
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <SearchInput placeholder={t('နာမည်၊ brand၊ SKU သို့မဟုတ် barcode ရှာမယ်')}
             value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
@@ -534,7 +534,7 @@ export function Inventory() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <PageHeader title={t('Stock')}
         subtitle={data
           ? `${totalUnits.toLocaleString()} ${t('ခု')} · ${t('တန်ဖိုး')} ${
@@ -550,12 +550,12 @@ export function Inventory() {
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning ring-4 ring-warning-soft/50">
             <IconAlert className="h-5 w-5" />
           </span>
-          <p className="min-w-0 flex-1 text-[13px] leading-[1.5] text-ink">
+          <p className="min-w-0 flex-1 break-words text-[13px] leading-[1.5] text-ink">
             <b>{outPublished.productLabel}</b>{' '}
             {t('Stock ကုန်နေပြီး ဆိုင်မျက်နှာမှာ ပြထားဆဲ ဖြစ်တယ်။')}
           </p>
           <button type="button" onClick={() => setTab('movement')}
-            className="shrink-0 px-1 py-3 text-[13px] font-extrabold text-primary">
+            className="inline-flex min-h-11 shrink-0 items-center px-2 text-[13px] font-extrabold text-primary">
             {t('ပြင်မယ်')} →
           </button>
         </div>
@@ -622,7 +622,7 @@ export function Inventory() {
               <input className={inputCls} type="number" required value={quantity} disabled={readOnly}
                 onChange={(e) => setQuantity(e.target.value)} />
             </Field>
-            <button className={btnCls} disabled={busy || readOnly}>{t('သိမ်းမယ်')}</button>
+            <button className={`${btnCls} w-full sm:w-auto`} disabled={busy || readOnly}>{t('သိမ်းမယ်')}</button>
             <SubmitFeedback error={submitError} done={done} />
           </form>
           {shown.length > 0 && (
