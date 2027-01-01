@@ -4,9 +4,15 @@ import { api } from '../lib/api.js';
 import { formatMinor } from '../lib/money.js';
 import { useI18n } from '../lib/i18n.jsx';
 import {
-  ErrorBox, Loading, PageHeader, SubmitFeedback, btnCls, cardCls, chipCls,
-  eyebrowCls, inputCls, sectionTitleCls, useLoad, useSubmit,
+  ErrorBox, Loading, PageHeader, SubmitFeedback, chipCls,
+  eyebrowCls, sectionTitleCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
+
+/* Pink premium (mockup hifi-mockup-pink-full screen 12): soft-shadow
+   rounded cards; chat bubbles + pill composer styled below. */
+const cardCls =
+  'min-w-0 rounded-[22px] border border-line bg-surface p-4 '
+  + 'shadow-[0_12px_32px_rgba(190,40,100,0.09)] sm:p-5';
 import { pick } from '../lib/shape.js';
 import { IconAlert, IconCheck, IconChevronRight, IconSend, IconSparkles } from '../components/icons.jsx';
 
@@ -41,8 +47,8 @@ function OfflineBanner() {
   }, []);
   if (online) return null;
   return (
-    <div role="alert" className="flex items-center gap-3 rounded-card border border-warning-soft bg-warning-soft/60 p-4">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-warning-soft text-warning">
+    <div role="alert" className="flex items-center gap-3 rounded-[20px] border border-warning-soft bg-warning-soft/60 p-4 shadow-[0_10px_26px_rgba(190,40,100,0.07)]">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-warning-soft text-warning">
         <IconAlert className="h-5 w-5" />
       </span>
       <p className="min-w-0 text-sm leading-relaxed text-ink">
@@ -56,8 +62,8 @@ function OfflineBanner() {
 function Toast({ text }) {
   if (!text) return null;
   return (
-    <p role="status" className="flex items-center gap-2.5 rounded-control bg-primary-deep px-4 py-3.5 text-sm leading-relaxed text-white">
-      <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-lime text-primary-deep">
+    <p role="status" className="flex items-center gap-2.5 rounded-full bg-[linear-gradient(90deg,#8e1245,#d8115f)] px-4 py-3.5 text-sm leading-relaxed text-white shadow-[0_12px_28px_rgba(216,17,95,0.30)]">
+      <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-white text-[#b30f57]">
         <IconCheck className="h-3.5 w-3.5" />
       </span>
       {text}
@@ -91,7 +97,7 @@ function AiSettings({ shopId, readOnly }) {
   return (
     <section className={cardCls}>
       <h3 className={`mb-3 flex flex-wrap items-center gap-2.5 ${sectionTitleCls}`}>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-tint text-brand">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(140deg,#ec2c7d,#8e1245)] text-white shadow-[0_10px_22px_rgba(216,17,95,0.30)]">
           <IconSparkles className="h-5 w-5" />
         </span>
         {t('AI setting နဲ့ အသုံးပြုမှု')}
@@ -108,8 +114,8 @@ function AiSettings({ shopId, readOnly }) {
       {loading && <Loading />}
       {error && <ErrorBox error={error} onRetry={reload} />}
       {data && !providerConfigured && (
-        <p role="alert" className="flex items-start gap-3 rounded-card border border-warning-soft bg-warning-soft/60 p-4 text-sm leading-relaxed text-warning">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-warning-soft">
+        <p role="alert" className="flex items-start gap-3 rounded-[20px] border border-warning-soft bg-warning-soft/60 p-4 text-sm leading-relaxed text-warning">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-warning-soft">
             <IconAlert className="h-5 w-5" />
           </span>
           <span className="min-w-0 pt-1.5">
@@ -156,7 +162,7 @@ function AiSettings({ shopId, readOnly }) {
           <span aria-hidden="true"
             className={`relative h-8 w-[52px] shrink-0 rounded-full transition-colors after:absolute after:top-[3px] after:h-[26px] after:w-[26px] after:rounded-full after:bg-white after:transition-all peer-disabled:opacity-40 ${
               enabled
-                ? 'bg-brand after:right-[3px]'
+                ? 'bg-[linear-gradient(90deg,#ec2c7d,#d8115f)] after:right-[3px]'
                 : 'bg-line-strong after:left-[3px]'}`} />
         </label>
       )}
@@ -211,7 +217,7 @@ export default function Assistant() {
       <PageHeader
         title={(
           <span className="inline-flex items-center gap-3">
-            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-tint text-brand">
+            <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(140deg,#ec2c7d,#8e1245)] text-white shadow-[0_12px_26px_rgba(216,17,95,0.32)]">
               <IconSparkles className="h-5 w-5" />
             </span>
             {t('AI အကူ')}
@@ -226,7 +232,7 @@ export default function Assistant() {
         <div className="mt-3 flex flex-wrap gap-2">
           {QUICK_PROMPTS.map((q) => (
             <button key={q} type="button" disabled={busy}
-              className="flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-4 py-2.5 text-left text-meta font-semibold text-muted disabled:bg-surface-2 disabled:opacity-60"
+              className="flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface-2 px-4 py-2.5 text-left text-meta font-semibold text-ink shadow-sm transition hover:border-line-strong hover:bg-primary-soft hover:text-primary disabled:opacity-60"
               onClick={() => send(q)}>
               <IconSparkles className="h-4 w-4 shrink-0 text-brand" />
               <span>{t(q)}</span>
@@ -236,39 +242,48 @@ export default function Assistant() {
         </div>
       </section>
 
-      <section className="space-y-3 rounded-card border border-line bg-tint/40 p-5">
+      <section className="space-y-3.5 rounded-[24px] border border-line bg-[linear-gradient(180deg,var(--color-surface-2),var(--color-surface))] p-4 shadow-[0_14px_36px_rgba(190,40,100,0.11)] sm:p-5">
         <h3 className={`flex items-center gap-2.5 ${sectionTitleCls}`}>
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-surface text-brand">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(140deg,#ec2c7d,#8e1245)] text-white shadow-[0_10px_22px_rgba(216,17,95,0.30)]">
             <IconSparkles className="h-5 w-5" />
           </span>
           {t('စကားပြောခန်း')}
         </h3>
         {messages.map((m, i) => (
-          <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
-            <div className={`max-w-[92%] rounded-card p-4 text-sm leading-relaxed sm:max-w-[80%] ${
+          <div key={i} className={m.role === 'user'
+            ? 'flex justify-end'
+            : 'flex items-end justify-start gap-2'}>
+            {m.role !== 'user' && (
+              <span aria-hidden="true" className="mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(140deg,#f48fb8,#e91e7a)] text-white shadow-[0_6px_14px_rgba(216,17,95,0.28)]">
+                <IconSparkles className="h-4 w-4" />
+              </span>
+            )}
+            <div className={`max-w-[86%] px-4 py-3.5 text-sm leading-relaxed sm:max-w-[76%] ${
               m.role === 'user'
-                ? 'border border-line bg-surface text-ink'
-                : 'bg-tint text-ink'}`}>
+                ? 'rounded-[22px] rounded-br-md bg-[linear-gradient(135deg,#ec2c7d,#d8115f)] text-white shadow-[0_12px_26px_rgba(216,17,95,0.30)]'
+                : 'rounded-[22px] rounded-bl-md border border-line bg-surface text-ink shadow-[0_8px_22px_rgba(190,40,100,0.08)]'}`}>
               <p className="whitespace-pre-line leading-relaxed">{displayContent(m, i)}</p>
               {m.products?.length > 0 && (
                 <div className="mt-3 space-y-2">
                   {m.products.map((p) => (
                     <div key={p.id}
-                      className="flex min-h-[72px] items-center gap-[13px] rounded-card border border-line bg-surface p-3">
+                      className="flex min-h-[76px] items-center gap-[13px] rounded-[18px] border border-line bg-[linear-gradient(165deg,var(--color-surface),var(--color-surface-2))] p-3 shadow-[0_10px_24px_rgba(190,40,100,0.10)]">
                       {p.imageUrl ? (
                         <img src={p.imageUrl} alt="" loading="lazy"
-                          className="h-[46px] w-[46px] shrink-0 rounded-[13px] object-cover" />
+                          className="h-14 w-14 shrink-0 rounded-[16px] object-cover shadow-sm" />
                       ) : (
-                        <span aria-hidden="true" className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] bg-tint text-brand">
-                          <IconSparkles className="h-5 w-5" />
+                        <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] bg-[linear-gradient(150deg,#ffe0ec,#ffb9d2)] text-[#c2185b]">
+                          <IconSparkles className="h-6 w-6" />
                         </span>
                       )}
                       <div className="min-w-0">
                         <p className="font-semibold leading-relaxed text-ink">{p.name}</p>
-                        <p className="font-extrabold tabular-nums text-ink">
-                          {formatMinor(p.priceMinor, shop.currency_code)}
-                          <span className="font-normal text-muted">
-                            {' '}· {t('လက်ကျန်')} {p.stock}
+                        <p className="mt-1 flex flex-wrap items-center gap-2">
+                          <span className="text-[15px] font-extrabold tabular-nums text-primary">
+                            {formatMinor(p.priceMinor, shop.currency_code)}
+                          </span>
+                          <span className="inline-flex items-center rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-bold leading-[1.4] text-primary">
+                            {t('လက်ကျန်')} {p.stock}
                           </span>
                         </p>
                       </div>
@@ -280,7 +295,7 @@ export default function Assistant() {
           </div>
         ))}
         {busy && (
-          <p role="status" className="flex items-center gap-2.5 text-sm text-muted">
+          <p role="status" className="flex w-fit items-center gap-2.5 rounded-[20px] rounded-bl-md border border-line bg-surface px-4 py-3 text-sm text-muted shadow-sm">
             <span aria-hidden="true" className="h-[18px] w-[18px] shrink-0 rounded-full border-[2.5px] border-line border-t-brand motion-safe:animate-spin" />
             {t('ရှာနေပါတယ်…')}
           </p>
@@ -290,24 +305,26 @@ export default function Assistant() {
       </section>
 
       <form
-        className="flex gap-2"
+        className="flex items-center gap-2 rounded-full border border-line bg-surface p-1.5 shadow-[0_14px_34px_rgba(190,40,100,0.14)] transition focus-within:border-line-strong"
         onSubmit={(e) => { e.preventDefault(); send(input); }}
       >
-        <div className="relative min-w-0 flex-1">
-          <IconSparkles className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
-          <input
-            className={`${inputCls} h-[50px] border-line-strong pl-11`}
-            placeholder={t('ဥပမာ — ဝက်ခြံအတွက် ၃ သောင်းအောက်')}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-          />
-        </div>
-        <button className={`${btnCls} min-h-12 gap-2 px-5 font-extrabold disabled:bg-surface-2 disabled:text-muted disabled:opacity-100`} disabled={busy || !input.trim()}>
-          <IconSend className="h-4 w-4" />
-          {t('မေးမယ်')}
+        <span aria-hidden="true" className="ml-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-brand">
+          <IconSparkles className="h-[18px] w-[18px]" />
+        </span>
+        <input
+          className="min-h-11 min-w-0 flex-1 bg-transparent px-1 text-base text-ink outline-none placeholder:text-muted"
+          placeholder={t('ဥပမာ — ဝက်ခြံအတွက် ၃ သောင်းအောက်')}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+        />
+        <button type="submit" aria-label={t('မေးမယ်')} title={t('မေးမယ်')}
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(140deg,#ec2c7d,#d8115f)] text-white shadow-[0_10px_22px_rgba(216,17,95,0.34)] transition hover:brightness-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
+          disabled={busy || !input.trim()}>
+          <IconSend className="h-5 w-5" />
+          <span className="sr-only">{t('မေးမယ်')}</span>
         </button>
       </form>
-      <p className="text-meta leading-relaxed text-faint">
+      <p className="text-center text-meta leading-relaxed text-faint">
         {t('အကြံပေးချက်များသည် ဆိုင်ပစ္စည်းအချက်အလက်အပေါ် အခြေခံပြီး ဆေးကုသမှု အစားထိုး မဟုတ်ပါ။')}
       </p>
     </div>

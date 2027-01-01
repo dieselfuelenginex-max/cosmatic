@@ -4,11 +4,11 @@
    (mockup docs/design/hifi-mockup-pink-full.html, approved
    2027-01-01; previous green UI backed up in
    ~/workspace/backups/cosmatic-ui-2027-01-01-pre-pink/).
-   Pink primary on pink-white; flat cards, hairline borders.
-   UI/UX audit 2026-12-27 token scale: space 4/8/12/16/20/24/40,
-   card padding mini p-3, default p-4, large p-5 (sm+),
-   controls h-8 chip, h-10 secondary, h-11 primary/input,
-   radius card 16, control 10 only. */
+   Pink primary on pink-white; FULL premium treatment (not colour
+   only): rounded-3xl soft-shadow cards, pill gradient primary
+   buttons, pill inputs, icon circles, grouped settings rows,
+   gradient plan/summary panels. Tap targets stay >=44px,
+   EN/MM + dark + Myanmar type scale below are unchanged. */
 @theme {
   --color-primary: #d8115f;        /* premium pink: buttons, headings */
   --color-primary-dark: #b30f57;   /* pressed / active text */
@@ -36,7 +36,7 @@
   --color-pending-soft: #ffe9f1;
   --text-eyebrow: 0.6875rem;
   --text-meta: 0.8125rem;
-  --radius-card: 1.25rem;          /* 20px premium cards */
+  --radius-card: 1.5rem;           /* 24px = rounded-3xl premium cards */
   --radius-control: 0.875rem;      /* 14px buttons + inputs */
 }
 
@@ -71,9 +71,59 @@
   --color-lime: #ffb9d2;
 }
 
+/* Premium elevation + gradient tokens (light; dark overrides below). */
+:root {
+  --shadow-soft: 0 12px 32px rgba(216,17,95,.10), 0 2px 8px rgba(142,18,69,.06);
+  --shadow-pink: 0 16px 36px rgba(216,17,95,.28), 0 4px 12px rgba(142,18,69,.16);
+  --btn-gradient: linear-gradient(90deg,#ec2c7d,#d8115f 55%,#b30f57);
+  --panel-gradient: linear-gradient(135deg,#ec2c7d,#d8115f 52%,#8e1245);
+}
+:root[data-theme="dark"] {
+  --shadow-soft: 0 12px 32px rgba(0,0,0,.38), 0 2px 8px rgba(0,0,0,.30);
+  --shadow-pink: 0 16px 36px rgba(216,17,95,.30), 0 4px 12px rgba(0,0,0,.35);
+}
+
+/* Premium utilities — the shared vocabulary every screen uses. */
+@utility shadow-soft { box-shadow: var(--shadow-soft); }
+@utility shadow-pink { box-shadow: var(--shadow-pink); }
+@utility btn-gradient {
+  background-image: var(--btn-gradient);
+  color: #fff;
+  box-shadow: var(--shadow-pink);
+  &:hover { filter: brightness(1.06); }
+  &:active { filter: brightness(.96); }
+  &:disabled { box-shadow: none; filter: none; background-image: none; background-color: var(--color-surface-2); color: var(--color-muted); }
+}
+@utility panel-gradient { background-image: var(--panel-gradient); }
+@utility input-pill {
+  border-radius: 999px;
+  &:focus { border-color: var(--color-brand); box-shadow: 0 0 0 4px var(--color-primary-soft); }
+}
+/* Multi-line fields keep a soft rectangle, never a pill. */
+textarea.input-pill { border-radius: 1.25rem; padding-top: .8rem; padding-bottom: .8rem; }
+@utility premium-card {
+  border-radius: 1.5rem;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+}
+@utility icon-circle {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0; border-radius: 999px;
+  background: var(--color-primary-soft); color: var(--color-brand);
+}
+@utility section-bar {
+  display: block; width: 2.5rem; height: .375rem; border-radius: 999px;
+  background-image: var(--btn-gradient);
+}
+
 body {
   font-family: Inter,-apple-system,"Segoe UI",Roboto,"Noto Sans Myanmar","Myanmar Text",Padauk,sans-serif;
   @apply bg-background text-ink antialiased;
+  /* Soft pink wash behind the white premium cards. */
+  background-image:
+    radial-gradient(640px 320px at 100% -6%, var(--color-primary-soft), transparent 62%),
+    radial-gradient(520px 280px at -12% 22%, var(--color-surface-2), transparent 60%);
   line-height: 1.6; /* v3: breathable leading, was cramped */
 }
 h1, h2, h3, h4 { line-height: 1.3; }

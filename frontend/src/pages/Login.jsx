@@ -7,16 +7,16 @@ import { HeaderControls } from '../lib/theme.jsx';
 import { IconCheck, IconEye, IconEyeOff, IconMail } from '../components/icons.jsx';
 import { BrandLogo, Loading, SubmitFeedback, btnCls, btnGhostCls, inputCls, useSubmit } from '../components/ui.jsx';
 
-/* Mockup v3 screen 9: 62px mark, 27px title, top labels, 54px
-   inputs, hint/error beside the field, 54px primary action. */
+/* Pink premium auth: white rounded-3xl soft-shadow card (full
+   width on mobile), pill inputs, pill gradient 54px primary. */
 function AuthShell({ title, subtitle, children }) {
   const { t } = useI18n();
   const host = typeof window !== 'undefined' ? window.location.host : '';
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-6 pt-[34px] sm:justify-center sm:py-10">
       <HeaderControls corner />
-      <div className="w-full rounded-card border border-transparent p-0 sm:border-line sm:bg-surface sm:p-6">
-        <BrandLogo size={62} className="rounded-[19px]" />
+      <div className="w-full rounded-card border border-line bg-surface p-5 shadow-soft sm:p-7">
+        <BrandLogo size={62} />
         <h1 className="mt-[22px] text-[27px] font-extrabold leading-[1.25] tracking-[-0.025em] text-ink">
           {title}
         </h1>
@@ -33,8 +33,8 @@ function AuthShell({ title, subtitle, children }) {
   );
 }
 
-const labelRowCls = 'mb-2 flex items-baseline justify-between gap-3 text-[13px] font-bold leading-[1.5] text-ink';
-const hintCls = 'mt-2 text-[12.5px] leading-[1.5] text-muted';
+const labelRowCls = 'mb-2 flex items-baseline justify-between gap-3 pl-2 text-[13px] font-bold leading-[1.5] text-ink';
+const hintCls = 'mt-2 pl-2 text-[12.5px] leading-[1.5] text-muted';
 const errorInputCls = 'border-[#b4482f] shadow-[0_0_0_4px_var(--color-danger-soft)] focus:border-[#b4482f]';
 
 function ErrorHint({ children }) {
@@ -95,9 +95,9 @@ function PasswordField({ label, value, onChange, autoComplete = 'current-passwor
   );
 }
 
-const primaryBtnCls = `${btnCls} min-h-[54px] w-full text-base`;
+const primaryBtnCls = `${btnCls} min-h-[54px] w-full px-6 text-base`;
 const altCls = 'mt-[22px] text-center text-[13.5px] leading-[1.6] text-muted';
-const altLinkCls = 'px-0.5 py-2.5 font-extrabold text-brand';
+const altLinkCls = 'inline-flex min-h-11 items-center rounded-full px-3 font-extrabold text-brand transition hover:bg-primary-soft';
 
 export default function Login() {
   const { user, ready, signIn } = useAuth();
@@ -132,7 +132,7 @@ export default function Login() {
             error={error?.message}
             action={(
               <Link to="/forgot-password"
-                className="-my-2 py-2 text-[13px] font-bold text-brand">
+                className="-my-2 inline-flex min-h-11 items-center rounded-full px-2 text-[13px] font-bold text-brand transition hover:bg-primary-soft">
                 {t('Password မေ့သွားလား?')}
               </Link>
             )} />
@@ -168,7 +168,7 @@ export function Register() {
       <AuthShell title={t('Email အတည်ပြုပါ')}>
         <div className="mt-5 space-y-5 text-sm leading-[1.6] text-ink">
           <p className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-brand">
+            <span className="icon-circle h-11 w-11 ring-4 ring-primary-soft/60">
               <IconMail className="h-5 w-5" />
             </span>
             <span>{t('အတည်ပြုလင့်ခ်ကို သင့် email သို့ ပို့ထားပါတယ်။ Inbox မှာ စစ်ပြီး လင့်ခ်ကို နှိပ်ပေးပါ။')}</span>

@@ -35,7 +35,8 @@ export default function Shops() {
             <BrandWordmark />
             <HeaderControls />
           </div>
-          <h1 className="mt-5 text-[23px] font-extrabold leading-[1.25] tracking-[-0.02em] text-ink lg:text-[26px]">
+          <span className="section-bar mt-6" aria-hidden="true" />
+          <h1 className="mt-3 text-[23px] font-extrabold leading-[1.25] tracking-[-0.02em] text-ink lg:text-[26px]">
             {t('ကျွန်တော့်ဆိုင်များ')}
           </h1>
           {user && (
@@ -45,7 +46,7 @@ export default function Shops() {
 
         {user && (
           <Link to="/account"
-            className="flex min-h-[76px] items-center gap-3.5 rounded-[18px] border border-line bg-surface py-3 pl-3 pr-4">
+            className="premium-card flex min-h-[76px] items-center gap-3.5 py-3 pl-3 pr-4 transition hover:bg-surface-2">
             <InitialAvatar name={user.displayName || user.email} size={52} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px] font-extrabold leading-[1.35] text-ink">
@@ -81,7 +82,7 @@ export default function Shops() {
             <div className={setGroupCls}>
               {data.shops.map((shop, i) => (
                 <Link key={shop.id} to={`/shops/${shop.id}`}
-                  className="flex min-h-[72px] items-center gap-3.5 border-b border-line py-4 last:border-b-0">
+                  className="-mx-2 flex min-h-[72px] items-center gap-3.5 rounded-2xl border-b border-line px-2 py-4 transition last:border-b-0 hover:bg-surface-2">
                   <ShopLogo shop={shop} size={46} index={i} />
                   <span className="min-w-0 flex-1">
                     <span className={`block ${rowNameCls}`}>{shop.name}</span>
@@ -128,7 +129,7 @@ export default function Shops() {
                   <input className={inputCls} value={slug} autoCapitalize="none"
                     onChange={(e) => { setSlug(e.target.value); setSlugTouched(true); }} />
                 </Field>
-                <p className="mt-2 text-[12.5px] leading-[1.5] text-muted">
+                <p className="mt-2 pl-2 text-[12.5px] leading-[1.5] text-muted">
                   {t('ဆိုင်နာမည် မြန်မာလိုဆိုရင် အလိုအလျောက် ဖြည့်ပေးမယ် — ကိုယ်ကြိုက်သလို ပြင်လို့ရတယ်')}
                 </p>
               </div>
@@ -151,13 +152,13 @@ export default function Shops() {
         <div className="flex flex-wrap gap-2.5">
           {isPlatformAdmin && (
             <Link to="/platform"
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-3.5 text-sm font-bold text-primary">
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border-[1.5px] border-line-strong bg-surface px-4 text-sm font-bold text-primary shadow-soft transition hover:bg-primary-soft">
               <IconShield className="h-[18px] w-[18px]" />
               {t('Platform စီမံခန့်ခွဲမှု')}
             </Link>
           )}
           <button type="button"
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control border border-danger-soft bg-surface px-3.5 text-sm font-bold text-danger"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border-[1.5px] border-danger-soft bg-surface px-4 text-sm font-bold text-danger shadow-soft transition hover:bg-danger-soft/50"
             onClick={async () => { await signOut(); navigate('/login'); }}>
             <IconLogout className="h-[18px] w-[18px]" />
             {t('ထွက်')}

@@ -14,9 +14,9 @@ import {
 } from './ShopLayout.jsx';
 
 const freeBadgeCls =
-  'rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-extrabold text-success';
+  'rounded-full bg-success-soft px-2.5 py-1 text-[11px] font-extrabold text-success';
 const planBadgeCls =
-  'rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-extrabold text-warning';
+  'rounded-full bg-warning-soft px-2.5 py-1 text-[11px] font-extrabold text-warning';
 
 /** One labelled switch row (same row pattern as Preferences). */
 function ToggleRow({ label, meta, badge, checked, disabled, onChange }) {
@@ -39,7 +39,7 @@ function LinkField({ value, label, isLink, copied, onCopy }) {
   const { t } = useI18n();
   return (
     <div className="mt-3">
-      <input className={`${inputCls} text-sm`} value={value} readOnly
+      <input className={`${inputCls} bg-surface-2/70 text-sm`} value={value} readOnly
         aria-label={label} onFocus={(e) => e.target.select()} />
       <div className="mt-2.5 flex flex-wrap gap-2.5">
         <button type="button" className={btnGhostCls} onClick={() => onCopy(value)}>

@@ -17,8 +17,8 @@ import { asList, pick, pickMinor } from '../lib/shape.js';
 
 function SectionHeading({ icon, children }) {
   return (
-    <h2 className={`mb-3 flex items-center gap-2 ${sectionTitleCls}`}>
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint text-primary">
+    <h2 className={`mb-4 flex items-center gap-2.5 ${sectionTitleCls}`}>
+      <span className="icon-circle h-10 w-10 ring-4 ring-primary-soft/60">
         {icon}
       </span>
       {children}
@@ -51,8 +51,8 @@ function FinIcon({ direction }) {
   const income = direction === 'income';
   return (
     <span aria-hidden="true"
-      className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[13px] ${
-        income ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'}`}>
+      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
+        income ? 'bg-success-soft text-success ring-4 ring-success-soft/50' : 'bg-danger-soft text-danger ring-4 ring-danger-soft/50'}`}>
       {income
         ? <IconChevronUp className="h-[18px] w-[18px]" />
         : <IconChevronDown className="h-[18px] w-[18px]" />}
@@ -118,7 +118,7 @@ function FinanceReport({ shopId, currency }) {
           ]} />
       )}
       {byCategory.length > 0 && (
-        <section className="rounded-card border border-line bg-surface px-4 py-1">
+        <section className="premium-card px-4 py-1">
           <ul className="divide-y divide-line">
             {byCategory.map((row, i) => {
               const total = pickMinor(row, 'totalMinor', 'total_minor', 'amountMinor', 'amount_minor');
@@ -142,9 +142,9 @@ function FinanceReport({ shopId, currency }) {
                         : '—'}
                     </span>
                   </div>
-                  <div className="ml-[54px] mt-2 h-[7px] overflow-hidden rounded-full bg-surface-2"
+                  <div className="ml-14 mt-2 h-[7px] overflow-hidden rounded-full bg-surface-2"
                     aria-hidden="true">
-                    <i className={`block h-full rounded-full ${income ? 'bg-brand' : 'bg-danger'}`}
+                    <i className={`block h-full rounded-full ${income ? 'bg-gradient-to-r from-[#ec2c7d] to-primary' : 'bg-danger'}`}
                       style={{ width: `${Math.max(2, Math.round((Math.abs(total || 0) / maxCategory) * 100))}%` }} />
                   </div>
                 </li>
@@ -195,7 +195,7 @@ function WeeklyIncome({ transactions, currency }) {
   const best = weeks.indexOf(max);
   const shades = ['bg-brand/30', 'bg-brand/50', 'bg-brand/75', 'bg-primary'];
   return (
-    <section className="rounded-card border border-line bg-surface p-[18px]">
+    <section className="premium-card p-5">
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-[15px] font-extrabold text-ink">{t('အပတ်အလိုက် ဝင်ငွေ')}</h3>
         <span className={`${chipCls} bg-success-soft text-success`}>
@@ -208,7 +208,7 @@ function WeeklyIncome({ transactions, currency }) {
           <div key={i} className="flex flex-col items-center gap-2">
             <div className="flex h-24 w-full items-end">
               <i aria-hidden="true"
-                className={`block w-full rounded-t-[7px] ${i === best ? 'bg-primary' : shades[i]}`}
+                className={`block w-full rounded-t-full ${i === best ? 'bg-gradient-to-t from-primary to-[#ec2c7d] shadow-pink' : shades[i]}`}
                 style={{ height: `${Math.max(4, Math.round((amount / max) * 100))}%` }} />
             </div>
             <span className="text-center text-[10.5px] leading-[1.4] text-faint">
@@ -248,20 +248,23 @@ export default function Finance() {
       <FinanceReport shopId={shopId} currency={cur} />
       {data && <WeeklyIncome transactions={data.transactions} currency={cur} />}
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-base font-extrabold text-ink">{t('မကြာသေးမီ လှုပ်ရှားမှု')}</h3>
+        <h3 className="flex items-center gap-2.5 text-[17px] font-extrabold tracking-tight text-ink">
+          <span className="icon-circle h-10 w-10 ring-4 ring-primary-soft/60"><IconReceipt className="h-[18px] w-[18px]" /></span>
+          {t('မကြာသေးမီ လှုပ်ရှားမှု')}
+        </h3>
         <a href="#record-transaction"
-          className="px-1 py-2.5 text-[13px] font-bold text-brand">
+          className="inline-flex min-h-11 items-center rounded-full px-3 text-[13px] font-bold text-brand transition hover:bg-primary-soft">
           {t('မှတ်တမ်းများ')}
         </a>
       </div>
-      <section className="rounded-card border border-line bg-surface px-4 py-1">
+      <section className="premium-card px-4 py-1">
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
         {data && (
           <>
             {data.transactions.length === 0 && (
               <div className="py-6 text-center">
-                <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-tint text-primary">
+                <span className="icon-circle mx-auto mb-3 h-14 w-14 ring-4 ring-primary-soft/60">
                   <IconWallet className="h-6 w-6" />
                 </span>
                 <p className="text-sm text-muted">{t('မှတ်တမ်း မရှိသေးပါ')}</p>

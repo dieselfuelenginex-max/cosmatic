@@ -46,8 +46,8 @@ function OfflineBanner() {
   }, []);
   if (online) return null;
   return (
-    <div role="alert" className="flex items-center gap-3 rounded-card border border-warning-soft bg-warning-soft/60 p-4">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-warning-soft text-warning">
+    <div role="alert" className="flex items-center gap-3 rounded-3xl border border-warning-soft bg-warning-soft/60 shadow-soft p-4">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning ring-4 ring-warning-soft/50">
         <IconAlert className="h-5 w-5" />
       </span>
       <p className="min-w-0 text-sm leading-relaxed text-ink">
@@ -61,7 +61,7 @@ function OfflineBanner() {
 function Toast({ text }) {
   if (!text) return null;
   return (
-    <p role="status" className="flex items-center gap-2.5 rounded-control bg-primary-deep px-4 py-3.5 text-sm leading-relaxed text-white">
+    <p role="status" className="flex items-center gap-2.5 panel-gradient rounded-3xl px-5 py-4 shadow-pink text-sm leading-relaxed text-white">
       <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-lime text-primary-deep">
         <IconCheck className="h-3.5 w-3.5" />
       </span>
@@ -72,8 +72,8 @@ function Toast({ text }) {
 
 function EmptyState({ text }) {
   return (
-    <div className="rounded-card border border-line bg-surface px-5 py-10 text-center">
-      <span className="mx-auto flex h-[58px] w-[58px] items-center justify-center rounded-full bg-tint text-brand">
+    <div className="premium-card px-5 py-10 text-center">
+      <span className="icon-circle mx-auto h-14 w-14 ring-4 ring-primary-soft/60">
         <IconUsers className="h-6 w-6" />
       </span>
       <p className="mx-auto mt-4 max-w-xs text-sm leading-relaxed text-muted">{text}</p>
@@ -110,7 +110,7 @@ export default function Members() {
       {data && (
         <section className={cardCls}>
           <h2 className={`mb-2 flex items-center gap-2.5 ${sectionTitleCls}`}>
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-tint text-brand">
+            <span className="icon-circle h-11 w-11 ring-4 ring-primary-soft/60">
               <IconUsers className="h-5 w-5" />
             </span>
             {t('အဖွဲ့ဝင်များ')}
@@ -124,7 +124,7 @@ export default function Members() {
               const inactive = status && status !== 'active';
               return (
                 <li key={m.id || userId || m.email} className="flex min-h-[72px] flex-wrap items-center gap-[13px] py-4">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-lime text-base font-extrabold text-primary-deep">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-lime to-primary-soft text-base font-extrabold text-primary-deep ring-4 ring-primary-soft/60">
                     {(pick(m, 'displayName', 'display_name', 'name', 'email') || '?').trim().charAt(0).toUpperCase()}
                   </span>
                   <span className="min-w-0 flex-1">
@@ -138,7 +138,7 @@ export default function Members() {
                   </span>
                   <span className={`${chipCls} gap-1.5 py-1 font-bold ${inactive
                     ? 'bg-danger-soft text-danger'
-                    : m.role === 'OWNER' ? 'bg-primary text-on-primary' : 'bg-tint text-primary'}`}>
+                    : m.role === 'OWNER' ? 'bg-gradient-to-r from-[#ec2c7d] to-primary text-white shadow-pink' : 'bg-tint text-primary'}`}>
                     <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
                     {roleLabel(t, m.role)}{inactive ? ` · ${status}` : ''}
                   </span>
@@ -186,7 +186,7 @@ export default function Members() {
       {data && invites.length > 0 && (
         <section className={cardCls}>
           <h2 className={`mb-2 flex items-center gap-2.5 ${sectionTitleCls}`}>
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-warning-soft text-warning">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning ring-4 ring-warning-soft/50">
               <IconMail className="h-5 w-5" />
             </span>
             {t('ဖိတ်ခေါ်ထားဆဲ')}
@@ -195,7 +195,7 @@ export default function Members() {
           <ul className="divide-y divide-line text-sm">
             {invites.map((inv) => (
               <li key={inv.id || inv.email} className="flex min-h-[72px] flex-wrap items-center gap-[13px] py-4">
-                <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[13px] bg-tint text-brand">
+                <span className="icon-circle h-11 w-11 ring-4 ring-primary-soft/60">
                   <IconMail className="h-5 w-5" />
                 </span>
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold leading-relaxed text-ink">{inv.email}</span>
@@ -215,7 +215,7 @@ export default function Members() {
       {isOwner && (
         <section className={cardCls}>
           <h2 className={`mb-4 flex items-center gap-2.5 ${sectionTitleCls}`}>
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-tint text-brand">
+            <span className="icon-circle h-11 w-11 ring-4 ring-primary-soft/60">
               <IconPlus className="h-5 w-5" />
             </span>
             {t('အဖွဲ့ဝင် ဖိတ်ခေါ်မယ်')}
@@ -261,7 +261,7 @@ export default function Members() {
               </p>
             )}
             {inviteNotice && (
-              <p role="status" className="flex items-start gap-2.5 rounded-control border border-warning-soft bg-warning-soft/60 px-4 py-3.5 text-sm leading-relaxed text-warning">
+              <p role="status" className="flex items-start gap-2.5 rounded-3xl border border-warning-soft bg-warning-soft/60 px-5 py-4 shadow-soft text-sm leading-relaxed text-warning">
                 <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
                 {inviteNotice}
               </p>
@@ -307,8 +307,8 @@ export function AcceptInvite() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 pb-8 pt-20 sm:px-5">
       <HeaderControls corner />
-      <div className="w-full rounded-card border border-line bg-surface p-5">
-        <span className="flex h-[58px] w-[58px] items-center justify-center rounded-full bg-tint text-brand">
+      <div className="premium-card w-full p-6">
+        <span className="icon-circle h-14 w-14 ring-4 ring-primary-soft/60">
           <IconMail className="h-7 w-7" />
         </span>
         <h1 className="mb-4 mt-4 text-[23px] font-extrabold leading-tight tracking-tight text-ink">{t('ဖိတ်ခေါ်မှု လက်ခံမယ်')}</h1>
@@ -327,7 +327,7 @@ export function AcceptInvite() {
           </div>
         )}
         {ready && user && state === 'missing' && (
-          <p role="alert" className="flex items-start gap-2.5 rounded-control border border-danger-soft bg-danger-soft/50 px-4 py-3.5 text-sm leading-relaxed text-danger">
+          <p role="alert" className="flex items-start gap-2.5 rounded-3xl border border-danger-soft bg-danger-soft/50 px-5 py-4 shadow-soft text-sm leading-relaxed text-danger">
             <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
             {t('လင့်ခ် မမှန်ပါ — token မပါပါ')}
           </p>
@@ -341,7 +341,7 @@ export function AcceptInvite() {
         )}
         {state === 'failed' && (
           <div className="space-y-3 text-sm text-ink">
-            <p role="alert" className="flex items-start gap-2.5 rounded-control border border-danger-soft bg-danger-soft/50 px-4 py-3.5 text-sm leading-relaxed text-danger">
+            <p role="alert" className="flex items-start gap-2.5 rounded-3xl border border-danger-soft bg-danger-soft/50 px-5 py-4 shadow-soft text-sm leading-relaxed text-danger">
               <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
               {error?.message || t('အမှားဖြစ်သွားတယ်')}
             </p>

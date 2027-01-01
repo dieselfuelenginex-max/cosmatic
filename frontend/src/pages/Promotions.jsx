@@ -4,7 +4,7 @@ import { api } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { formatMinor, parseMajorToMinor } from '../lib/money.js';
 import {
-  Empty, ErrorBox, Field, Loading, PageHeader, btnCls, btnGhostCls,
+  Empty, ErrorBox, Field, Loading, PageHeader, SectionHeader, btnCls, btnGhostCls,
   cardCls, inputCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
 
@@ -36,11 +36,11 @@ export default function Promotions() {
       <PageHeader title={t('Promotion နဲ့ Loyalty')}
         subtitle={t('Promo code ဖန်တီးပါ။ Loyalty: ၁,၀၀၀ ကျပ်ဝယ်တိုင်း ၁ မှတ်၊ ၁ မှတ် = ၁၀ ကျပ်')} />
       <section className={cardCls}>
-        <h3 className="mb-3 font-bold text-ink">{t('သက်တမ်းကုန်ခါနီး ပစ္စည်းများ')}</h3>
+        <SectionHeader title={t('သက်တမ်းကုန်ခါနီး ပစ္စည်းများ')} />
         {alerts.loading ? <Loading /> : alerts.error ? <ErrorBox error={alerts.error} />
           : !alerts.data?.alerts?.length ? <Empty text={t('သက်တမ်းသတိပေးချက် မရှိပါ')} />
           : <ul className="divide-y divide-line">{alerts.data.alerts.map((a) => (
-            <li key={a.variantId} className="flex items-center justify-between gap-3 py-3 text-sm">
+            <li key={a.variantId} className="-mx-2 flex items-center justify-between gap-3 rounded-2xl px-2 py-3 text-sm transition hover:bg-surface-2">
               <span className="min-w-0"><b className="text-ink">{a.name}</b>
                 <span className="block text-muted">{a.expiryDate} · stock {a.stock}</span></span>
               <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${a.state === 'expired' ? 'bg-danger-soft text-danger' : 'bg-warning-soft text-warning'}`}>
@@ -50,7 +50,7 @@ export default function Promotions() {
       </section>
 
       <form className={`${cardCls} space-y-4`} onSubmit={create}>
-        <h3 className="font-bold text-ink">{t('Promo code အသစ်')}</h3>
+        <SectionHeader title={t('Promo code အသစ်')} />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Code"><input className={inputCls} required value={form.code}
             onChange={set('code')} placeholder="SAVE10" /></Field>
@@ -72,8 +72,8 @@ export default function Promotions() {
         {loading ? <Loading /> : error ? <ErrorBox error={error} onRetry={reload} />
           : !data?.promoCodes?.length ? <Empty text={t('Promo code မရှိသေးပါ')} />
           : <ul className="divide-y divide-line">{data.promoCodes.map((p) => (
-            <li key={p.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-              <span><b className="text-ink">{p.code}</b>
+            <li key={p.id} className="-mx-2 flex items-center justify-between gap-3 rounded-2xl px-2 py-3 text-sm transition hover:bg-surface-2">
+              <span className="min-w-0"><b className="rounded-full bg-primary-soft px-2.5 py-1 text-primary">{p.code}</b>
                 <span className="block text-muted">
                   {p.kind === 'percent' ? `${p.percent}%` : formatMinor(p.fixedMinor, 'MMK')}
                   {' · '}{p.usedCount}{p.usageLimit ? `/${p.usageLimit}` : ''} {t('ကြိမ် သုံးပြီး')}

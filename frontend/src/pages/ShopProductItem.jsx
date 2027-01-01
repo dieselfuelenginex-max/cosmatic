@@ -229,7 +229,7 @@ function ImageManager({ shopId, product, readOnly, onChanged }) {
   const iconBtn = `${btnGhostCls} w-12 px-0`;
 
   return (
-    <div className="mt-3 rounded-card border border-line bg-background/60 p-3">
+    <div className="mt-3 rounded-3xl border border-line bg-surface-2/70 p-4 shadow-soft">
       <p className="text-sm text-muted">
         {images.length} / {MAX_PRODUCT_IMAGES} · {t('ပုံ အများဆုံး ၈ ပုံသာ ထည့်နိုင်ပါတယ်')}
       </p>
@@ -241,7 +241,7 @@ function ImageManager({ shopId, product, readOnly, onChanged }) {
       {!loading && images.length === 0 && legacyUrl && (
         <div className="mt-3 flex items-center gap-3">
           <img src={legacyUrl} alt="" loading="lazy"
-            className="h-16 w-16 rounded-control object-cover" />
+            className="h-16 w-16 rounded-2xl object-cover ring-1 ring-line" />
           <p className="text-sm text-muted">{t('လက်ရှိ ပုံ URL (ဒီနေရာက စီမံလို့မရ)')}</p>
         </div>
       )}
@@ -250,9 +250,9 @@ function ImageManager({ shopId, product, readOnly, onChanged }) {
         <ul className="mt-3 space-y-2">
           {images.map((image, index) => (
             <li key={image.id || `${image.url}-${index}`}
-              className="flex flex-wrap items-center gap-3 rounded-control border border-line bg-surface p-2">
+              className="flex flex-wrap items-center gap-3 rounded-3xl border border-line bg-surface p-3 shadow-soft">
               <img src={image.url} alt={image.altText || ''} loading="lazy"
-                className="aspect-square h-16 w-16 shrink-0 rounded-control object-cover" />
+                className="aspect-square h-16 w-16 shrink-0 rounded-2xl object-cover ring-1 ring-line" />
               <div className="min-w-0 flex-1">
                 {image.isPrimary && (
                   <span className={`${chipCls} bg-tint text-primary`}>{t('အဓိကပုံ')}</span>
@@ -445,12 +445,12 @@ export function ShopProductItem({
       {/* Mockup row: min-height 72px, 46px thumb, price right. */}
       <div className="flex min-h-[72px] items-center gap-[13px] py-3">
         <button type="button" onClick={() => setDetailOpen(true)} aria-haspopup="dialog"
-          aria-label={name} className="shrink-0 rounded-[13px]">
+          aria-label={name} className="shrink-0 rounded-2xl">
           {image ? (
             <img src={image} alt="" loading="lazy"
-              className="h-[46px] w-[46px] rounded-[13px] object-cover" />
+              className="h-[46px] w-[46px] rounded-2xl object-cover ring-1 ring-line" />
           ) : (
-            <span className="relative flex h-[46px] w-[46px] items-center justify-center overflow-hidden rounded-[13px] bg-gradient-to-br from-primary-soft to-tint text-primary">
+            <span className="relative flex h-[46px] w-[46px] items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-primary-soft to-tint text-primary ring-1 ring-line">
               <IconBox className="h-5 w-5" />
             </span>
           )}
@@ -480,7 +480,7 @@ export function ShopProductItem({
 
       {/* Screen 10: product detail bottom sheet. */}
       <BottomSheet open={detailOpen} title={name} onClose={() => setDetailOpen(false)}>
-        <div className="relative mb-[18px] h-[190px] overflow-hidden rounded-[18px] bg-gradient-to-br from-primary-soft to-tint">
+        <div className="relative mb-[18px] h-[190px] overflow-hidden rounded-3xl bg-gradient-to-br from-primary-soft to-tint shadow-soft ring-1 ring-line">
           {image ? (
             <img src={image} alt="" className="h-full w-full object-cover" />
           ) : (
@@ -530,7 +530,7 @@ export function ShopProductItem({
         </dl>
         {(product.variants || []).map((v, i) => v.id && (
           <div key={`set-stock-${v.id}`}
-            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface-2/60 px-3.5 py-3">
+            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-line bg-surface-2/70 px-4 py-3.5 shadow-soft">
             <span className="min-w-0 text-[13px] font-semibold text-ink">
               {variants[i]?.name || t('Variant')}
               <span className="block text-xs font-medium text-muted">
@@ -553,7 +553,7 @@ export function ShopProductItem({
         </div>
 
         <div className="mt-5 border-t border-dashed border-line-strong pt-4">
-          <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.13em] text-faint">
+          <p className="mb-3 flex items-center gap-2.5 text-[11px] font-extrabold uppercase tracking-[0.13em] text-brand"><span className="section-bar" aria-hidden="true" />
             {t('စီမံခန့်ခွဲမှု')}
           </p>
       <div className="flex flex-wrap items-center gap-2 pb-3">
@@ -581,7 +581,7 @@ export function ShopProductItem({
       </div>
 
       {confirmArchive && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-card border border-danger-soft bg-danger-soft/50 p-3">
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-3xl border border-danger-soft bg-danger-soft/50 shadow-soft p-3">
           <p className="min-w-0 flex-1 text-sm text-danger">
             {t('ဒီပစ္စည်းကို ဆိုင်စာရင်းမှ ဖယ်ရှားမှာ သေချာလား?')}{' '}
             {t('အော်ဒါမှတ်တမ်းများ မပျက်ပါ။')}

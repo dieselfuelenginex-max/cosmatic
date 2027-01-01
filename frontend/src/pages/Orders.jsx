@@ -6,12 +6,60 @@ import {
   claimFromOrder, normalizePaymentHistory, paymentActionPath,
 } from '../lib/payment-methods.js';
 import { useI18n } from '../lib/i18n.jsx';
-import { SegTabs, productName, variantName } from './Products.jsx';
+import { productName, variantName } from './Products.jsx';
 import {
   Empty, ErrorBox, Field, Loading, PageHeader, SubmitFeedback,
-  btnCls, btnGhostCls, cardCls, chipCls, inputCls, sectionTitleCls,
-  useLoad, useSubmit,
+  chipCls, sectionTitleCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
+
+/* Pink premium (mockup hifi-mockup-pink-full screens 8-9):
+   gradient pill CTA, ghost pill, soft-shadow rounded cards. */
+const btnCls =
+  'inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full '
+  + 'bg-[linear-gradient(90deg,#ec2c7d,#d8115f)] px-5 text-sm font-bold leading-[1.35] text-white '
+  + 'shadow-[0_8px_20px_rgba(216,17,95,0.28)] transition hover:brightness-105 active:scale-[0.99] '
+  + 'disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none';
+const btnGhostCls =
+  'inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full '
+  + 'border border-line-strong bg-surface px-5 text-sm font-bold leading-[1.35] text-primary '
+  + 'shadow-sm transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40';
+const cardCls =
+  'min-w-0 rounded-[22px] border border-line bg-surface p-4 '
+  + 'shadow-[0_12px_32px_rgba(190,40,100,0.09)] sm:p-5';
+const inputCls =
+  'min-h-[50px] w-full rounded-[16px] border-[1.5px] border-line bg-surface px-4 text-base '
+  + 'text-ink shadow-sm placeholder:text-muted focus:border-brand disabled:bg-background';
+
+/** Mockup .tabs/.tab: scrollable pill status tabs, pink active. */
+function SegTabs({ tabs, value, onChange, label }) {
+  return (
+    <div role="tablist" aria-label={label}
+      className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1 [mask-image:linear-gradient(90deg,#000_92%,transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {tabs.map((tab) => {
+        const active = value === tab.value;
+        return (
+          <button key={tab.value || 'all'} type="button" role="tab" aria-selected={active}
+            onClick={() => onChange(tab.value)}
+            className={`flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2.5 text-center text-[13px] leading-[1.45] transition ${
+              active
+                ? 'bg-[linear-gradient(90deg,#ec2c7d,#d8115f)] font-extrabold text-white shadow-[0_10px_22px_rgba(216,17,95,0.32)]'
+                : 'border border-line bg-surface-2 font-semibold text-muted hover:border-line-strong hover:text-primary'}`}>
+            {tab.label}
+            {tab.count !== undefined && tab.count > 0 && (
+              <span className={`shrink-0 rounded-full px-[7px] text-[11px] font-extrabold leading-[18px] tabular-nums ${
+                active ? 'bg-white/25 text-white' : 'bg-primary-soft text-primary'}`}>
+                {tab.count}
+              </span>
+            )}
+            {tab.countText && (
+              <span className="font-semibold tabular-nums opacity-75">{tab.countText}</span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 import {
   IconCheck, IconChevronRight, IconCopy, IconImage, IconMoney, IconPlus,
   IconSearch, IconTruck, IconWallet, IconX,
@@ -52,10 +100,10 @@ const PAYMENT_METHOD_LABEL = {
 const PAGE_SIZE = 20;
 const statusChip = (st) => (st === 'completed' ? 'bg-success-soft text-success'
   : st === 'cancelled' ? 'bg-danger-soft text-danger'
-    : st === 'delivering' || st === 'confirmed' ? 'bg-pending-soft text-ink'
+    : st === 'delivering' || st === 'confirmed' ? 'bg-[#f3e8ff] text-[#6d28d9]'
       : 'bg-warning-soft text-warning');
 const paymentChip = (st) => (st === 'paid' ? 'bg-success-soft text-success'
-  : st === 'partial' ? 'bg-pending-soft text-ink' : 'bg-warning-soft text-warning');
+  : st === 'partial' ? 'bg-[#f3e8ff] text-[#6d28d9]' : 'bg-primary-soft text-primary');
 
 /** Fulfillment chip label, translated when known. */
 function useStatusLabel() {
@@ -77,7 +125,7 @@ function usePaymentLabel() {
 function SectionHeading({ icon, children }) {
   return (
     <h2 className={`flex items-center gap-3 ${sectionTitleCls}`}>
-      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-tint text-primary">
+      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(140deg,var(--color-primary-soft),var(--color-surface-2))] text-brand shadow-sm">
         {icon}
       </span>
       {children}
@@ -88,9 +136,10 @@ function SectionHeading({ icon, children }) {
 function SearchInput({ value, onChange, placeholder }) {
   return (
     <div className="relative">
-      <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
-      <input className={`${inputCls} h-12 pl-10`} placeholder={placeholder}
-        value={value} onChange={onChange} />
+      <IconSearch className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-brand" />
+      <input
+        className="min-h-[52px] w-full rounded-full border-[1.5px] border-line bg-surface pl-11 pr-4 text-base text-ink shadow-[0_10px_26px_rgba(190,40,100,0.08)] placeholder:text-muted focus:border-brand"
+        placeholder={placeholder} value={value} onChange={onChange} />
     </div>
   );
 }
@@ -116,7 +165,7 @@ export function OrderIdCopy({ orderNumber, className = '' }) {
   return (
     <button type="button" onClick={copy}
       aria-label={t('Order ID ကူးမယ်')} title={t('Order ID ကူးမယ်')}
-      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-background hover:text-primary ${className}`}>
+      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-primary-soft hover:text-primary ${className}`}>
       {copied
         ? <IconCheck className="h-[18px] w-[18px] text-brand" />
         : <IconCopy className="h-[18px] w-[18px]" />}
@@ -126,9 +175,9 @@ export function OrderIdCopy({ orderNumber, className = '' }) {
 }
 
 const AVATAR_TONES = [
-  'bg-lime text-primary-deep', 'bg-warning-soft text-warning',
+  'bg-[#ffd9e7] text-primary-deep', 'bg-[#f3e8ff] text-[#6d28d9]',
   'bg-danger-soft text-danger', 'bg-primary-soft text-primary',
-  'bg-pending-soft text-ink', 'bg-surface-2 text-muted',
+  'bg-[#ffe9f1] text-primary-deep', 'bg-surface-2 text-muted',
 ];
 export function avatarTone(name = '') {
   let hash = 0;
@@ -138,7 +187,7 @@ export function avatarTone(name = '') {
 export function Avatar({ name, size = 40 }) {
   return (
     <span aria-hidden="true" style={{ width: size, height: size }}
-      className={`flex shrink-0 items-center justify-center rounded-full font-extrabold ${avatarTone(name)}`}>
+      className={`flex shrink-0 items-center justify-center rounded-full font-extrabold shadow-[0_0_0_4px_var(--color-primary-soft)] ${avatarTone(name)}`}>
       {(name || '?').trim().charAt(0).toUpperCase()}
     </span>
   );
@@ -173,20 +222,20 @@ export function OrderProgress({ status }) {
         <span key={label} className="contents">
           {i > 0 && (
             <span aria-hidden="true"
-              className={`mb-5 mt-[10px] h-0.5 flex-1 rounded ${i <= now ? 'bg-brand' : 'bg-line-strong'}`} />
+              className={`mb-5 mt-[10px] h-[3px] flex-1 rounded-full ${i <= now ? 'bg-[linear-gradient(90deg,#f48fb8,#e91e7a)]' : 'bg-line'}`} />
           )}
           <span className="flex w-[58px] shrink-0 flex-col items-center gap-[5px]">
             <span aria-hidden="true"
-              className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 text-[11px] font-extrabold ${
+              className={`flex h-[24px] w-[24px] items-center justify-center rounded-full border-2 text-[11px] font-extrabold ${
                 i < now
-                  ? 'border-brand bg-brand text-on-primary'
+                  ? 'border-transparent bg-[linear-gradient(140deg,#ec2c7d,#d8115f)] text-white shadow-[0_6px_14px_rgba(216,17,95,0.32)]'
                   : i === now
-                    ? 'border-warning bg-surface shadow-[0_0_0_4px_var(--color-warning-soft)]'
-                    : 'border-line-strong bg-surface-2'}`}>
+                    ? 'border-brand bg-surface shadow-[0_0_0_5px_var(--color-primary-soft)]'
+                    : 'border-line bg-surface-2'}`}>
               {i < now && <IconCheck className="h-3 w-3" />}
             </span>
             <span className={`text-center text-[10.5px] leading-[1.25] ${
-              i === now ? 'font-extrabold text-warning' : 'font-semibold text-faint'}`}>
+              i === now ? 'font-extrabold text-primary' : 'font-semibold text-faint'}`}>
               {label}
             </span>
           </span>
@@ -203,8 +252,8 @@ function SlipBox({ order, shopId, currency, claim }) {
     ? t(PAYMENT_METHOD_LABEL[order.payment_method]) : order.payment_method;
   if (order.payment_method === 'cod') {
     return (
-      <div className="mt-[13px] flex items-center gap-[11px] rounded-control border border-line bg-surface-2 py-[9px] pl-[13px] pr-[9px] text-[12.5px] text-ink">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[9px] bg-surface text-primary">
+      <div className="mt-[13px] flex items-center gap-[11px] rounded-[18px] border border-line bg-surface-2 py-[10px] pl-[13px] pr-[9px] text-[12.5px] text-ink">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-surface text-primary shadow-sm">
           <IconMoney className="h-[19px] w-[19px]" />
         </span>
         <span className="min-w-0 flex-1">
@@ -216,8 +265,8 @@ function SlipBox({ order, shopId, currency, claim }) {
   }
   if (!order.has_payment_slip && !order.payment_slip_url && !claim) return null;
   return (
-    <div className="mt-[13px] flex items-center gap-[11px] rounded-control border border-primary-soft bg-primary-soft/50 py-[9px] pl-[13px] pr-[9px] text-[12.5px] text-primary">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[9px] bg-primary-soft text-brand">
+    <div className="mt-[13px] flex items-center gap-[11px] rounded-[18px] border border-primary-soft bg-primary-soft/50 py-[10px] pl-[13px] pr-[9px] text-[12.5px] text-primary">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-brand">
         <IconImage className="h-[19px] w-[19px]" />
       </span>
       <span className="min-w-0 flex-1">
@@ -233,7 +282,7 @@ function SlipBox({ order, shopId, currency, claim }) {
         </span>
       </span>
       <Link to={`/shops/${shopId}/orders/${order.id}`}
-        className="flex min-h-11 shrink-0 items-center rounded-[9px] border border-line-strong bg-surface px-[15px] text-[13px] font-extrabold text-primary">
+        className="flex min-h-11 shrink-0 items-center rounded-full border border-line-strong bg-surface px-4 text-[13px] font-extrabold text-primary shadow-sm">
         {t('ကြည့်မယ်')}
       </Link>
     </div>
@@ -270,7 +319,7 @@ function ClaimSummary({ claim, currency, compact = false }) {
   if (!rows.length) return null;
   return (
     <div className={compact
-      ? 'mt-[13px] rounded-control border border-primary-soft bg-primary-soft/50 px-[13px] py-2.5 text-[12.5px]'
+      ? 'mt-[13px] rounded-[18px] border border-primary-soft bg-primary-soft/50 px-[13px] py-2.5 text-[12.5px]'
       : 'text-sm'}>
       {!compact && (
         <p className="mb-1 font-bold text-ink">{t('ဝယ်သူ တင်ပြထားတဲ့ ငွေလွှဲ')}</p>
@@ -315,7 +364,7 @@ function PaymentHistorySection({ history, loadError, loading, currency }) {
       </div>
       {loading && <p role="status" className="text-sm text-muted">{t('ခဏစောင့်ပါ…')}</p>}
       {!loading && loadError && (
-        <p role="alert" className="rounded-control bg-warning-soft px-3 py-2 text-sm text-warning">
+        <p role="alert" className="rounded-[16px] bg-warning-soft px-3.5 py-2.5 text-sm text-warning">
           {t('ငွေပေးချေမှု မှတ်တမ်း ဖတ်မရပါ')}
         </p>
       )}
@@ -373,17 +422,18 @@ function OrderCard({
       ? t(PAYMENT_METHOD_LABEL[o.payment_method]) : o.payment_method)
     : '';
   const dangerBtn = 'inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap '
-    + 'rounded-control border border-danger-soft bg-surface px-3 text-sm leading-[1.35] '
-    + 'font-bold text-danger disabled:cursor-not-allowed disabled:opacity-40';
+    + 'rounded-full border border-danger-soft bg-surface px-4 text-sm leading-[1.35] '
+    + 'font-bold text-danger shadow-sm transition hover:bg-danger-soft/50 '
+    + 'disabled:cursor-not-allowed disabled:opacity-40';
   return (
-    <article className="rounded-card border border-line bg-surface p-4">
+    <article className="rounded-[22px] border border-line bg-[linear-gradient(170deg,var(--color-surface),var(--color-surface-2))] p-4 shadow-[0_14px_34px_rgba(190,40,100,0.11)] transition hover:border-line-strong sm:p-5">
       <div className="flex items-center justify-between gap-2.5">
         <span className="-my-2 flex min-w-0 items-center">
           <Link to={`/shops/${shopId}/orders/${o.id}`}
-            className="min-w-0 truncate text-[13px] font-extrabold tabular-nums text-ink">
+            className="inline-flex min-h-11 min-w-0 items-center truncate text-[13.5px] font-extrabold tabular-nums text-primary">
             {o.order_number}
           </Link>
-          <OrderIdCopy orderNumber={o.order_number} className="-mr-1 w-9" />
+          <OrderIdCopy orderNumber={o.order_number} className="-mr-2" />
         </span>
         <span className="shrink-0 whitespace-nowrap text-xs text-faint">
           {whenLabel(o.created_at, t, lang)}
@@ -404,21 +454,21 @@ function OrderCard({
         </span>
       </div>
       <OrderProgress status={o.status} />
-      <div className="mt-[13px] flex flex-col gap-[7px] border-t border-dashed border-line-strong pt-3 text-[13px] text-muted">
+      <div className="mt-[13px] flex flex-wrap items-center gap-2 border-t border-dashed border-line-strong pt-3.5">
         {methodLabel && (
-          <p className="flex justify-between gap-3.5">
-            <span>{t('ငွေပေးချေနည်း')}</span>
-            <b className="whitespace-nowrap font-semibold text-ink">{methodLabel}</b>
-          </p>
+          <span className={`${chipCls} bg-primary-soft px-3 py-1.5 text-primary`}>
+            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+            {t('ငွေပေးချေနည်း')} · {methodLabel}
+          </span>
         )}
         {o.payment_status && (
-          <p className="flex justify-between gap-3.5">
-            <span>{t('ငွေပေးချေမှု')}</span>
-            <b className="whitespace-nowrap font-semibold text-ink">
-              {paymentLabel(o.payment_status, o.payment_method)}
-            </b>
-          </p>
+          <span className={`${chipCls} px-3 py-1.5 ${paymentChip(o.payment_status)}`}>
+            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+            {paymentLabel(o.payment_status, o.payment_method)}
+          </span>
         )}
+      </div>
+      <div className="mt-2.5 flex flex-col gap-[7px] text-[13px] text-muted">
         {(o.net_paid_minor || 0) > 0 && (
           <p className="flex justify-between gap-3.5">
             <span>{t('ပေးပြီး')}</span>
@@ -438,7 +488,7 @@ function OrderCard({
             ? `${t('ကျန်')} ${formatMinor(remaining, currency)} · ${t('စုစုပေါင်း')}`
             : t('စုစုပေါင်း')}
         </span>
-        <span className="text-lg font-extrabold tabular-nums text-ink">
+        <span className="text-[21px] font-extrabold tabular-nums text-primary">
           {formatMinor(o.total_minor, currency)}
         </span>
       </div>
@@ -641,7 +691,7 @@ function OrderList({ shopId, shop, readOnly, counts }) {
       )}
       {!loading && visible.length > 0 && (
         <>
-          <div className="space-y-3">
+          <div className="grid items-start gap-3.5 lg:grid-cols-2">
             {visible.map((o) => (
               <OrderCard key={o.id} order={o} shopId={shopId} shop={shop}
                 readOnly={readOnly} busy={busy} onPatch={patchOrder}
@@ -702,7 +752,14 @@ export function Orders() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t('အော်ဒါများ')}
+      <PageHeader title={(
+          <span className="inline-flex items-center gap-3">
+            <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(140deg,#ec2c7d,#8e1245)] text-white shadow-[0_12px_26px_rgba(216,17,95,0.32)]">
+              <IconTruck className="h-5 w-5" />
+            </span>
+            {t('အော်ဒါများ')}
+          </span>
+        )}
         subtitle={data
           ? (attention > 0
             ? `${attention} ${t('ခု ယနေ့ ဂရုစိုက်ရန် လိုတယ်')}`
@@ -946,8 +1003,9 @@ export function OrderDetail() {
   const groupCap = 'mb-[-8px] ml-1 text-[11px] font-bold uppercase tracking-[0.13em] text-faint';
   const kv = 'flex items-baseline justify-between gap-4 border-b border-line py-3 text-[13.5px] last:border-b-0';
   const dangerBtn = 'inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap '
-    + 'rounded-control border border-danger-soft bg-surface px-3 text-sm leading-[1.35] '
-    + 'font-bold text-danger disabled:cursor-not-allowed disabled:opacity-40';
+    + 'rounded-full border border-danger-soft bg-surface px-4 text-sm leading-[1.35] '
+    + 'font-bold text-danger shadow-sm transition hover:bg-danger-soft/50 '
+    + 'disabled:cursor-not-allowed disabled:opacity-40';
   const methodLabel = paymentMethod
     ? (PAYMENT_METHOD_LABEL[paymentMethod]
       ? t(PAYMENT_METHOD_LABEL[paymentMethod]) : paymentMethod)
@@ -958,7 +1016,7 @@ export function OrderDetail() {
       {/* Screen 11 backbar: round back, title + id meta, status chip. */}
       <div className="flex min-h-11 items-center gap-2">
         <Link to={`/shops/${shopId}/orders`} aria-label={t('အော်ဒါ')}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-primary">
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-brand shadow-[0_8px_20px_rgba(190,40,100,0.12)] transition hover:bg-surface-2">
           <IconChevronRight className="h-5 w-5 rotate-180" />
         </Link>
         <span className="min-w-0 flex-1">
@@ -978,7 +1036,7 @@ export function OrderDetail() {
       </div>
 
       {order.status !== 'cancelled' && (
-        <section className="rounded-card border border-line bg-surface p-[18px] pt-1">
+        <section className="rounded-[22px] border border-line bg-[linear-gradient(170deg,var(--color-surface),var(--color-surface-2))] p-[18px] pt-1 shadow-[0_12px_32px_rgba(190,40,100,0.09)]">
           <OrderProgress status={order.status} />
         </section>
       )}
@@ -986,7 +1044,7 @@ export function OrderDetail() {
       {hasCustomerInfo && (
         <>
           <p className={groupCap}>{t('ဝယ်သူ')}</p>
-          <section className="rounded-card border border-line bg-surface p-4 sm:p-[18px]">
+          <section className="rounded-[22px] border border-line bg-surface p-4 shadow-[0_12px_32px_rgba(190,40,100,0.09)] sm:p-[18px]">
             <div className="flex items-center gap-3.5">
               <Avatar name={customerName || '?'} size={44} />
               <span className="min-w-0 flex-1">
@@ -1025,7 +1083,7 @@ export function OrderDetail() {
       )}
 
       <p className={groupCap}>{t('ပစ္စည်းများနှင့် ငွေပေးချေမှု')}</p>
-      <section className="rounded-card border border-line bg-surface px-[18px] py-1.5">
+      <section className="rounded-[22px] border border-line bg-surface px-[18px] py-1.5 shadow-[0_12px_32px_rgba(190,40,100,0.09)]">
         <dl>
           {items.map((it, idx) => (
             <div key={it.id || idx} className={kv}>
@@ -1055,7 +1113,7 @@ export function OrderDetail() {
           )}
           <div className={kv}>
             <dt className="text-muted">{t('စုစုပေါင်း')}</dt>
-            <dd className="font-extrabold tabular-nums text-ink">
+            <dd className="text-[17px] font-extrabold tabular-nums text-primary">
               {formatMinor(order.total_minor, cur)}
             </dd>
           </div>
@@ -1083,13 +1141,13 @@ export function OrderDetail() {
       </section>
 
       {paymentMethod === 'cod' && order.status === 'pending_verification' && (
-        <p className="rounded-control border border-line bg-surface-2 px-4 py-3 text-sm text-muted">
+        <p className="rounded-[18px] border border-line bg-surface-2 px-4 py-3.5 text-sm text-muted">
           {t('COD အော်ဒါ — slip စစ်ဆေးရန် မလိုပါ၊ ပစ္စည်းရောက်မှ ငွေကောက်ခံပါ။')}
         </p>
       )}
       {paymentSlipUrl && paymentMethod !== 'cod' && (
-        <div className="flex items-center gap-[11px] rounded-control border border-primary-soft bg-primary-soft/50 py-[9px] pl-[13px] pr-[9px] text-[12.5px] text-primary">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[9px] bg-primary-soft text-brand">
+        <div className="flex items-center gap-[11px] rounded-[18px] border border-primary-soft bg-primary-soft/50 py-[10px] pl-[13px] pr-[9px] text-[12.5px] text-primary">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-brand">
             <IconImage className="h-[19px] w-[19px]" />
           </span>
           <span className="min-w-0 flex-1">
@@ -1099,7 +1157,7 @@ export function OrderDetail() {
             </span>
           </span>
           <button type="button" onClick={() => setShowSlip(true)}
-            className="flex min-h-11 shrink-0 items-center rounded-[9px] border border-line-strong bg-surface px-[15px] text-[13px] font-extrabold text-primary">
+            className="flex min-h-11 shrink-0 items-center rounded-full border border-line-strong bg-surface px-4 text-[13px] font-extrabold text-primary shadow-sm">
             {t('ကြည့်မယ်')}
           </button>
         </div>
@@ -1139,7 +1197,7 @@ export function OrderDetail() {
                 </Field>
               </div>
               {isOverpayment && (
-                <div className="rounded-control border border-warning-soft bg-warning-soft/60 px-4 py-3.5">
+                <div className="rounded-[18px] border border-warning-soft bg-warning-soft/60 px-4 py-3.5">
                   <p className="text-sm font-bold text-warning">
                     {t('ပိုလွှဲထားတဲ့ ငွေ')}: {formatMinor(verifiedMinor - remainingMinor, cur)}
                   </p>
@@ -1295,7 +1353,7 @@ export function OrderDetail() {
           role="dialog" aria-modal="true" aria-label={t('ငွေလွှဲ slip')}>
           <button type="button" aria-label={t('ပိတ်မယ်')}
             className="absolute inset-0 bg-ink/60" onClick={() => setShowSlip(false)} />
-          <div className="relative max-h-full w-full max-w-lg rounded-card bg-surface p-4 shadow-xl">
+          <div className="relative max-h-full w-full max-w-lg rounded-[24px] bg-surface p-4 shadow-[0_24px_54px_rgba(190,40,100,0.28)]">
             <div className="mb-3 flex items-center justify-between">
               <h3 className={sectionTitleCls}>{t('ငွေလွှဲ slip')}</h3>
               <button type="button" aria-label={t('ပိတ်မယ်')} onClick={() => setShowSlip(false)}
@@ -1304,7 +1362,7 @@ export function OrderDetail() {
               </button>
             </div>
             <img src={paymentSlipUrl} alt={t('ငွေလွှဲ slip')}
-              className="max-h-[75dvh] w-full rounded-control object-contain" />
+              className="max-h-[75dvh] w-full rounded-[18px] object-contain" />
           </div>
         </div>
       )}

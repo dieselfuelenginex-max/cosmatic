@@ -35,8 +35,8 @@ function OfflineBanner() {
   }, []);
   if (online) return null;
   return (
-    <div role="alert" className="flex items-center gap-3 rounded-card border border-warning-soft bg-warning-soft/60 p-4">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-warning-soft text-warning">
+    <div role="alert" className="flex items-center gap-3 rounded-3xl border border-warning-soft bg-warning-soft/60 shadow-soft p-4">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning ring-4 ring-warning-soft/50">
         <IconAlert className="h-5 w-5" />
       </span>
       <p className="min-w-0 text-sm leading-relaxed text-ink">
@@ -54,12 +54,12 @@ function CatalogSkeleton() {
       className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2">
       {[0, 1, 2, 3].map((i) => (
         <div key={i} aria-hidden="true"
-          className="overflow-hidden rounded-card border border-line bg-surface">
+          className="premium-card overflow-hidden">
           <div className="aspect-[4/3] max-h-[108px] w-full bg-line/50 motion-safe:animate-pulse sm:max-h-none" />
           <div className="p-3">
             <div className="h-3 w-2/5 rounded-full bg-line/60 motion-safe:animate-pulse" />
             <div className="mt-2.5 h-3.5 w-full rounded-full bg-line/50 motion-safe:animate-pulse" />
-            <div className="mt-3 h-12 w-full rounded-control bg-line/40 motion-safe:animate-pulse" />
+            <div className="mt-3 h-12 w-full rounded-full bg-line/40 motion-safe:animate-pulse" />
           </div>
         </div>
       ))}
@@ -70,8 +70,8 @@ function CatalogSkeleton() {
 
 function EmptyState({ text, action }) {
   return (
-    <div className="rounded-card border border-line bg-surface px-5 py-10 text-center">
-      <span className="mx-auto flex h-[58px] w-[58px] items-center justify-center rounded-full bg-tint text-brand">
+    <div className="premium-card px-5 py-10 text-center">
+      <span className="icon-circle mx-auto h-14 w-14 ring-4 ring-primary-soft/60">
         <IconBox className="h-6 w-6" />
       </span>
       <p className="mx-auto mt-4 max-w-sm text-sm leading-relaxed text-muted">{text}</p>
@@ -83,7 +83,7 @@ function EmptyState({ text, action }) {
 function Toast({ text }) {
   if (!text) return null;
   return (
-    <p role="status" className="flex items-center gap-2.5 rounded-control bg-primary-deep px-4 py-3.5 text-sm leading-relaxed text-white">
+    <p role="status" className="flex items-center gap-2.5 panel-gradient rounded-3xl px-5 py-4 shadow-pink text-sm leading-relaxed text-white">
       <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-lime text-primary-deep">
         <IconCheck className="h-3.5 w-3.5" />
       </span>
@@ -102,7 +102,7 @@ function VariantCheckboxes({ product, selected, onToggle, readOnly, disabled }) 
     <div className="mt-1 divide-y divide-line">
       {variants.map((v) => (
         <label key={v.id || v.name}
-          className="flex min-h-11 cursor-pointer items-center gap-3 py-2 text-sm leading-relaxed text-ink">
+          className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl px-2 py-2 text-sm leading-relaxed text-ink transition hover:bg-surface-2 has-[:checked]:bg-primary-soft/60">
           <input
             type="checkbox"
             className="h-5 w-5 shrink-0"
@@ -126,8 +126,10 @@ function VariantCheckboxes({ product, selected, onToggle, readOnly, disabled }) 
 function DetailSection({ title, children }) {
   if (!children) return null;
   return (
-    <div className="mt-5">
-      <h3 className="text-base font-extrabold tracking-tight text-ink">{title}</h3>
+    <div className="mt-5 rounded-3xl bg-surface-2/70 p-4">
+      <h3 className="flex items-center gap-2.5 text-base font-extrabold tracking-tight text-ink">
+        <span className="section-bar" aria-hidden="true" />{title}
+      </h3>
       <div className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-muted">{children}</div>
     </div>
   );
@@ -251,7 +253,7 @@ export function AddCentral({ shopId, readOnly, onAdded }) {
       <OfflineBanner />
       <div className="relative">
         <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-faint" />
-        <input className={`${inputCls} h-[50px] border-line-strong pl-11`} placeholder={t('ပစ္စည်း ရှာမယ်…')}
+        <input className={`${inputCls} h-[52px] pl-11`} placeholder={t('ပစ္စည်း ရှာမယ်…')}
           value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
       </div>
       <div className="flex flex-wrap gap-2">
@@ -295,7 +297,7 @@ export function AddCentral({ shopId, readOnly, onAdded }) {
           const hasSelection = selectedVariantIds(p.id).length > 0;
           return (
             <article key={p.id}
-              className="flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface">
+              className="premium-card flex h-full flex-col overflow-hidden transition hover:shadow-pink">
               <button type="button" className="relative block w-full shrink-0 text-left"
                 onClick={() => openDetail(p)}
                 aria-label={`${t('အသေးစိတ် ကြည့်မယ်')} — ${name}`}>
@@ -303,7 +305,7 @@ export function AddCentral({ shopId, readOnly, onAdded }) {
                   <img src={image} alt="" loading="lazy"
                     className="aspect-[4/3] max-h-[108px] w-full object-cover sm:max-h-none" />
                 ) : (
-                  <span className="flex aspect-[4/3] max-h-[108px] w-full items-center justify-center bg-tint text-brand sm:max-h-none">
+                  <span className="flex aspect-[4/3] max-h-[108px] w-full items-center justify-center bg-gradient-to-br from-primary-soft to-tint text-brand sm:max-h-none">
                     <IconBox className="h-10 w-10" />
                   </span>
                 )}
@@ -314,7 +316,7 @@ export function AddCentral({ shopId, readOnly, onAdded }) {
                   </span>
                 )}
               </button>
-              <div className="flex h-full flex-col p-3">
+              <div className="flex h-full flex-col p-4">
                 <p className="truncate text-[10.5px] font-extrabold uppercase leading-relaxed tracking-[0.11em] text-faint">
                   {brandName(p) || categoryName(p) || '\u00a0'}
                 </p>
@@ -351,7 +353,7 @@ export function AddCentral({ shopId, readOnly, onAdded }) {
       {detail && (
         <Modal title={productDisplayName(detail.product, t('ပစ္စည်း အသေးစိတ်'))}
           onClose={() => setDetail(null)}>
-          <div className="relative overflow-hidden rounded-[18px]">
+          <div className="relative overflow-hidden rounded-3xl shadow-soft ring-1 ring-line">
             <ImageGallery images={productImages(detail.product)}
               name={productDisplayName(detail.product)} />
             {isAdded(detail.product) && (
@@ -367,7 +369,7 @@ export function AddCentral({ shopId, readOnly, onAdded }) {
           <div className="mt-2"><BrandCategoryChips product={detail.product} /></div>
           {detail.loading && <Loading />}
           {detail.error && (
-            <p role="alert" className="mt-4 flex items-start gap-2.5 rounded-control border border-warning-soft bg-warning-soft/60 px-4 py-3.5 text-sm leading-relaxed text-warning">
+            <p role="alert" className="mt-4 flex items-start gap-2.5 rounded-3xl border border-warning-soft bg-warning-soft/60 px-5 py-4 shadow-soft text-sm leading-relaxed text-warning">
               <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
               {t('အသေးစိတ် ဖတ်လို့မရပါ — အခြေခံအချက်အလက်ပဲ ပြထားပါတယ်')}
             </p>

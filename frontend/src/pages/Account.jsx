@@ -7,13 +7,13 @@ import { HeaderControls } from '../lib/theme.jsx';
 import { asList, fmtDateTime, pick } from '../lib/shape.js';
 import { IconChevronRight, IconLogout, IconShield, IconStore } from '../components/icons.jsx';
 import {
-  Empty, ErrorBox, Field, Loading, ProfileCard, SubmitFeedback,
+  Empty, ErrorBox, Field, Loading, ProfileCard, SectionHeader, SubmitFeedback,
   btnCls, btnGhostCls, cardCls, inputCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
 import { AmberAlert, StatusChip, groupCapCls } from './ShopLayout.jsx';
 
 const ghostSmCls =
-  'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-3.5 text-sm font-bold text-primary';
+  'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border-[1.5px] border-line-strong bg-surface px-4 text-sm font-bold text-primary shadow-soft transition hover:bg-primary-soft';
 
 export default function Account() {
   const { t, lang } = useI18n();
@@ -61,7 +61,8 @@ export default function Account() {
             </Link>
             <HeaderControls />
           </div>
-          <h1 className="mt-1 text-[23px] font-extrabold leading-[1.25] tracking-[-0.02em] text-ink lg:text-[26px]">
+          <span className="section-bar mt-2" aria-hidden="true" />
+          <h1 className="mt-3 text-[23px] font-extrabold leading-[1.25] tracking-[-0.02em] text-ink lg:text-[26px]">
             {t('အကောင့်')}
           </h1>
           <p className="mt-[5px] break-all text-[13px] leading-[1.55] text-muted">{user.email}</p>
@@ -79,7 +80,7 @@ export default function Account() {
               <IconStore className="h-[18px] w-[18px]" />{t('ဆိုင်ပြောင်းမယ်')}
             </Link>
             <button type="button"
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control border border-danger-soft bg-surface px-3.5 text-sm font-bold text-danger"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border-[1.5px] border-danger-soft bg-surface px-4 text-sm font-bold text-danger shadow-soft transition hover:bg-danger-soft/50"
               onClick={async () => { await signOut(); navigate('/login'); }}>
               <IconLogout className="h-[18px] w-[18px]" />{t('ထွက်')}
             </button>
@@ -88,8 +89,8 @@ export default function Account() {
 
         {isPlatformAdmin && (
           <Link to="/platform"
-            className="flex min-h-[72px] items-center gap-3.5 rounded-card border border-line bg-surface px-4 py-4">
-            <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[13px] bg-primary-soft text-brand">
+            className="premium-card flex min-h-[72px] items-center gap-3.5 px-4 py-4 transition hover:bg-surface-2">
+            <span className="icon-circle h-11 w-11 ring-4 ring-primary-soft/60">
               <IconShield className="h-5 w-5" />
             </span>
             <span className="min-w-0 flex-1">
@@ -107,7 +108,7 @@ export default function Account() {
         <p className={groupCapCls}>{t('ကိုယ်ရေးအချက်အလက် ပြင်မယ်')}</p>
         <section className={cardCls}>
           <dl>
-            <div className="flex items-center justify-between gap-[18px] border-b border-line py-3 text-[13.5px] leading-[1.55]">
+            <div className="flex items-center justify-between gap-[18px] rounded-2xl bg-surface-2 px-4 py-3.5 text-[13.5px] leading-[1.55]">
               <dt className="shrink-0 text-muted">Email</dt>
               <dd className="flex min-w-0 items-center gap-2 text-right font-bold text-ink">
                 <span className="truncate">{user.email}</span>
@@ -164,9 +165,9 @@ export default function Account() {
 
         <p className={groupCapCls}>{t('Password နဲ့ လုံခြုံရေး')}</p>
         <section className={cardCls}>
-          <h2 className="text-base font-extrabold leading-[1.25] text-ink">{t('Password ပြောင်းမယ်')}</h2>
+          <SectionHeader icon={<IconShield className="h-5 w-5" />} title={t('Password ပြောင်းမယ်')} />
           <form
-            className="mt-5"
+            className="mt-1"
             onSubmit={(e) => {
               e.preventDefault();
               if (newPassword !== confirmPassword) {
@@ -190,7 +191,7 @@ export default function Account() {
                   <input className={inputCls} type="password" required value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" />
                 </Field>
-                <p className="mt-2 text-[12.5px] leading-[1.5] text-muted">
+                <p className="mt-2 pl-2 text-[12.5px] leading-[1.5] text-muted">
                   {t('အနည်းဆုံး စာလုံး ၁၂ လုံး ထည့်ပါ')}
                 </p>
               </div>
@@ -220,7 +221,7 @@ export default function Account() {
               const isCurrent = s.current ?? s.isCurrent ?? s.is_current;
               return (
                 <li key={s.id} className="flex min-h-[72px] flex-wrap items-center gap-3.5 py-4">
-                  <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[13px] bg-primary-soft text-brand">
+                  <span className="icon-circle h-11 w-11 ring-4 ring-primary-soft/60">
                     <IconShield className="h-5 w-5" />
                   </span>
                   <span className="min-w-0 flex-1">

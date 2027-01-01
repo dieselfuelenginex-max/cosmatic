@@ -14,9 +14,42 @@ import {
   IconPlus, IconReceipt, IconShield, IconStore,
 } from '../components/icons.jsx';
 import {
-  Empty, ErrorBox, Field, KpiCard, KpiGrid, Loading, PageHeader, PermissionBox, SubmitFeedback,
-  btnCls, btnGhostCls, cardCls, chipCls, inputCls, sectionTitleCls, useLoad, useSubmit,
+  Empty, ErrorBox, Field, Loading, PageHeader, PermissionBox, SubmitFeedback,
+  chipCls, sectionTitleCls, useLoad, useSubmit,
 } from '../components/ui.jsx';
+
+/* Pink premium (mockup hifi-mockup-pink-full screen 19): purple/pink
+   gradient stat hero, pink bar chart, rounded shadow rows. */
+const btnCls =
+  'inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full '
+  + 'bg-[linear-gradient(90deg,#8b3dff,#d8115f)] px-5 text-sm font-bold leading-[1.35] text-white '
+  + 'shadow-[0_8px_20px_rgba(139,61,255,0.30)] transition hover:brightness-105 active:scale-[0.99] '
+  + 'disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none';
+const btnGhostCls =
+  'inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full '
+  + 'border border-line-strong bg-surface px-5 text-sm font-bold leading-[1.35] text-primary '
+  + 'shadow-sm transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40';
+const cardCls =
+  'min-w-0 rounded-[22px] border border-line bg-surface p-4 '
+  + 'shadow-[0_12px_32px_rgba(190,40,100,0.09)] sm:p-5';
+const inputCls =
+  'min-h-[50px] w-full rounded-[16px] border-[1.5px] border-line bg-surface px-4 text-base '
+  + 'text-ink shadow-sm placeholder:text-muted focus:border-brand disabled:bg-background';
+const searchCls =
+  'min-h-[52px] w-full rounded-full border-[1.5px] border-line bg-surface px-5 text-base '
+  + 'text-ink shadow-[0_10px_26px_rgba(190,40,100,0.08)] placeholder:text-muted focus:border-brand';
+const rowCls =
+  'flex flex-wrap items-center gap-3 rounded-[18px] border border-line '
+  + 'bg-[linear-gradient(165deg,var(--color-surface),var(--color-surface-2))] px-4 py-3.5 '
+  + 'shadow-[0_8px_22px_rgba(190,40,100,0.07)] transition hover:border-line-strong';
+function RowAvatar({ name }) {
+  return (
+    <span aria-hidden="true"
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(140deg,#ffd9e7,#f3e8ff)] font-extrabold text-primary-deep shadow-[0_0_0_4px_var(--color-primary-soft)]">
+      {(name || '?').trim().charAt(0).toUpperCase()}
+    </span>
+  );
+}
 
 // Platform admin — visible only when GET /platform/overview
 // succeeds for the signed-in user (server-derived, never a
@@ -74,7 +107,7 @@ function MfaChallengeModal() {
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-4 sm:items-center"
       role="dialog" aria-modal="true" aria-label={t('MFA အတည်ပြုရန် လိုအပ်ပါတယ်')}>
       <form
-        className="w-full max-w-sm space-y-3 rounded-card border border-line bg-surface p-5"
+        className="w-full max-w-sm space-y-3 rounded-[24px] border border-line bg-surface p-5 shadow-[0_24px_54px_rgba(139,61,255,0.28)]"
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
@@ -88,8 +121,10 @@ function MfaChallengeModal() {
           }
         }}
       >
-        <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
-          <IconKey className="h-5 w-5 text-primary" />
+        <h2 className="flex items-center gap-3 text-base font-extrabold text-ink">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(140deg,#8b3dff,#d8115f)] text-white shadow-[0_10px_22px_rgba(139,61,255,0.32)]">
+            <IconKey className="h-5 w-5" />
+          </span>
           {t('MFA အတည်ပြုရန် လိုအပ်ပါတယ်')}
         </h2>
         <p className="text-sm text-muted">
@@ -124,15 +159,15 @@ export default function PlatformLayout() {
       <MfaChallengeModal />
       <header className="mb-5">
         <div className="flex items-center justify-between gap-2">
-          <Link to="/shops" className="inline-flex min-h-12 items-center gap-1 text-sm font-medium text-brand">
+          <Link to="/shops" className="inline-flex min-h-11 items-center gap-1 rounded-full border border-line bg-surface px-4 text-sm font-bold text-brand shadow-sm transition hover:bg-surface-2">
             <IconChevronRight className="h-4 w-4 rotate-180" />
             {t('ဆိုင်များ')}
           </Link>
           <HeaderControls />
         </div>
-        <h1 className="mt-1 flex items-center gap-3 text-[28px] font-semibold leading-tight tracking-tight text-ink">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary text-on-primary">
-            <IconShield className="h-5 w-5" />
+        <h1 className="mt-3 flex items-center gap-3.5 text-[28px] font-extrabold leading-tight tracking-tight text-ink">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] bg-[linear-gradient(140deg,#8b3dff,#d8115f)] text-white shadow-[0_14px_30px_rgba(139,61,255,0.34)]">
+            <IconShield className="h-6 w-6" />
           </span>
           {t('Platform စီမံခန့်ခွဲမှု')}
         </h1>
@@ -154,8 +189,8 @@ export default function PlatformLayout() {
                 to={path ? `/platform/${path}` : '/platform'}
                 end={path === ''}
                 className={({ isActive }) => (isActive
-                  ? 'inline-flex min-h-12 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-meta font-medium text-on-primary'
-                  : 'inline-flex min-h-12 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-meta text-muted')}
+                  ? 'inline-flex min-h-12 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full bg-[linear-gradient(90deg,#8b3dff,#d8115f)] px-4 py-2 text-meta font-extrabold text-white shadow-[0_10px_24px_rgba(139,61,255,0.34)]'
+                  : 'inline-flex min-h-12 shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-meta font-semibold text-muted shadow-sm transition hover:border-line-strong hover:text-primary')}
               >
                 <Icon className="h-4 w-4" />
                 {t(label)}
@@ -190,24 +225,94 @@ export function PlatformOverview() {
   ].filter(([key]) => typeof (data?.overview ?? data)?.[key] === 'number');
   const rest = entries.filter(([key]) => !known.some(([k]) => k === key));
 
+  const overview = data.overview ?? data;
+  const hero = known.find(([key]) => key === 'shops') || known[0];
+  const heroSub = known.find(([key]) => key === 'activeSubscriptions');
+  const statCards = known.filter(([key]) => key !== hero?.[0]);
+  const chartMax = Math.max(...known.map(([key]) => overview[key]), 1);
+
   return (
     <div className="space-y-5">
       <PageHeader title={t('အကျဉ်း')} subtitle={t('Platform အခြေအနေ')} />
       {entries.length === 0 && <Empty text={t('အချက်အလက် မရှိသေးပါ')} />}
-      {known.length > 0 && (
-        <KpiGrid>
-          {known.map(([key, label]) => (
-            <KpiCard key={key} label={label} value={(data.overview ?? data)[key]} icon={IconChart} />
+      {hero && (
+        <section className="relative overflow-hidden rounded-[24px] bg-[linear-gradient(130deg,#8b3dff,#6d28d9_45%,#d8115f)] p-5 text-white shadow-[0_20px_44px_rgba(109,40,217,0.34)] sm:p-6">
+          <span aria-hidden="true" className="pointer-events-none absolute -right-[50px] -top-[80px] h-[200px] w-[200px] rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.30),transparent_68%)]" />
+          <span aria-hidden="true" className="pointer-events-none absolute -bottom-[80px] -left-[30px] h-[170px] w-[170px] rounded-full bg-[radial-gradient(circle,rgba(255,185,210,0.40),transparent_68%)]" />
+          <div className="relative flex flex-wrap items-end justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-white/80">
+                {hero[1]}
+              </p>
+              <p className="mt-1 text-[42px] font-extrabold leading-[1.1] tabular-nums">
+                {overview[hero[0]]}
+              </p>
+              {heroSub && (
+                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1.5 text-[12.5px] font-bold leading-[1.4]">
+                  {heroSub[1]} · {overview[heroSub[0]]}
+                </p>
+              )}
+            </div>
+            <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[18px] bg-white/20 shadow-inner">
+              <IconStore className="h-7 w-7" />
+            </span>
+          </div>
+        </section>
+      )}
+      {statCards.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {statCards.map(([key, label]) => (
+            <div key={key}
+              className="min-w-0 rounded-[22px] border border-line bg-[linear-gradient(165deg,var(--color-surface),var(--color-surface-2))] p-4 shadow-[0_12px_30px_rgba(190,40,100,0.10)]">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[linear-gradient(140deg,#f3e8ff,var(--color-primary-soft))] text-[#6d28d9]">
+                <IconChart className="h-5 w-5" />
+              </span>
+              <p className="mt-3 truncate text-[12px] font-semibold leading-[1.45] text-muted">
+                {label}
+              </p>
+              <p className="truncate text-[24px] font-extrabold leading-[1.2] tabular-nums text-ink">
+                {overview[key]}
+              </p>
+            </div>
           ))}
-        </KpiGrid>
+        </div>
+      )}
+      {known.length > 1 && (
+        <section className={cardCls}>
+          <h3 className="text-base font-extrabold leading-[1.25] text-ink">
+            {t('Platform အခြေအနေ')}
+          </h3>
+          <div className="mt-4 flex h-44 items-end gap-2.5 sm:gap-4" role="img"
+            aria-label={known.map(([key, label]) => `${label}: ${overview[key]}`).join(', ')}>
+            {known.map(([key, label], i) => (
+              <div key={key} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
+                <span className="text-[12px] font-extrabold tabular-nums text-primary">
+                  {overview[key]}
+                </span>
+                <span aria-hidden="true"
+                  className={`w-full max-w-[54px] rounded-t-[10px] ${
+                    i % 2
+                      ? 'bg-[linear-gradient(180deg,#a78bfa,#6d28d9)]'
+                      : 'bg-[linear-gradient(180deg,#f48fb8,#e91e7a)]'}`}
+                  style={{
+                    height: `${Math.max(overview[key] > 0 ? 6 : 1.5, (overview[key] / chartMax) * 100)}%`,
+                    boxShadow: '0 8px 18px rgba(190,40,100,0.20)',
+                  }} />
+                <span className="w-full truncate text-center text-[11px] font-semibold leading-[1.4] text-muted">
+                  {label}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
       {rest.length > 0 && (
         <section className={cardCls}>
-          <dl className="divide-y divide-line text-sm">
+          <dl className="flex flex-col gap-2.5 text-sm">
             {rest.map(([key, value]) => (
-              <div key={key} className="flex items-center justify-between gap-3 py-2.5">
-                <dt className="truncate text-muted">{key}</dt>
-                <dd className="shrink-0 font-medium text-ink">{String(value)}</dd>
+              <div key={key} className={rowCls}>
+                <dt className="min-w-0 flex-1 truncate text-muted">{key}</dt>
+                <dd className="shrink-0 font-extrabold tabular-nums text-ink">{String(value)}</dd>
               </div>
             ))}
           </dl>
@@ -231,18 +336,19 @@ export function PlatformShops() {
   return (
     <div className="space-y-5">
       <PageHeader title={t('ဆိုင်များ')} subtitle={t('ဆိုင် အခြေအနေ စီမံမယ်')} />
-      <input className={inputCls} placeholder={t('ဆိုင် ရှာမယ်…')} value={search}
+      <input className={searchCls} placeholder={t('ဆိုင် ရှာမယ်…')} value={search}
         onChange={(e) => setSearch(e.target.value)} />
       {loading && <Loading />}
       {error && <ErrorBox error={error} onRetry={reload} />}
       {data && shops.length === 0 && <Empty text={t('ဆိုင် မတွေ့ပါ')} />}
       {data && shops.length > 0 && (
         <section className={cardCls}>
-          <ul className="divide-y divide-line text-sm">
+          <ul className="flex flex-col gap-2.5 text-sm">
             {shops.map((shop) => (
-              <li key={shop.id} className="flex flex-wrap items-center gap-3 py-3">
+              <li key={shop.id} className={rowCls}>
+                <RowAvatar name={shop.name} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-ink">{shop.name}</span>
+                  <span className="block truncate font-bold text-ink">{shop.name}</span>
                   <span className="block truncate text-muted">
                     {[shop.slug, pick(shop, 'ownerEmail', 'owner_email'),
                       fmtDate(pick(shop, 'createdAt', 'created_at'), lang)]
@@ -255,7 +361,7 @@ export function PlatformShops() {
                 </span>
                 <select
                   aria-label={t('အခြေအနေ')}
-                  className={`${inputCls} h-10 w-auto`}
+                  className="min-h-11 w-auto rounded-full border-[1.5px] border-line bg-surface px-3.5 text-base text-ink shadow-sm focus:border-brand disabled:bg-background"
                   value={shop.status || 'active'}
                   disabled={busy}
                   onChange={(e) => {
@@ -348,11 +454,12 @@ function CatalogKind({ kind }) {
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
         {data && items.length === 0 && <Empty text={t('အချက်အလက် မရှိသေးပါ')} />}
-        <ul className="divide-y divide-line text-sm">
+        <ul className="flex flex-col gap-2.5 text-sm">
           {items.map((item) => (
-            <li key={item.id} className="flex flex-wrap items-center gap-3 py-3">
+            <li key={item.id} className={rowCls}>
+              <RowAvatar name={pick(item, 'name', 'title')} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium text-ink">
+                <span className="block truncate font-bold text-ink">
                   {pick(item, 'name', 'title') || '(အမည်မရှိ)'}
                 </span>
                 <span className="block truncate text-muted">
@@ -460,7 +567,7 @@ function CatalogKind({ kind }) {
                 </select>
               </Field>
               {!editingId && (
-                <fieldset className="space-y-3 rounded-control border border-line p-3">
+                <fieldset className="space-y-3 rounded-[18px] border border-line bg-surface-2/40 p-3.5">
                   <legend className="px-1 text-sm font-medium text-ink">
                     {t('Variant များ (အနည်းဆုံး ၁ ခု)')}
                   </legend>
@@ -543,8 +650,8 @@ export function PlatformCatalog() {
         {CATALOG_KINDS.map(([value, label]) => (
           <button key={value} type="button" onClick={() => setKind(value)}
             className={kind === value
-              ? 'min-h-12 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-meta font-medium text-on-primary'
-              : 'min-h-12 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-meta text-muted'}>
+              ? 'min-h-12 whitespace-nowrap rounded-full bg-[linear-gradient(90deg,#8b3dff,#d8115f)] px-4 py-2 text-meta font-extrabold text-white shadow-[0_10px_24px_rgba(139,61,255,0.34)]'
+              : 'min-h-12 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-meta font-semibold text-muted shadow-sm transition hover:border-line-strong hover:text-primary'}>
             {t(label)}
           </button>
         ))}
@@ -597,15 +704,16 @@ export function PlatformPlans() {
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
         {data && plans.length === 0 && <Empty text={t('Plan မရှိသေးပါ')} />}
-        <ul className="divide-y divide-line text-sm">
+        <ul className="flex flex-col gap-2.5 text-sm">
           {plans.map((plan) => {
             const priceMinor = pickMinor(plan, 'priceMinor', 'price_minor');
             const currency = pick(plan, 'currencyCode', 'currency_code') || 'MMK';
             const period = pick(plan, 'billingPeriod', 'billing_period') || 'monthly';
             return (
-              <li key={plan.id} className="flex flex-wrap items-center gap-3 py-3">
+              <li key={plan.id} className={rowCls}>
+                <RowAvatar name={plan.name || plan.code} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-ink">{plan.name || plan.code || plan.id}</span>
+                  <span className="block truncate font-bold text-ink">{plan.name || plan.code || plan.id}</span>
                   <span className="block truncate text-muted">
                     {[priceMinor != null
                       ? `${formatMinor(priceMinor, currency)}/${period === 'yearly' ? t('နှစ်') : t('လ')}`
@@ -668,7 +776,7 @@ export function PlatformPlans() {
                 <option value="archived">archived</option>
               </select>
             </Field>
-            <fieldset className="space-y-3 rounded-control border border-line p-3">
+            <fieldset className="space-y-3 rounded-[18px] border border-line bg-surface-2/40 p-3.5">
               <legend className="px-1 text-sm font-medium text-ink">Limits</legend>
               <p className="text-meta text-muted">
                 {t('ဗလာထားရင် အကန့်အသတ်မရှိ ဖြစ်ပါမယ်')}
@@ -719,11 +827,12 @@ export function PlatformSubscriptions() {
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
         {data && subs.length === 0 && <Empty text={t('Subscription မရှိသေးပါ')} />}
-        <ul className="divide-y divide-line text-sm">
+        <ul className="flex flex-col gap-2.5 text-sm">
           {subs.map((sub) => (
-            <li key={sub.id} className="flex flex-wrap items-center gap-3 py-3">
+            <li key={sub.id} className={rowCls}>
+              <RowAvatar name={pick(sub, 'shopName', 'shop_name')} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium text-ink">
+                <span className="block truncate font-bold text-ink">
                   {pick(sub, 'shopName', 'shop_name') || pick(sub, 'shopId', 'shop_id') || sub.id}
                 </span>
                 <span className="block truncate text-muted">
@@ -795,13 +904,13 @@ export function PlatformInvoices() {
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
         {data && invoices.length === 0 && <Empty text={t('Invoice မရှိသေးပါ')} />}
-        <ul className="divide-y divide-line text-sm">
+        <ul className="flex flex-col gap-2.5 text-sm">
           {invoices.map((inv) => {
             const amountMinor = pickMinor(inv, 'amountMinor', 'amount_minor', 'totalMinor', 'total_minor');
             const currency = pick(inv, 'currencyCode', 'currency_code') || 'MMK';
             const payments = asList(inv, 'payments');
             return (
-              <li key={inv.id} className="py-3">
+              <li key={inv.id} className={`${rowCls} flex-col items-stretch`}>
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium text-ink">
@@ -813,7 +922,7 @@ export function PlatformInvoices() {
                         .filter((v) => v && v !== '—').join(' · ')}
                     </span>
                   </span>
-                  <span className="font-semibold text-ink">
+                  <span className="font-extrabold tabular-nums text-primary">
                     {amountMinor != null ? formatMinor(amountMinor, currency) : '—'}
                   </span>
                   <span className={`${chipCls} ${inv.status === 'paid'
@@ -840,7 +949,7 @@ export function PlatformInvoices() {
                 )}
                 {payFor === inv.id && (
                   <form
-                    className="mt-3 space-y-3 rounded-control bg-tint/50 p-3"
+                    className="mt-3 space-y-3 rounded-[18px] border border-line bg-surface-2/70 p-3.5"
                     onSubmit={(e) => {
                       e.preventDefault();
                       const amountMinor2 = parseMajorToMinor(pay.amount, currency);
@@ -938,15 +1047,16 @@ export function PlatformAudit() {
   return (
     <div className="space-y-5">
       <PageHeader title={t('Audit မှတ်တမ်း')} subtitle={t('Platform လုပ်ဆောင်ချက်များ')} />
-      <input className={inputCls} placeholder={t('ရှာမယ်…')} value={search}
+      <input className={searchCls} placeholder={t('ရှာမယ်…')} value={search}
         onChange={(e) => setSearch(e.target.value)} />
       <section className={cardCls}>
         {loading && <Loading />}
         {error && <ErrorBox error={error} onRetry={reload} />}
         {data && logs.length === 0 && <Empty text={t('မှတ်တမ်း မရှိသေးပါ')} />}
-        <ul className="divide-y divide-line text-sm">
+        <ul className="flex flex-col gap-2.5 text-sm">
           {logs.map((log) => (
-            <li key={log.id || `${log.action}-${log.created_at || log.createdAt}`} className="py-3">
+            <li key={log.id || `${log.action}-${log.created_at || log.createdAt}`}
+              className={`${rowCls} flex-col items-stretch gap-1`}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`${chipCls} bg-tint text-primary`}>{log.action || '—'}</span>
                 <span className="truncate font-medium text-ink">
@@ -1004,7 +1114,7 @@ export function PlatformMfa() {
         <p className="text-muted">
           {t('Recovery code တွေကို လုံခြုံတဲ့နေရာမှာ သိမ်းထားပါ — တစ်ခါပဲ ပြပါမယ်')}
         </p>
-        <ul className="mt-1 grid gap-1 rounded-control bg-tint/60 px-3 py-2 font-mono text-meta text-ink sm:grid-cols-2">
+        <ul className="mt-1 grid gap-1 rounded-[16px] border border-line bg-surface-2 px-3.5 py-2.5 font-mono text-meta text-ink sm:grid-cols-2">
           {codes.map((recovery) => (
             <li key={String(recovery)}>{String(recovery)}</li>
           ))}
@@ -1041,8 +1151,8 @@ export function PlatformMfa() {
       <PageHeader title="MFA" subtitle={t('Authenticator app ဖြင့် နှစ်ဆင့် အတည်ပြုမှု')} />
       <section className={cardCls}>
         <h2 className={`mb-3 flex items-center gap-2 ${sectionTitleCls}`}>
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint text-primary">
-            <IconKey className="h-4 w-4" />
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(140deg,#8b3dff,#d8115f)] text-white shadow-[0_10px_22px_rgba(139,61,255,0.32)]">
+            <IconKey className="h-5 w-5" />
           </span>
           {t('MFA သတ်မှတ်မယ်')}
         </h2>
@@ -1134,7 +1244,7 @@ export function PlatformMfa() {
               <div>
                 <p className="text-muted">{t('Secret key ကို authenticator app မှာ ထည့်ပါ')}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <p className="min-w-0 flex-1 break-all rounded-control bg-tint/60 px-3 py-2 font-mono text-meta text-ink">
+                  <p className="min-w-0 flex-1 break-all rounded-[16px] border border-line bg-surface-2 px-3.5 py-2.5 font-mono text-meta text-ink">
                     {secret}
                   </p>
                   <button type="button" className={btnGhostCls}

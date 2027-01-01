@@ -44,8 +44,8 @@ const categoryLabel = (value) =>
 function SearchInput({ value, onChange, placeholder, className = '' }) {
   return (
     <div className={`relative min-w-0 ${className}`}>
-      <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
-      <input className={`${inputCls} h-[50px] min-h-[50px] pl-10`} placeholder={placeholder}
+      <IconSearch className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
+      <input className={`${inputCls} h-[52px] min-h-[52px] pl-11`} placeholder={placeholder}
         value={value} onChange={onChange} />
     </div>
   );
@@ -53,8 +53,8 @@ function SearchInput({ value, onChange, placeholder, className = '' }) {
 
 function SectionHeading({ icon, children }) {
   return (
-    <h2 className={`mb-3 flex items-center gap-2 ${sectionTitleCls}`}>
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint text-primary">
+    <h2 className={`mb-4 flex items-center gap-2.5 ${sectionTitleCls}`}>
+      <span className="icon-circle h-10 w-10 ring-4 ring-primary-soft/60">
         {icon}
       </span>
       {children}
@@ -66,11 +66,11 @@ function CheckGroup({ label, options, value, onChange, disabled }) {
   const { t } = useI18n();
   return (
     <fieldset>
-      <legend className="mb-1 text-sm font-medium text-ink">{t(label)}</legend>
+      <legend className="mb-2 pl-2 text-[13px] font-bold text-ink">{t(label)}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map(([v, text]) => (
           <label key={v}
-            className="flex min-h-12 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-3 py-2 text-sm has-[:checked]:border-brand has-[:checked]:bg-tint">
+            className="flex min-h-12 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold shadow-soft transition has-[:checked]:border-brand has-[:checked]:bg-tint has-[:checked]:text-primary">
             <input type="checkbox" disabled={disabled} checked={value.includes(v)}
               onChange={(e) => onChange(e.target.checked
                 ? [...value, v] : value.filter((x) => x !== v))} />
@@ -226,8 +226,8 @@ export function FilterChip({ active, count, onClick, children }) {
     <button type="button" onClick={onClick} aria-pressed={active}
       className={`flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-[13px] ${
         active
-          ? 'border-primary bg-primary font-bold text-on-primary'
-          : 'border-line-strong bg-surface font-semibold text-muted'}`}>
+          ? 'btn-gradient border-transparent font-bold'
+          : 'border-line-strong bg-surface font-semibold text-muted shadow-soft transition hover:bg-primary-soft'}`}>
       {children}
       {count !== undefined && (
         <span className="ml-[5px] font-semibold tabular-nums opacity-75">{count}</span>
@@ -240,15 +240,15 @@ export function FilterChip({ active, count, onClick, children }) {
 export function SegTabs({ tabs, value, onChange, label }) {
   return (
     <div role="tablist" aria-label={label}
-      className="flex gap-1 overflow-x-auto rounded-[14px] bg-surface-2 p-1 [mask-image:linear-gradient(90deg,#000_92%,transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      className="flex gap-1 overflow-x-auto rounded-full bg-primary-soft/70 p-1 shadow-soft [mask-image:linear-gradient(90deg,#000_92%,transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {tabs.map((tab) => {
         const active = value === tab.value;
         return (
           <button key={tab.value || 'all'} type="button" role="tab" aria-selected={active}
             onClick={() => onChange(tab.value)}
-            className={`flex min-h-11 shrink-0 grow basis-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] px-4 py-2 text-center text-[13px] leading-[1.45] ${
+            className={`flex min-h-11 shrink-0 grow basis-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-center text-[13px] leading-[1.45] ${
               active
-                ? 'bg-surface font-extrabold text-ink shadow-[0_1px_4px_rgba(20,38,30,0.14)]'
+                ? 'bg-surface font-extrabold text-primary shadow-[0_4px_14px_rgba(216,17,95,0.20)]'
                 : 'font-semibold text-muted'}`}>
             {tab.label}
             {tab.count !== undefined && tab.count > 0 && (
@@ -292,7 +292,7 @@ export function BarcodeScanButton({ onScan }) {
   return (
     <span className="flex flex-col">
       <button type="button" onClick={scan}
-        className="min-h-12 shrink-0 rounded-control border border-line-strong bg-surface px-3 text-sm font-bold text-primary">
+        className="min-h-12 shrink-0 rounded-full border-[1.5px] border-line-strong bg-surface px-4 text-sm font-bold text-primary shadow-soft transition hover:bg-primary-soft">
         {t('Barcode scan')}
       </button>
       {msg && <span className="mt-1 max-w-40 text-xs text-muted">{msg}</span>}
@@ -346,7 +346,7 @@ export default function Products() {
         subtitle={`${all.length} ${t('ပစ္စည်း')}${lowCount ? ` · ${lowCount} ${t('ခု Stock နည်း')}` : ''}`}
         action={(
           <a href="#add-custom" aria-label={t('ပစ္စည်း ထည့်မယ်')}
-            className="flex h-12 w-12 items-center justify-center rounded-full border border-line bg-surface text-primary">
+            className="btn-gradient flex h-12 w-12 items-center justify-center rounded-full">
             <IconPlus className="h-5 w-5" />
           </a>
         )} />
@@ -368,8 +368,8 @@ export default function Products() {
       {loading && <Loading />}
       {error && <ErrorBox error={error} onRetry={reload} />}
       {data && all.length === 0 && (
-        <div className="rounded-card border border-line bg-surface px-5 py-8 text-center">
-          <span className="mx-auto mb-3 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-primary-soft text-brand">
+        <div className="premium-card px-5 py-8 text-center">
+          <span className="icon-circle mx-auto mb-3 h-14 w-14 ring-4 ring-primary-soft/60">
             <IconBox className="h-6 w-6" />
           </span>
           <p className="mb-3 text-sm text-muted">{t('ပစ္စည်း မရှိသေးပါ — နမူနာပစ္စည်းများဖြင့် စမ်းကြည့်ပါ')}</p>
@@ -380,7 +380,7 @@ export default function Products() {
         <Empty text={t('ရှာတွေ့တဲ့ ပစ္စည်း မရှိပါ')} />
       )}
       {visible.length > 0 && (
-        <section className="rounded-card border border-line bg-surface px-4 py-1">
+        <section className="premium-card px-4 py-1">
           <div className="divide-y divide-line">
             {visible.map((p) => (
               <ShopProductItem key={p.id} shopId={shopId} product={p}
@@ -430,18 +430,18 @@ function InventoryRow({ shopId, variant, readOnly, busy, onStep, onChanged }) {
   const stock = variant.quantityOnHand;
   const words = stockWords(stock, stock <= 0, t);
   const pct = stock <= 0 ? 2 : Math.min(100, Math.round((stock / (stock + 10)) * 100));
-  const meterCls = stock <= 0 ? 'bg-danger' : stock <= 5 ? 'bg-warning' : 'bg-brand';
-  const stepBtn = 'flex h-[38px] w-[38px] items-center justify-center rounded-full bg-surface '
-    + 'font-extrabold text-primary shadow-[0_1px_3px_rgba(20,38,30,0.1)] '
+  const meterCls = stock <= 0 ? 'bg-danger' : stock <= 5 ? 'bg-warning' : 'bg-gradient-to-r from-[#ec2c7d] to-primary';
+  const stepBtn = 'flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface '
+    + 'font-extrabold text-primary shadow-soft transition active:scale-95 '
     + 'disabled:cursor-not-allowed disabled:opacity-40';
   return (
     <li className="py-3.5">
       <div className="flex items-center gap-3">
         {variant.image ? (
           <img src={variant.image} alt="" loading="lazy"
-            className="h-[46px] w-[46px] shrink-0 rounded-[13px] object-cover" />
+            className="h-[46px] w-[46px] shrink-0 rounded-2xl object-cover ring-1 ring-line" />
         ) : (
-          <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] bg-gradient-to-br from-primary-soft to-tint text-primary">
+          <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-soft to-tint text-primary ring-1 ring-line">
             <IconBox className="h-5 w-5" />
           </span>
         )}
@@ -453,7 +453,7 @@ function InventoryRow({ shopId, variant, readOnly, busy, onStep, onChanged }) {
             {[variant.sku, variant.variantLabel].filter(Boolean).join(' · ')}
           </span>
         </span>
-        <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-surface-2 p-[3px]">
+        <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-primary-soft p-1 shadow-soft">
           <button type="button" className={stepBtn} aria-label={`${t('လက်ကျန်')} −1`}
             disabled={readOnly || busy || stock <= 0} onClick={() => onStep(variant, -1)}>
             <IconMinus className="h-4 w-4" />
@@ -546,8 +546,8 @@ export function Inventory() {
         { value: 'movement', label: t('အဝင်/အထွက်') },
       ]} />
       {outPublished && tab !== 'movement' && (
-        <div className="flex items-center gap-3 rounded-card border border-warning-soft bg-warning-soft/50 p-3.5">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-warning-soft text-warning">
+        <div className="flex items-center gap-3 rounded-3xl border border-warning-soft bg-warning-soft/50 shadow-soft p-3.5">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning ring-4 ring-warning-soft/50">
             <IconAlert className="h-5 w-5" />
           </span>
           <p className="min-w-0 flex-1 text-[13px] leading-[1.5] text-ink">
@@ -561,7 +561,7 @@ export function Inventory() {
         </div>
       )}
       {tab !== 'movement' && (
-        <section className="rounded-card border border-line bg-surface px-4 py-1">
+        <section className="premium-card px-4 py-1">
           {loading && <Loading />}
           {error && <ErrorBox error={error} onRetry={reload} />}
           {data && variants.length === 0 && (
